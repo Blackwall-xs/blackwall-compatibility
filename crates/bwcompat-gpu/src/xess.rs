@@ -414,6 +414,15 @@ fn set_changed<T: PartialEq>(cached: &mut T, value: T, set: impl FnOnce() -> i32
     Ok(())
 }
 
+// Resolving an input may record an alias copy. Only the create flags can
+// rule that out before the first dispatch discovers the exposure texture.
+fn exposure_input<T>(ffx_flags: u32, resolve: impl FnOnce() -> Option<T>) -> Option<T> {
+    if ffx_flags & FFX_AUTO_EXPOSURE != 0 {
+        return None;
+    }
+    resolve()
+}
+
 /// The init flags for the title's create flags, with or without the
 /// title's exposure texture.
 fn init_flags(ffx_flags: u32, exposure_texture: bool) -> u32 {
@@ -578,7 +587,7 @@ pub(crate) fn dispatch(
         }
         return Err(());
     };
-    let exposure = crate::dlss::input_resource(list, d.exposure);
+    let exposure = exposure_input(ctx.flags, || crate::dlss::input_resource(list, d.exposure));
     let mut s = runtime.state.lock().unwrap_or_else(|e| e.into_inner());
     let reset = s.begin(d.reset);
     let flags = match s.initialised {

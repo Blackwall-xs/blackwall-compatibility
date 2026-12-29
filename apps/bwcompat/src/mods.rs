@@ -141,6 +141,29 @@ impl DeferredMods {
     }
 }
 
+/// Set by the launcher's Play online button, the only start that loads FasterMP.
+const PLAY_ONLINE: &str = "BWCOMPAT_PLAY_ONLINE";
+
+/// Whether `path` is FasterMP, an optional multiplayer mod.
+fn is_fastermp(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| {
+        ["sixm.dll", "sixm_host.dll"]
+            .iter()
+            .any(|own| name.eq_ignore_ascii_case(own))
+    })
+}
+
+fn is_fastermp_host(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case("sixm_host.dll"))
+}
+
+fn notify_fastermp_mod(path: &Path) {
+    if is_fastermp(path) {
+        bwcompat_hle::vehicle::set_fastermp_active(true);
+    }
+}
+
 fn notify_dualsense_mod(path: &Path) {
     if let Some(name) = path.file_name().and_then(|n| n.to_str())
         && bwcompat_hle::modules::gameinput::DUALSENSE_MOD
@@ -276,9 +299,24 @@ fn plan_from(dirs: &[PathBuf]) -> ModPlan {
             ..ModPlan::default()
         };
     }
-    let files_in = |dir: &Path| bwcompat_modman::mod_files(dir).unwrap_or_default();
+    let online = std::env::var_os(PLAY_ONLINE).is_some_and(|v| v == "1");
+    let files_in = |dir: &Path| {
+        bwcompat_modman::mod_files(dir)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| online || !is_fastermp(p))
+            .collect::<Vec<_>>()
+    };
     let folders = dirs.iter().map(|dir| (bwcompat_modman::read_order(dir), files_in(dir))).collect();
-    let (early, deferred) = plan_folders(folders);
+    let (early, mut deferred) = plan_folders(folders);
+    // Guarantee `sixm_host.dll` loads before `sixm.dll` when online play is active.
+    if online {
+        deferred.sort_by_key(|e| match e {
+            DeferredEntry::Library(p) if is_fastermp_host(p) => 0u8,
+            DeferredEntry::Library(p) if is_fastermp(p) => 1u8,
+            _ => 2u8,
+        });
+    }
     let mut disabled = Vec::new();
     for dir in dirs {
         let mut files = files_in(&dir.join(bwcompat_modman::DISABLED_DIR));
@@ -327,6 +365,7 @@ fn load_deferred_with(
         match load(&path) {
             Ok(()) => {
                 loaded += 1;
+                notify_fastermp_mod(&path);
                 event(ModEvent::Loaded(path));
                 true
             }

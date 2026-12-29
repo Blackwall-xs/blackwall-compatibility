@@ -150,6 +150,18 @@ pub fn note_mouse_motion() {
     }
 }
 
+static FASTERMP_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// Marks whether FasterMP is active in this session.
+pub fn set_fastermp_active(active: bool) {
+    FASTERMP_ACTIVE.store(active, Ordering::Release);
+}
+
+/// Whether FasterMP owns `F8` (server browser), suppressing auto-center cycling.
+pub fn fastermp_takes_f8() -> bool {
+    FASTERMP_ACTIVE.load(Ordering::Acquire)
+}
+
 /// Whether the vehicle camera auto-center call hook is installed (`F8` cycling available).
 pub fn auto_center_hook_active() -> bool {
     AC_HOOKED.load(Ordering::Relaxed)
