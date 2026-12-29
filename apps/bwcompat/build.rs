@@ -43,6 +43,58 @@ fn main() {
     replacements();
     build_id();
     bundle_native();
+    embed_windows_icon();
+}
+
+/// Embeds the Blackwall iceberg icon as Win32 icon resource #1 on MSVC builds.
+fn embed_windows_icon() {
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
+        return;
+    }
+    let ico = PathBuf::from("blackwall-icon.ico");
+    println!("cargo:rerun-if-changed={}", ico.display());
+    if !ico.exists() {
+        return;
+    }
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
+    let rc_file = out.join("bwcompat_icon.rc");
+    let res_file = out.join("bwcompat_icon.res");
+    let abs_ico = std::fs::canonicalize(&ico).unwrap_or(ico);
+    let ico_str = abs_ico.to_string_lossy().replace('\\', "\\\\");
+    // Strip Windows extended-length prefix \\?\ which rc.exe rejects.
+    let ico_clean = ico_str.strip_prefix("\\\\\\\\?\\\\").unwrap_or(&ico_str);
+    std::fs::write(&rc_file, format!("1 ICON \"{ico_clean}\"\r\n")).expect("writing rc file");
+
+    let find_rc = || -> Option<PathBuf> {
+        if let Ok(st) = Command::new("rc.exe").arg("/?").output() {
+            if st.status.success() || !st.stdout.is_empty() || !st.stderr.is_empty() {
+                return Some(PathBuf::from("rc.exe"));
+            }
+        }
+        let kits = PathBuf::from(r"C:\Program Files (x86)\Windows Kits\10\bin");
+        let mut candidates: Vec<PathBuf> = std::fs::read_dir(kits)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path().join("x64").join("rc.exe"))
+            .filter(|p| p.is_file())
+            .collect();
+        candidates.sort();
+        candidates.pop()
+    };
+
+    if let Some(rc) = find_rc() {
+        let status = Command::new(&rc)
+            .arg("/nologo")
+            .arg(format!("/fo{}", res_file.display()))
+            .arg(&rc_file)
+            .status()
+            .expect("running rc.exe");
+        assert!(status.success(), "rc.exe failed to compile bwcompat icon resource");
+        println!("cargo:rustc-link-arg-bins={}", res_file.display());
+    } else {
+        println!("cargo:warning=rc.exe not found; bwcompat.exe built without embedded icon");
+    }
 }
 
 /// `BWCOMPAT_NATIVE_DIR=<folder>`: `bwcompat_native.dll` and `bwcompat-native.exe`, built from

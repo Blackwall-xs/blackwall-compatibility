@@ -21826,7 +21826,39 @@ impl Meter {
                         match next {
                             // SAFETY: a window handle and a NUL-terminated text.
                             Some((hwnd, text)) => unsafe {
-                                let _ = SetWindowTextW(HWND(hwnd as *mut _), PCWSTR(text.as_ptr()));
+                                let w = HWND(hwnd as *mut _);
+                                static ICON_HWND: std::sync::atomic::AtomicUsize =
+                                    std::sync::atomic::AtomicUsize::new(0);
+                                if ICON_HWND.load(std::sync::atomic::Ordering::Acquire) != hwnd {
+                                    if let Ok(inst) = GetModuleHandleW(None) {
+                                        let big = LoadImageW(
+                                            Some(inst.into()),
+                                            PCWSTR(1 as *const u16),
+                                            IMAGE_ICON,
+                                            GetSystemMetrics(SM_CXICON),
+                                            GetSystemMetrics(SM_CYICON),
+                                            LR_SHARED,
+                                        )
+                                        .ok();
+                                        let small = LoadImageW(
+                                            Some(inst.into()),
+                                            PCWSTR(1 as *const u16),
+                                            IMAGE_ICON,
+                                            GetSystemMetrics(SM_CXSMICON),
+                                            GetSystemMetrics(SM_CYSMICON),
+                                            LR_SHARED,
+                                        )
+                                        .ok();
+                                        if let Some(h) = big {
+                                            let _ = SendMessageW(w, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(h.0 as isize)));
+                                        }
+                                        if let Some(h) = small {
+                                            let _ = SendMessageW(w, WM_SETICON, Some(WPARAM(ICON_SMALL as usize)), Some(LPARAM(h.0 as isize)));
+                                        }
+                                    }
+                                    ICON_HWND.store(hwnd, std::sync::atomic::Ordering::Release);
+                                }
+                                let _ = SetWindowTextW(w, PCWSTR(text.as_ptr()));
                             },
                             None => std::thread::sleep(std::time::Duration::from_millis(100)),
                         }
@@ -24285,11 +24317,33 @@ fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
     // SAFETY: registers our class once and creates a window of it.
     unsafe {
         let instance = GetModuleHandleW(None)?;
+        let h_icon = LoadImageW(
+            Some(instance.into()),
+            PCWSTR(1 as *const u16),
+            IMAGE_ICON,
+            GetSystemMetrics(SM_CXICON),
+            GetSystemMetrics(SM_CYICON),
+            LR_SHARED,
+        )
+        .map(|h| HICON(h.0))
+        .unwrap_or_default();
+        let h_icon_sm = LoadImageW(
+            Some(instance.into()),
+            PCWSTR(1 as *const u16),
+            IMAGE_ICON,
+            GetSystemMetrics(SM_CXSMICON),
+            GetSystemMetrics(SM_CYSMICON),
+            LR_SHARED,
+        )
+        .map(|h| HICON(h.0))
+        .unwrap_or_default();
         let class = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(window_proc),
             hInstance: instance.into(),
             lpszClassName: CLASS,
+            hIcon: h_icon,
+            hIconSm: h_icon_sm,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
         };
