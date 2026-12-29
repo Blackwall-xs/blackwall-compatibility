@@ -5,17 +5,17 @@
 // DXC reports the unused w component when validating this signature.
 // Build: dxc -T ps_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -I shaders/replace -Fo d9fcb8a4425fc59b.pixel.dxil shaders/native/d9fcb8a4425fc59b.pixel.hlsl
 // Build: dxc -T ps_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -D QUAD_MASK=1 -I shaders/replace -Fo d9fcb8a4425fc59b.quad-mask-pixel.dxil shaders/native/d9fcb8a4425fc59b.pixel.hlsl
-#ifndef LARP_PC_D9FC_FRAME
-#define LARP_PC_D9FC_FRAME 1
+#ifndef BWCOMPAT_PC_D9FC_FRAME
+#define BWCOMPAT_PC_D9FC_FRAME 1
 #endif
-#ifndef LARP_PC_D9FC_IDS
-#define LARP_PC_D9FC_IDS 1
+#ifndef BWCOMPAT_PC_D9FC_IDS
+#define BWCOMPAT_PC_D9FC_IDS 1
 #endif
-#ifndef LARP_PC_D9FC_UNIFORM
-#define LARP_PC_D9FC_UNIFORM 1
+#ifndef BWCOMPAT_PC_D9FC_UNIFORM
+#define BWCOMPAT_PC_D9FC_UNIFORM 1
 #endif
-#ifndef LARP_PC_D9FC_FADE
-#define LARP_PC_D9FC_FADE 1
+#ifndef BWCOMPAT_PC_D9FC_FADE
+#define BWCOMPAT_PC_D9FC_FADE 1
 #endif
 
 #include "view_heap_layout.hlsli"
@@ -126,7 +126,7 @@ struct PSOutput
 uint3 textureIDs(uint mat, uint shift)
 {
     uint limit = RAW_MAX_OFFSET - shift;
-#if LARP_PC_D9FC_IDS
+#if BWCOMPAT_PC_D9FC_IDS
     // One draw-uniform load for a contiguous record. Near the clamp
     // or on unsigned wrap, preserve each independent address.
     [branch] if (mat <= limit - 8u)
@@ -172,7 +172,7 @@ PSOutput main(PSInput i)
 
     // Dithered fade (interleaved gradient noise) and the first test: alpha from the flat
     // attribute's high half, squared.
-#if LARP_PC_D9FC_FRAME
+#if BWCOMPAT_PC_D9FC_FRAME
     // The fade parameters and seed are adjacent in the same raw view.
     const uint3 fadeFrame = frame_buf.Load3(1512u + sh128);
     const uint frame = fadeFrame.z;
@@ -191,7 +191,7 @@ PSOutput main(PSInput i)
     const bool kill0 = (asuint(ign) & 0x7fffffffu) > asuint(a0 * a0);
 
     // Neither fade needs neighbour data. Test their intersection once before texture ID reads.
-#if LARP_PC_D9FC_FRAME
+#if BWCOMPAT_PC_D9FC_FRAME
     const float2 fd = asfloat(fadeFrame.xy);
     const float fade = select(mat_cb[row + 12u].z != 0u, saturate(fd.y * (i.pos.w - fd.x)), 1.0f);
 #else
@@ -205,7 +205,7 @@ PSOutput main(PSInput i)
 #endif
     const bool live1 = !or(ign > fade, kill0);
 
-#if LARP_PC_D9FC_FADE
+#if BWCOMPAT_PC_D9FC_FADE
     // Demote failed pixels before sampling. The gradient and normal
     // quad operations below still execute with their helper lanes.
     clip(select(live1, 1.0f, -1.0f));
@@ -233,7 +233,7 @@ PSOutput main(PSInput i)
     // The table offset and shifts come only from draw constants. No
     // per-lane data reaches any descriptor index, even in a partial quad.
     uint3 ids = textureIDs(mat, sh_ids) & TITLE_INDEX_MASK;
-#if !LARP_PC_D9FC_UNIFORM && !defined(QUAD_MASK)
+#if !BWCOMPAT_PC_D9FC_UNIFORM && !defined(QUAD_MASK)
     ids = WaveReadLaneFirst(ids);
 #endif
     Texture2D<float4> tex_alb  = ResourceDescriptorHeap[min(ids.x, TITLE_LIMIT)];
@@ -358,7 +358,7 @@ PSOutput main(PSInput i)
     // magnification and minification. The vote is uniform across the wave.
     bool keep = keep_mag;
     [branch]
-#if LARP_PC_D9FC_FADE
+#if BWCOMPAT_PC_D9FC_FADE
     if (WaveActiveAnyTrue(keep_mag != keep_min))
 #else
     if (WaveActiveAnyTrue(and(live1, keep_mag != keep_min)))
@@ -368,7 +368,7 @@ PSOutput main(PSInput i)
         keep = select(le_zero_bits(tex_alb.CalculateLevelOfDetail(samp_alb, i.uv)), keep_mag, keep_min);
     }
 #endif
-#if LARP_PC_D9FC_FADE
+#if BWCOMPAT_PC_D9FC_FADE
     const bool live2 = keep;
 #else
     const bool live2 = and(live1, keep);
@@ -381,7 +381,7 @@ PSOutput main(PSInput i)
     const float3 dNdx = QuadReadLaneAt(N, 1u) - q0;
     const float3 dNdy = QuadReadLaneAt(N, 2u) - q0;
 
-#if LARP_PC_D9FC_FADE
+#if BWCOMPAT_PC_D9FC_FADE
     clip(select(live2, 1.0f, -1.0f));
 #else
     if (!live2) discard;

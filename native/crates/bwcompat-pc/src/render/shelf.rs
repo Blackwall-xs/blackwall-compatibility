@@ -16,10 +16,10 @@ const SHELF: u64 = 16 << 20;
 /// Where rows may begin.
 const STEP: u64 = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT as u64;
 
-/// Whether rows go this way (`LARP_PC_RENDER_ROWS_LATE=0`: the list that wrote them carries them itself, in front of its word).
+/// Whether rows go this way (`BWCOMPAT_PC_RENDER_ROWS_LATE=0`: the list that wrote them carries them itself, in front of its word).
 pub(super) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_ROWS_LATE").map_or(true, |v| v.trim() != "0"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_ROWS_LATE").map_or(true, |v| v.trim() != "0"))
 }
 
 struct Piece {

@@ -53,9 +53,9 @@ pub(super) unsafe fn install(base: usize) -> Result<(), String> {
     // SAFETY: the caller's: code of the image that nobody runs yet; each place is compared before it is changed.
     unsafe {
         for (place, was) in ASKED {
-            larp_loader::patch(base + place, &ask(was.into()), &ask(256)).map_err(|e| format!("the room for constants at {place:#x}: {e}"))?;
+            bwcompat_loader::patch(base + place, &ask(was.into()), &ask(256)).map_err(|e| format!("the room for constants at {place:#x}: {e}"))?;
         }
-        larp_loader::call_site(base + THROUGH.0, &THROUGH.1, from_the_top as *const () as usize)
+        bwcompat_loader::call_site(base + THROUGH.0, &THROUGH.1, from_the_top as *const () as usize)
             .map_err(|e| format!("the room for constants at {:#x}: {e}", THROUGH.0))
     }
 }

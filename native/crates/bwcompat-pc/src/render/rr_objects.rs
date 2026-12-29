@@ -12,11 +12,11 @@ const LIST_BYTES: u64 = 16 + SLOTS * 64;
 // One 3x4 displacement, then claims, requests, links and hash heads.
 const PAIR_BYTES: u64 = 16 + SLOTS * (48 + 3 * 4) + BUCKETS as u64 * 4;
 
-/// LARP_PC_RR_MOTION_OPT=0 retains camera-only SpecularMvec and skips
+/// BWCOMPAT_PC_RR_MOTION_OPT=0 retains camera-only SpecularMvec and skips
 /// trace tracking, instance capture, allocation and all pairing dispatches.
 fn motion_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| dlss_inputs::says("LARP_PC_RR_MOTION_OPT"))
+    *ON.get_or_init(|| dlss_inputs::says("BWCOMPAT_PC_RR_MOTION_OPT"))
 }
 
 fn enabled() -> bool {
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn object_motion_switch_is_independent_of_camera_motion() {
-        assert_eq!(motion_opt(), dlss_inputs::says("LARP_PC_RR_MOTION_OPT"));
+        assert_eq!(motion_opt(), dlss_inputs::says("BWCOMPAT_PC_RR_MOTION_OPT"));
         if !motion_opt() {
             assert!(!enabled());
         }

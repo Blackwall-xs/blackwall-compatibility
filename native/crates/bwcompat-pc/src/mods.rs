@@ -1,23 +1,23 @@
-//! Native mods: every `.dll` and `.asi` in Blackwall Compatibility's `mods` folder (beside `bwcompat.exe`, or beside this program), and before it in `LARP_MODS_DIR`,
-//! is loaded before the title starts. Ported from Blackwall Compatibility's `apps/larp/src/mods.rs` and Darner's. `LARP_NO_MODS=1` turns it off.
+//! Native mods: every `.dll` and `.asi` in Blackwall Compatibility's `mods` folder (beside `bwcompat.exe`, or beside this program), and before it in `BWCOMPAT_MODS_DIR`,
+//! is loaded before the title starts. Ported from Blackwall Compatibility's `apps/bwcompat/src/mods.rs` and Darner's. `BWCOMPAT_NO_MODS=1` turns it off.
 //!
-//! The folder is managed with `larp-modman` (`bwcompat-mods`, the launcher): `load-order.txt` in a mods folder sets the order, the mods in `disabled\`
+//! The folder is managed with `bwcompat-modman` (`bwcompat-mods`, the launcher): `load-order.txt` in a mods folder sets the order, the mods in `disabled\`
 //! are reported and never loaded, and `all-off.txt` turns mods off.
 //!
 //! A classic drop-in proxy beside `bwcompat.exe` (`xinput1_4.dll`, `winmm.dll`, `dinput8.dll`, `version.dll`), one folder up from this program,
 //! is loaded by its full path before them ([`load_root_proxies`]).
-//! `LARP_HOST_NAME=<file name>` ([`host_name`]): the main module goes by that
+//! `BWCOMPAT_HOST_NAME=<file name>` ([`host_name`]): the main module goes by that
 //! name while all of this loads.
 //!
-//! Classic-to-Native mod compatibility (LARP_MOD_COMPAT=0 restores the legacy loader and disables hook chaining):
+//! Classic-to-Native mod compatibility (BWCOMPAT_MOD_COMPAT=0 restores the legacy loader and disables hook chaining):
 //! - Registered DLL search directories include `<bwcompat_root>` and every active mods folder via `AddDllDirectory`.
 //! - When loading mods from `<bwcompat_root>` (not `native\`), `PEB.Ldr` `FullDllName` is temporarily redirected to `<bwcompat_root>\bwcompat.exe`
-//!   (`LARP_MOD_COMPAT_PATH=0` disables; `LARP_HOST_NAME` always takes precedence).
+//!   (`BWCOMPAT_MOD_COMPAT_PATH=0` disables; `BWCOMPAT_HOST_NAME` always takes precedence).
 //! - If VISE (`vise_core.dll`) is loaded or present beside `<bwcompat_root>\bwcompat.exe`, hands it the mapped HUSTLER2 `(base, mapped_size_of_image)`
 //!   via `vise_core_set_game_image` (and calls `vise_core_bootstrap` when loaded directly without `xinput1_4.dll`).
-//! - When VISE is NOT present and non-VISE classic mods are about to load, `LARP_MOD_PE_COMPAT` (default `auto`) restores the
+//! - When VISE is NOT present and non-VISE classic mods are about to load, `BWCOMPAT_MOD_PE_COMPAT` (default `auto`) restores the
 //!   original title `OptionalHeader.SizeOfImage` and `AddressOfEntryPoint` in memory so classic 1.0.2.1 scanners match the native process.
-//!   (`LARP_MOD_PE_COMPAT=1` forces; `LARP_MOD_PE_COMPAT=0` disables.)
+//!   (`BWCOMPAT_MOD_PE_COMPAT=1` forces; `BWCOMPAT_MOD_PE_COMPAT=0` disables.)
 //!
 //! The `.asi` files beside a plugin host ([`ASI_HOSTS`], ViceHook) are left
 //! to that host, which loads them itself once it has loaded; if it fails to
@@ -31,8 +31,8 @@
 //!
 //! With a mod that has to do with the same code ([`job_code`]), or that nobody can tell it of, our changes to how the engine's threads wait and wake are
 //! left out ([`JOB_HOOKS`]). (In Blackwall Compatibility every mod does that, since 0.4.3: there they load after our changes, here before.)
-//! `LARP_MODS_KEEP_JOB_HOOKS=1` keeps them in any case, `0` leaves them out with any mod; a switch of theirs that the player sets holds for that one.
-//! `LARP_MODS_DISABLE_JOB_HOOKS=<name>,..` leaves out only those, to find the one that clashes.
+//! `BWCOMPAT_MODS_KEEP_JOB_HOOKS=1` keeps them in any case, `0` leaves them out with any mod; a switch of theirs that the player sets holds for that one.
+//! `BWCOMPAT_MODS_DISABLE_JOB_HOOKS=<name>,..` leaves out only those, to find the one that clashes.
 //!
 //! The game's program is there already when a mod loads. If one changes a place in it that we change too, ours finds other bytes there and the game does
 //! not start: then [`blamed`] names the proxies and the mods.
@@ -89,11 +89,11 @@ enum ModEvent {
 
 /// Disable classic mod compatibility independently of the regular mods folder.
 pub(crate) fn compat_enabled() -> bool {
-    !std::env::var("LARP_MOD_COMPAT").is_ok_and(|v| asks_off(&v))
+    !std::env::var("BWCOMPAT_MOD_COMPAT").is_ok_and(|v| asks_off(&v))
 }
 
 fn compat_path_enabled() -> bool {
-    !std::env::var("LARP_MOD_COMPAT_PATH").is_ok_and(|v| asks_off(&v))
+    !std::env::var("BWCOMPAT_MOD_COMPAT_PATH").is_ok_and(|v| asks_off(&v))
 }
 
 fn should_patch_pe_compat(env_val: Option<&str>, vise_present: bool) -> bool {
@@ -174,11 +174,11 @@ fn add_dll_dir(dir: &Path) {
 fn add_dll_dir(_dir: &Path) {}
 
 /// Use the original title's imports. The Windows-facing table omits GameInput.
-fn gameinput_rva(imports: &[larp_pe::ImportModule], size: u32) -> Option<u32> {
+fn gameinput_rva(imports: &[bwcompat_pe::ImportModule], size: u32) -> Option<u32> {
     let slot = imports.iter()
         .filter(|module| module.dll.eq_ignore_ascii_case("gameinput.dll"))
         .flat_map(|module| &module.entries)
-        .find(|entry| entry.symbol == larp_pe::ImportSymbol::Ordinal(1))?
+        .find(|entry| entry.symbol == bwcompat_pe::ImportSymbol::Ordinal(1))?
         .iat_slot_rva;
     (slot != 0 && slot.is_multiple_of(8) && slot.checked_add(8)? <= size).then_some(slot)
 }
@@ -388,8 +388,8 @@ pub(crate) fn frame_client_changed(attached: bool) {
         *guard = None;
         return;
     }
-    if guard.is_some() || !compat_enabled() || larp_modman::env_off()
-        || !should_patch_pe_compat(std::env::var("LARP_MOD_PE_COMPAT").ok().as_deref(), false)
+    if guard.is_some() || !compat_enabled() || bwcompat_modman::env_off()
+        || !should_patch_pe_compat(std::env::var("BWCOMPAT_MOD_PE_COMPAT").ok().as_deref(), false)
     {
         return;
     }
@@ -559,7 +559,7 @@ fn load_folders(folders: Vec<(Vec<String>, Vec<PathBuf>)>, pending: &mut vicehoo
         }
     };
     for (order, mut files) in folders {
-        larp_modman::apply_order(&order, &mut files);
+        bwcompat_modman::apply_order(&order, &mut files);
         // Claim names in search order before planning either loading phase.
         files.retain(|p| lower(p).is_some_and(|n| seen.insert(n)));
         let host = files.iter().find(|p| lower(p).is_some_and(|n| ASI_HOSTS.contains(&n.as_str()))).cloned();
@@ -593,13 +593,13 @@ fn load_folders(folders: Vec<(Vec<String>, Vec<PathBuf>)>, pending: &mut vicehoo
 /// turns all of them off. Folders that are missing or empty report nothing.
 /// `homestead_first`: it is before all others of the first folder, whatever that one's load order says.
 fn load_from(pending: &mut vicehook::Pending, dirs: &[PathBuf], homestead_first: bool, early_pair: Option<usize>, load: impl FnMut(&Path) -> Result<(), u32>, mut event: impl FnMut(ModEvent)) {
-    if let Some(dir) = dirs.iter().find(|dir| larp_modman::is_all_off(dir)) {
-        event(ModEvent::Off(dir.join(larp_modman::OFF_MARKER)));
+    if let Some(dir) = dirs.iter().find(|dir| bwcompat_modman::is_all_off(dir)) {
+        event(ModEvent::Off(dir.join(bwcompat_modman::OFF_MARKER)));
         return;
     }
-    let skip_truekeys = larp_modman::truekeys::asked() == Some(false);
+    let skip_truekeys = bwcompat_modman::truekeys::asked() == Some(false);
     let files_in = |dir: &Path| {
-        let mut files = larp_modman::mod_files(dir).unwrap_or_else(|why| {
+        let mut files = bwcompat_modman::mod_files(dir).unwrap_or_else(|why| {
             if dir.is_dir() {
                 tracing::warn!(dir = %dir.display(), error = %why, "mods: could not list files");
             }
@@ -609,24 +609,24 @@ fn load_from(pending: &mut vicehook::Pending, dirs: &[PathBuf], homestead_first:
             files.retain(|path| {
                 let is_tk = path.file_name().is_some_and(|n| truekeys::is_its_name(&n.to_string_lossy()));
                 if is_tk {
-                    tracing::info!(path = %path.display(), "TrueKeys: skipped in mods folder (LARP_TRUEKEYS=0)");
+                    tracing::info!(path = %path.display(), "TrueKeys: skipped in mods folder (BWCOMPAT_TRUEKEYS=0)");
                 }
                 !is_tk
             });
         }
         files
     };
-    let mut folders: Vec<_> = dirs.iter().map(|dir| (larp_modman::read_order(dir), files_in(dir))).collect();
+    let mut folders: Vec<_> = dirs.iter().map(|dir| (bwcompat_modman::read_order(dir), files_in(dir))).collect();
     if let Some((order, _)) = folders.first_mut().filter(|_| homestead_first) {
         homestead::first(order);
     }
     for (dir,(order,files)) in dirs.iter().zip(&mut folders) {
-        let (mut profiles,_) = larp_modman::compat::profiles(dir);
-        let auto=larp_modman::catalog::detect(dir,&profiles);
+        let (mut profiles,_) = bwcompat_modman::compat::profiles(dir);
+        let auto=bwcompat_modman::catalog::detect(dir,&profiles);
         profiles.extend(auto.into_iter().filter(|m| !m.off && !m.script && m.reason.is_none() && !m.profile.requires.is_empty()).map(|m|m.profile));
         if !profiles.is_empty() {
-            larp_modman::apply_order(order,files);
-            if let Err(why)=larp_modman::compat::order(files,&profiles){tracing::warn!("mods: {why}")}
+            bwcompat_modman::apply_order(order,files);
+            if let Err(why)=bwcompat_modman::compat::order(files,&profiles){tracing::warn!("mods: {why}")}
             *order=files.iter().filter_map(|p|p.file_name()?.to_str().map(str::to_owned)).collect();
         }
     }
@@ -648,7 +648,7 @@ fn load_from(pending: &mut vicehook::Pending, dirs: &[PathBuf], homestead_first:
         event(e);
     });
     for dir in dirs {
-        let mut files = files_in(&dir.join(larp_modman::DISABLED_DIR));
+        let mut files = files_in(&dir.join(bwcompat_modman::DISABLED_DIR));
         files.sort();
         for path in files {
             disabled += 1;
@@ -689,7 +689,7 @@ fn beside_of(program: &Path, name: &str, there: impl Fn(&Path) -> bool) -> PathB
     if !there(&bwcompats) && there(&own) { own } else { bwcompats }
 }
 
-/// The folders mods are read from, in order, each once: `named` (`LARP_MODS_DIR`); `mods` beside `bwcompat.exe`; and `mods` beside this program, whose
+/// The folders mods are read from, in order, each once: `named` (`BWCOMPAT_MODS_DIR`); `mods` beside `bwcompat.exe`; and `mods` beside this program, whose
 /// folder is `program`.
 fn dirs_of(named: Option<PathBuf>, program: Option<&Path>) -> Vec<PathBuf> {
     let beside = [program.and_then(bwcompats), program].into_iter().flatten().map(|dir| dir.join("mods"));
@@ -814,7 +814,7 @@ fn classic_window(base: usize, original_size_of_image: u32, original_entry_rva: 
             tracing::info!(
                 size_of_image = format_args!("{original_size_of_image:#x}"),
                 entry_rva = format_args!("{original_entry_rva:#x}"),
-                "mods: classic PE header compat active (SizeOfImage & AddressOfEntryPoint restored for mod scanners; LARP_MOD_PE_COMPAT=0 disables)"
+                "mods: classic PE header compat active (SizeOfImage & AddressOfEntryPoint restored for mod scanners; BWCOMPAT_MOD_PE_COMPAT=0 disables)"
             );
         }
         Err(why) => tracing::warn!(error = %why, "mods: classic PE header compat skipped"),
@@ -872,7 +872,7 @@ fn prepare_fmp_adapter(dir: &Path) -> std::io::Result<()> {
     }
     // The host scans sixm-mods relative to its client. Leave non-standard
     // setups and other ABI versions on the normal loader.
-    if dir.join("sixm-mods").exists() || dir.join("larp_freemode.dll").is_file()
+    if dir.join("sixm-mods").exists() || dir.join("bwcompat_freemode.dll").is_file()
         || std::env::var("BWCOMPAT_FMP_ADAPTER").as_deref() == Ok("0")
     {
         tracing::info!("FasterMP V7: using the original mod layout without the adapter");
@@ -912,7 +912,7 @@ fn start_fmp(dir: &Path, compat: bool, base: usize, size: u32, entry: u32) -> Ve
     }
     let path = std::env::var_os("SIXM_HOST_LOG").map(PathBuf::from).unwrap_or_else(|| dir.join("sixm-host.log"));
     let mut log = HostTrace::before(path);
-    let window = if base != 0 && compat && should_patch_pe_compat(std::env::var("LARP_MOD_PE_COMPAT").ok().as_deref(), false) {
+    let window = if base != 0 && compat && should_patch_pe_compat(std::env::var("BWCOMPAT_MOD_PE_COMPAT").ok().as_deref(), false) {
         classic_window(base, size, entry)
     } else { None };
     let loaded = load_fmp_pair(dir, |p| load_library_ex(p, compat));
@@ -957,18 +957,18 @@ fn fastermp_requires_both_libraries() {
 
 /// Loads classic root proxies beside `bwcompat.exe`, hands off to VISE if present (or enables
 /// classic PE header compat otherwise), and loads the `.dll` and `.asi` mods ([`dirs_of`],
-/// [`load_folders`]) unless `LARP_NO_MODS=1`.
+/// [`load_folders`]) unless `BWCOMPAT_NO_MODS=1`.
 pub(crate) fn load_mods(original_size_of_image: u32, original_entry_rva: u32) -> vicehook::Pending {
     let program = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
     let root_dir = program.as_deref().and_then(bwcompats).map(Path::to_owned);
     let folder = |variable: &str| std::env::var_os(variable).filter(|value| !value.is_empty()).map(PathBuf::from);
-    let dirs = dirs_of(folder("LARP_MODS_DIR"), program.as_deref());
-    if larp_modman::env_off() {
-        tracing::info!("mods: off (LARP_NO_MODS=1)");
+    let dirs = dirs_of(folder("BWCOMPAT_MODS_DIR"), program.as_deref());
+    if bwcompat_modman::env_off() {
+        tracing::info!("mods: off (BWCOMPAT_NO_MODS=1)");
         return Default::default();
     }
-    if let Some(dir) = dirs.iter().find(|dir| larp_modman::is_all_off(dir)) {
-        report(ModEvent::Off(dir.join(larp_modman::OFF_MARKER)));
+    if let Some(dir) = dirs.iter().find(|dir| bwcompat_modman::is_all_off(dir)) {
+        report(ModEvent::Off(dir.join(bwcompat_modman::OFF_MARKER)));
         return Default::default();
     }
     let pair_dir = folder("BWCOMPAT_FMP_PAIR").filter(|p| {
@@ -983,7 +983,7 @@ pub(crate) fn load_mods(original_size_of_image: u32, original_entry_rva: u32) ->
     }
     let base = process_base();
     let job_code = job_code::Before::read(base);
-    // (Before `LARP_HOST_NAME`: the host is told the game's path in `LARP_GAME_EXE`.)
+    // (Before `BWCOMPAT_HOST_NAME`: the host is told the game's path in `BWCOMPAT_GAME_EXE`.)
     let initial = pair_dir.as_deref().map_or_else(Vec::new, |dir| {
         start_fmp(dir, compat, base, original_size_of_image, original_entry_rva)
     });
@@ -1012,7 +1012,7 @@ pub(crate) fn load_mods(original_size_of_image: u32, original_entry_rva: u32) ->
     let there: Vec<String> = dirs.iter().filter(|dir| dir.is_dir()).map(|dir| dir.display().to_string()).collect();
     tracing::info!("mods: folders read: {}", if there.is_empty() { "none is there".to_owned() } else { there.join(", ") });
 
-    let has_mod_files = compat && dirs.iter().any(|dir| larp_modman::mod_files(dir).is_ok_and(|f| f.iter().any(|p| early_pair.is_none() || !fmp_library(p))));
+    let has_mod_files = compat && dirs.iter().any(|dir| bwcompat_modman::mod_files(dir).is_ok_and(|f| f.iter().any(|p| early_pair.is_none() || !fmp_library(p))));
     let vise_present = if bridge {
         // (The loader in the mods folder starts it. Ours would be a second host.)
         true
@@ -1021,7 +1021,7 @@ pub(crate) fn load_mods(original_size_of_image: u32, original_entry_rva: u32) ->
     } else {
         vise_proxy_loaded
     };
-    let mut _pe_size_guard = if has_mod_files && base != 0 && should_patch_pe_compat(std::env::var("LARP_MOD_PE_COMPAT").ok().as_deref().or(bridge.then_some("1")), vise_present) {
+    let mut _pe_size_guard = if has_mod_files && base != 0 && should_patch_pe_compat(std::env::var("BWCOMPAT_MOD_PE_COMPAT").ok().as_deref().or(bridge.then_some("1")), vise_present) {
         classic_window(base, original_size_of_image, original_entry_rva)
     } else { None };
 
@@ -1085,17 +1085,17 @@ pub(crate) fn load_mods(original_size_of_image: u32, original_entry_rva: u32) ->
     let all: Vec<String> = loaded.proxies.iter().chain(&loaded.mods).cloned().chain(waiting).collect();
     if !all.is_empty() {
         let said = |name: &str| std::env::var(name).ok();
-        let keep = said("LARP_MODS_KEEP_JOB_HOOKS");
+        let keep = said("BWCOMPAT_MODS_KEEP_JOB_HOOKS");
         let vise = vise_present || module_loaded("vise_core.dll");
         let clashes = job_clashes(&may_load_others, vise, job_code.as_ref(), &paths, &later);
-        let off = job_hooks_off(said, keep.as_deref(), said("LARP_MODS_DISABLE_JOB_HOOKS").as_deref(), !clashes.is_empty());
+        let off = job_hooks_off(said, keep.as_deref(), said("BWCOMPAT_MODS_DISABLE_JOB_HOOKS").as_deref(), !clashes.is_empty());
         if !off.is_empty() {
             tracing::info!(mods = ?all, disabled = ?off, why = ?clashes,
-                "mods: CPU job hooks disabled for compatibility. Set LARP_MODS_KEEP_JOB_HOOKS=1 to keep them");
+                "mods: CPU job hooks disabled for compatibility. Set BWCOMPAT_MODS_KEEP_JOB_HOOKS=1 to keep them");
         } else if clashes.is_empty() {
-            tracing::info!(mods = ?all, "mods: CPU job hooks kept, no mod has to do with that code. Set LARP_MODS_KEEP_JOB_HOOKS=0 to turn them off");
+            tracing::info!(mods = ?all, "mods: CPU job hooks kept, no mod has to do with that code. Set BWCOMPAT_MODS_KEEP_JOB_HOOKS=0 to turn them off");
         } else if keep.as_deref().is_some_and(asks_on) {
-            tracing::info!(mods = ?all, "mods: CPU job hooks kept (LARP_MODS_KEEP_JOB_HOOKS=1)");
+            tracing::info!(mods = ?all, "mods: CPU job hooks kept (BWCOMPAT_MODS_KEEP_JOB_HOOKS=1)");
         }
         for name in off {
             // SAFETY: Windows guards its environment block; the switches are read later, when our changes go in.
@@ -1127,22 +1127,22 @@ fn with_mods(why: String, loaded: &Loaded) -> String {
     if named.is_empty() { why } else { format!("{why}. Loaded before failure ({})", named.join("; ")) }
 }
 
-/// Our changes that clash with most `.asi` mods. (Of Blackwall Compatibility's list `LARP_PHASE_AWARE_SPIN` is missing: there is no such change here.)
-const JOB_HOOKS: &[&str] = &["LARP_JOB_FUTEX", "LARP_PC_JOB_LOOK", "LARP_TTAS_SPINFIX", "LARP_JOIN_WAKE", "LARP_JOINWAKE_5DF640", "LARP_SYSDEP_LINKED_RECHECK"];
+/// Our changes that clash with most `.asi` mods. (Of Blackwall Compatibility's list `BWCOMPAT_PHASE_AWARE_SPIN` is missing: there is no such change here.)
+const JOB_HOOKS: &[&str] = &["BWCOMPAT_JOB_FUTEX", "BWCOMPAT_PC_JOB_LOOK", "BWCOMPAT_TTAS_SPINFIX", "BWCOMPAT_JOIN_WAKE", "BWCOMPAT_JOINWAKE_5DF640", "BWCOMPAT_SYSDEP_LINKED_RECHECK"];
 
 /// Those that act only through another: to ask for the first keeps the second.
-const JOB_HOOK_PARENTS: &[(&str, &str)] = &[("LARP_JOINWAKE_5DF640", "LARP_JOIN_WAKE")];
+const JOB_HOOK_PARENTS: &[(&str, &str)] = &[("BWCOMPAT_JOINWAKE_5DF640", "BWCOMPAT_JOIN_WAKE")];
 
-/// Which [`JOB_HOOKS`] a list names, with or without their `LARP_`, in any case. `None`: all of them (no list, an empty one, or `all`).
+/// Which [`JOB_HOOKS`] a list names, with or without their `BWCOMPAT_`, in any case. `None`: all of them (no list, an empty one, or `all`).
 fn named_job_hooks(list: Option<&str>) -> Option<Vec<&'static str>> {
     let list = list.map(str::trim).filter(|l| !l.is_empty() && !l.eq_ignore_ascii_case("all"))?;
     let mut named = Vec::new();
     for item in list.split(',').map(str::trim).filter(|i| !i.is_empty()) {
-        let bare = item.get(..5).filter(|p| p.eq_ignore_ascii_case("LARP_")).map_or(item, |_| &item[5..]);
+        let bare = item.get(..5).filter(|p| p.eq_ignore_ascii_case("BWCOMPAT_")).map_or(item, |_| &item[5..]);
         match JOB_HOOKS.iter().copied().find(|key| key[5..].eq_ignore_ascii_case(bare)) {
             Some(key) if !named.contains(&key) => named.push(key),
             Some(_) => {}
-            None => tracing::warn!("mods: LARP_MODS_DISABLE_JOB_HOOKS names {item}, which is none of {}", JOB_HOOKS.join(", ")),
+            None => tracing::warn!("mods: BWCOMPAT_MODS_DISABLE_JOB_HOOKS names {item}, which is none of {}", JOB_HOOKS.join(", ")),
         }
     }
     Some(named)
@@ -1274,16 +1274,16 @@ mod tests {
         assert!(quiet_job_hooks(env(&[]), Some("1"), Some("all")).is_empty());
         assert!(quiet_job_hooks(env(&[]), Some("1"), Some("TTAS_SPINFIX")).is_empty());
         // One that the player set stays as it is set, and empty is not set.
-        let off = quiet_job_hooks(env(&[("LARP_JOB_FUTEX", "1"), ("LARP_TTAS_SPINFIX", " ")]), None, None);
-        assert!(!off.contains(&"LARP_JOB_FUTEX") && off.contains(&"LARP_TTAS_SPINFIX"));
-        assert!(!quiet_job_hooks(env(&[("LARP_JOB_FUTEX", "0")]), None, None).contains(&"LARP_JOB_FUTEX"));
+        let off = quiet_job_hooks(env(&[("BWCOMPAT_JOB_FUTEX", "1"), ("BWCOMPAT_TTAS_SPINFIX", " ")]), None, None);
+        assert!(!off.contains(&"BWCOMPAT_JOB_FUTEX") && off.contains(&"BWCOMPAT_TTAS_SPINFIX"));
+        assert!(!quiet_job_hooks(env(&[("BWCOMPAT_JOB_FUTEX", "0")]), None, None).contains(&"BWCOMPAT_JOB_FUTEX"));
         // One that needs another keeps that too, unless the player says no.
-        let off = quiet_job_hooks(env(&[("LARP_JOINWAKE_5DF640", "on")]), None, None);
-        assert!(!off.contains(&"LARP_JOIN_WAKE") && !off.contains(&"LARP_JOINWAKE_5DF640") && off.len() == JOB_HOOKS.len() - 2);
-        assert!(!quiet_job_hooks(env(&[("LARP_JOINWAKE_5DF640", "1"), ("LARP_JOIN_WAKE", "0")]), None, None).contains(&"LARP_JOIN_WAKE"));
-        assert!(quiet_job_hooks(env(&[("LARP_JOINWAKE_5DF640", "off")]), None, None).contains(&"LARP_JOIN_WAKE"));
+        let off = quiet_job_hooks(env(&[("BWCOMPAT_JOINWAKE_5DF640", "on")]), None, None);
+        assert!(!off.contains(&"BWCOMPAT_JOIN_WAKE") && !off.contains(&"BWCOMPAT_JOINWAKE_5DF640") && off.len() == JOB_HOOKS.len() - 2);
+        assert!(!quiet_job_hooks(env(&[("BWCOMPAT_JOINWAKE_5DF640", "1"), ("BWCOMPAT_JOIN_WAKE", "0")]), None, None).contains(&"BWCOMPAT_JOIN_WAKE"));
+        assert!(quiet_job_hooks(env(&[("BWCOMPAT_JOINWAKE_5DF640", "off")]), None, None).contains(&"BWCOMPAT_JOIN_WAKE"));
         // Only some.
-        assert_eq!(quiet_job_hooks(env(&[]), None, Some(" ttas_spinfix , LARP_JOB_FUTEX,bogus,TTAS_SPINFIX ")), ["LARP_JOB_FUTEX", "LARP_TTAS_SPINFIX"]);
+        assert_eq!(quiet_job_hooks(env(&[]), None, Some(" ttas_spinfix , BWCOMPAT_JOB_FUTEX,bogus,TTAS_SPINFIX ")), ["BWCOMPAT_JOB_FUTEX", "BWCOMPAT_TTAS_SPINFIX"]);
         assert_eq!(quiet_job_hooks(env(&[]), None, Some(" ALL ")), JOB_HOOKS);
         assert!(quiet_job_hooks(env(&[]), None, Some("bogus")).is_empty());
     }
@@ -1303,10 +1303,10 @@ mod tests {
         for clashes in [false, true] {
             assert_eq!(job_hooks_off(none, Some("0"), None, clashes), JOB_HOOKS);
             assert_eq!(job_hooks_off(none, Some(" off "), Some("TTAS_SPINFIX"), clashes), JOB_HOOKS);
-            assert_eq!(job_hooks_off(none, None, Some("TTAS_SPINFIX"), clashes), ["LARP_TTAS_SPINFIX"]);
+            assert_eq!(job_hooks_off(none, None, Some("TTAS_SPINFIX"), clashes), ["BWCOMPAT_TTAS_SPINFIX"]);
             assert_eq!(job_hooks_off(none, None, Some("all"), clashes), JOB_HOOKS);
-            let futex = |name: &str| (name == "LARP_JOB_FUTEX").then(|| "1".to_owned());
-            assert!(!job_hooks_off(futex, Some("0"), None, clashes).contains(&"LARP_JOB_FUTEX"));
+            let futex = |name: &str| (name == "BWCOMPAT_JOB_FUTEX").then(|| "1".to_owned());
+            assert!(!job_hooks_off(futex, Some("0"), None, clashes).contains(&"BWCOMPAT_JOB_FUTEX"));
         }
     }
 
@@ -1335,7 +1335,7 @@ mod tests {
 
     #[test]
     fn gameinput_lookup_requires_the_exact_ordinal_and_an_aligned_in_image_slot() {
-        use larp_pe::{ImportEntry, ImportModule, ImportSymbol};
+        use bwcompat_pe::{ImportEntry, ImportModule, ImportSymbol};
         let lookup = |dll: &str, symbol, iat_slot_rva| {
             let entries = vec![ImportEntry { symbol, iat_slot_rva }];
             super::gameinput_rva(&[ImportModule { dll: dll.into(), entries }], 0x2000)
@@ -1446,7 +1446,7 @@ mod tests {
         assert!(again().is_err());
         temp.write("mods/sixm_host.dll", "other host");
         again().unwrap();
-        temp.write("mods/larp_freemode.dll", "");
+        temp.write("mods/bwcompat_freemode.dll", "");
         again().unwrap();
         // SAFETY: as above.
         unsafe { std::env::remove_var("SIXM_CLIENT_DLL") };
@@ -1480,8 +1480,8 @@ mod tests {
         unsafe {
             let module = LoadLibraryW(wide.as_ptr());
             assert!(!module.is_null(), "{}", std::io::Error::last_os_error());
-            let main: unsafe extern "C" fn(*const u64) = std::mem::transmute(GetProcAddress(module, c"larp_mod_main".as_ptr().cast()).expect("exported"));
-            let can_unload: extern "C" fn() -> bool = std::mem::transmute(GetProcAddress(module, c"larp_mod_can_unload".as_ptr().cast()).expect("exported"));
+            let main: unsafe extern "C" fn(*const u64) = std::mem::transmute(GetProcAddress(module, c"bwcompat_mod_main".as_ptr().cast()).expect("exported"));
+            let can_unload: extern "C" fn() -> bool = std::mem::transmute(GetProcAddress(module, c"bwcompat_mod_can_unload".as_ptr().cast()).expect("exported"));
             main(std::ptr::null());
             main(table(184, 3).as_ptr());
             main(table(176, 4).as_ptr());

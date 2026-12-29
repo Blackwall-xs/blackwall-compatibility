@@ -33,7 +33,7 @@ pub(crate) fn now(output: [u32; 2], window: Option<(u32, u32)>) -> Now {
         generator: Some(by.name()),
         hdr: hdr::on(),
         reflex: reflex::now() != 0,
-        series_s: std::env::var("LARP_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s")),
+        series_s: std::env::var("BWCOMPAT_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s")),
         warp: warp::stands(),
         memory,
         pools: [kept.files, kept.drawn, kept.buffers, kept.rays],

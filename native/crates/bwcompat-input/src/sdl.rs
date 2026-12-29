@@ -1,5 +1,5 @@
 //! All pads through SDL3's gamepad API, if there is an `SDL3.dll`: Xbox pads, Switch, 8BitDo, Stadia and generic ones, with their motors and the
-//! buttons no Xbox pad has. Looked for in `LARP_SDL_PATH`'s folder, beside the program and in the folder above. Without it the pads come from
+//! buttons no Xbox pad has. Looked for in `BWCOMPAT_SDL_PATH`'s folder, beside the program and in the folder above. Without it the pads come from
 //! [`crate::xinput`], [`crate::generic`] and [`crate::stadia`]. (Darner's `gameinput/sdl.rs`, GPL-3.0-or-later.)
 //!
 //! One thread owns SDL: every [`TICK`] (more seldom while it has no pad: [`pads::period`]) it updates the pads, opens those that came and closes those that went, writes what each reads into a
@@ -37,7 +37,7 @@ fn create_back(kind: c_int) -> bool {
 }
 
 /// The bits of one reading: on PlayStation pads Back (Create) is ours, View
-/// only with `LARP_PS_CREATE_SELECT=1`; the touchpad click also sets its bit.
+/// only with `BWCOMPAT_PS_CREATE_SELECT=1`; the touchpad click also sets its bit.
 fn pad_bits(buttons: u32, back: bool, touchpad: bool, sony: bool) -> u32 {
     let mut bits = buttons;
     if touchpad {
@@ -56,9 +56,9 @@ fn pad_bits(buttons: u32, back: bool, touchpad: bool, sony: bool) -> u32 {
     bits
 }
 
-/// Whether Create gives the game's View as well (`LARP_PS_CREATE_SELECT=1`).
+/// Whether Create gives the game's View as well (`BWCOMPAT_PS_CREATE_SELECT=1`).
 fn create_is_select() -> bool {
-    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("LARP_PS_CREATE_SELECT").is_ok_and(|v| v.trim() == "1"));
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("BWCOMPAT_PS_CREATE_SELECT").is_ok_and(|v| v.trim() == "1"));
     *ON
 }
 
@@ -152,16 +152,16 @@ fn steam_pad(vendor: u16, kind: c_int) -> bool {
     vendor == 0x28de || kind == SDL_GAMEPAD_TYPE_STEAM
 }
 
-/// Whether we read the DualSense and DualShock 4 ourselves ([`playstation`]): then SDL leaves them out. `LARP_DS_SDL=1` leaves them to SDL,
-/// without what only we give them (adaptive triggers, haptics); `LARP_DUALSENSE=native` wins over it.
+/// Whether we read the DualSense and DualShock 4 ourselves ([`playstation`]): then SDL leaves them out. `BWCOMPAT_DS_SDL=1` leaves them to SDL,
+/// without what only we give them (adaptive triggers, haptics); `BWCOMPAT_DUALSENSE=native` wins over it.
 fn native_playstation() -> bool {
     static OURS: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| prefer_hid(playstation::mode(), std::env::var("LARP_DS_SDL").is_ok_and(|v| v.trim() == "1")));
+        std::sync::LazyLock::new(|| prefer_hid(playstation::mode(), std::env::var("BWCOMPAT_DS_SDL").is_ok_and(|v| v.trim() == "1")));
     *OURS
 }
 
 /// An explicit Native preference takes precedence over an inherited
-/// LARP_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
+/// BWCOMPAT_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
 fn prefer_hid(mode: playstation::Mode, sdl_requested: bool) -> bool {
     use playstation::Mode;
     match mode {
@@ -232,8 +232,8 @@ api! {
 }
 
 /// Why a pad SDL lists is left out, if it is: F1 > Controls' STADIA
-/// CONTROLLER (`LARP_HID_PADS=0`) and OTHER CONTROLLERS
-/// (`LARP_GENERIC_PADS=0`), as where XInput reads the pads
+/// CONTROLLER (`BWCOMPAT_HID_PADS=0`) and OTHER CONTROLLERS
+/// (`BWCOMPAT_GENERIC_PADS=0`), as where XInput reads the pads
 /// ([`crate::stadia`], [`crate::generic`]). `kind` is SDL's `SDL_GamepadType`:
 /// 2 and 3 the Xbox pads, 4 to 6 the PlayStation ones; any other is an
 /// other controller. A PlayStation pad without a vendor can be the one that our own
@@ -260,15 +260,15 @@ fn left_out_with(
         return Some("read by our own PlayStation reader");
     }
     if crate::stadia::is_stadia_ids(vendor, product) {
-        return (!stadia).then_some("LARP_HID_PADS=0");
+        return (!stadia).then_some("BWCOMPAT_HID_PADS=0");
     }
-    (!generic && !(2..=6).contains(&kind)).then_some("LARP_GENERIC_PADS=0")
+    (!generic && !(2..=6).contains(&kind)).then_some("BWCOMPAT_GENERIC_PADS=0")
 }
 
 impl Api {
     /// The first `SDL3.dll` there is ([`self`]), and its path.
     fn load() -> Result<(Api, PathBuf), String> {
-        let named = std::env::var_os("LARP_SDL_PATH").filter(|p| !p.is_empty()).map(PathBuf::from);
+        let named = std::env::var_os("BWCOMPAT_SDL_PATH").filter(|p| !p.is_empty()).map(PathBuf::from);
         let exe = std::env::current_exe().unwrap_or_default();
         let beside = exe.ancestors().skip(1).take(2).map(PathBuf::from);
         let path = named.into_iter().chain(beside).map(|folder| folder.join("SDL3.dll")).find(|path| path.is_file());
@@ -441,7 +441,7 @@ struct Pad {
     name: String,
     /// A PlayStation pad: its Back is Create ([`create_back`]).
     sony: bool,
-    /// An official Sony VID/PID pad handled by SDL (`LARP_DS_SDL=1` or `LARP_DUALSENSE=0`);
+    /// An official Sony VID/PID pad handled by SDL (`BWCOMPAT_DS_SDL=1` or `BWCOMPAT_DUALSENSE=0`);
     /// third-party PS4-layout pads must not silence our native Sony HID reader.
     native_sony: bool,
     connection: PadConnection,
@@ -828,16 +828,16 @@ mod tests {
         // Unknown, standard, Switch Pro: other controllers.
         for kind in [0, 1, 7] {
             assert_eq!(left_out(kind, 0x057E, 0x2009, true, false, false), None);
-            assert_eq!(left_out(kind, 0x057E, 0x2009, false, true, false), Some("LARP_GENERIC_PADS=0"));
+            assert_eq!(left_out(kind, 0x057E, 0x2009, false, true, false), Some("BWCOMPAT_GENERIC_PADS=0"));
         }
         // The Stadia controller follows its own row, whatever the other.
         assert_eq!(left_out(1, 0x18D1, 0x9400, false, true, false), None);
-        assert_eq!(left_out(1, 0x18D1, 0x9400, true, false, false), Some("LARP_HID_PADS=0"));
+        assert_eq!(left_out(1, 0x18D1, 0x9400, true, false, false), Some("BWCOMPAT_HID_PADS=0"));
     }
 
     #[test]
     fn sony_pads_are_left_to_our_own_reader_when_it_is_on() {
-        // DualSense and DualShock 4: Darner's reader, unless LARP_DUALSENSE=0.
+        // DualSense and DualShock 4: Darner's reader, unless BWCOMPAT_DUALSENSE=0.
         for (product, kind) in [(0x0CE6, 6), (0x0DF2, 6), (0x09CC, 5)] {
             assert_eq!(left_out(kind, 0x054C, product, true, true, true), Some("read by our own PlayStation reader"));
             assert_eq!(left_out(kind, 0x054C, product, true, true, false), None);
@@ -890,7 +890,7 @@ mod tests {
         assert_eq!(buttons_from(|b| b == 0 || b == 6 || b == 4 || b == 20), A | MENU, "Back and the touchpad: pad_bits");
     }
 
-    /// With `LARP_SDL_PATH` naming the folder of an `SDL3.dll`. Turns no motor.
+    /// With `BWCOMPAT_SDL_PATH` naming the folder of an `SDL3.dll`. Turns no motor.
     #[test]
     #[ignore = "needs SDL3.dll"]
     fn sdl_starts_and_lists_the_pads() {
@@ -956,7 +956,7 @@ mod tests {
         for pair in ["0x054C/0x05C4", "0x054C/0x09CC", "0x054C/0x0BA0", "0x054C/0x0CE6", "0x054C/0x0DF2"] {
             assert!(ignore.contains(pair), "missing {pair} in {ignore}");
         }
-        // Official DS4 VID/PID yields when native HID is active, allowed when LARP_DS_SDL=1 (playstation=false).
+        // Official DS4 VID/PID yields when native HID is active, allowed when BWCOMPAT_DS_SDL=1 (playstation=false).
         assert!(left_out_with(SDL_GAMEPAD_TYPE_PS4, 0x054C, 0x09CC, true, true, true, false).is_some());
         assert!(left_out_with(SDL_GAMEPAD_TYPE_PS4, 0x054C, 0x09CC, true, true, false, true).is_none());
         // DirectInput-stripped vendor=0 PS4 pad yields when our reader has a Sony pad open,

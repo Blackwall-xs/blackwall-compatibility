@@ -1,4 +1,4 @@
-//! `LARP_VIEW_FINISH_GUARD=report|1` (default ON; `0|off|false` disables; read
+//! `BWCOMPAT_VIEW_FINISH_GUARD=report|1` (default ON; `0|off|false` disables; read
 //! at start): a bound on the title's view-finish fill of one item
 //! (`title+0x50EB750`, called from the view finish job's fill `title+0x31890`).
 //!
@@ -34,7 +34,7 @@
 //! Only for the one build whose hash is known; refused with a line for any
 //! other.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/heap_events/view_guard.rs`).
+//! From Blackwall Compatibility (`apps/bwcompat/src/heap_events/view_guard.rs`).
 
 use std::cell::Cell;
 use std::sync::Mutex;
@@ -403,26 +403,26 @@ pub(super) fn flipped() {
     *w = Window { at: now, frames, lookups, ticks, absent };
 }
 
-/// Places the guard by default (`1`); `LARP_VIEW_FINISH_GUARD=0|off|false`
+/// Places the guard by default (`1`); `BWCOMPAT_VIEW_FINISH_GUARD=0|off|false`
 /// disables, `report` logs only. Only for the known build.
 ///
 /// # Safety
 /// `base` is the mapped title image and no title code runs yet.
 pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
-    let raw = std::env::var("LARP_VIEW_FINISH_GUARD").ok();
+    let raw = std::env::var("BWCOMPAT_VIEW_FINISH_GUARD").ok();
     let mode = match parse_mode(raw.as_deref()) {
         Some(OFF) => return,
         Some(mode) => mode,
         None => {
             let other = raw.as_deref().map(str::trim).unwrap_or("");
-            tracing::warn!("view finish guard (LARP_VIEW_FINISH_GUARD={other}): not 0, report or 1; nothing placed");
+            tracing::warn!("view finish guard (BWCOMPAT_VIEW_FINISH_GUARD={other}): not 0, report or 1; nothing placed");
             return;
         }
     };
     let name = if mode == ACT { "1" } else { "report" };
     if !blake3_hex.eq_ignore_ascii_case(KNOWN_BLAKE3) {
         let text = format!(
-            "view finish guard (LARP_VIEW_FINISH_GUARD={name}): refused: the image hash {blake3_hex} is not the known \
+            "view finish guard (BWCOMPAT_VIEW_FINISH_GUARD={name}): refused: the image hash {blake3_hex} is not the known \
              build's; nothing placed"
         );
         eprintln!("{text}");
@@ -435,11 +435,11 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
     BASE.store(base, Ordering::Relaxed);
     // SAFETY: the known build mapped at `base`, before the title runs; the
     // entry bytes are compared by the detour.
-    match unsafe { larp_loader::detour(base + FILL, &FILL_ENTRY, &[], fill as *const () as usize, &ORIGINAL) } {
+    match unsafe { bwcompat_loader::detour(base + FILL, &FILL_ENTRY, &[], fill as *const () as usize, &ORIGINAL) } {
         Ok(()) => {
             MODE.store(mode, Ordering::Relaxed);
             tracing::info!(
-                "view finish guard (LARP_VIEW_FINISH_GUARD={name}): placed on the fill at title+{FILL:#x}; every \
+                "view finish guard (BWCOMPAT_VIEW_FINISH_GUARD={name}): placed on the fill at title+{FILL:#x}; every \
                  lookup bounded to the map's groups; {}; a `view finish guard` line every 5 s",
                 if mode == ACT {
                     "a key the map does not hold is left out (one instance, one view, one frame)"
@@ -449,7 +449,7 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
             );
         }
         Err(e) => tracing::warn!(
-            "view finish guard (LARP_VIEW_FINISH_GUARD={name}): the hook at title+{FILL:#x} was not placed: {e}; \
+            "view finish guard (BWCOMPAT_VIEW_FINISH_GUARD={name}): the hook at title+{FILL:#x} was not placed: {e}; \
              nothing changed"
         ),
     }

@@ -654,10 +654,10 @@ pub(crate) unsafe fn install(base: usize) -> Result<(), String> {
     refresh_truekeys_pad_calls();
     for Replaced { rva, entry, ours } in functions {
         // SAFETY: a function's beginning, by the bytes just compared; ours has its signature, read in its disassembly.
-        unsafe { larp_loader::replace(base + rva, entry, ours) }.map_err(|why| format!("+{rva:x}: {why}"))?;
+        unsafe { bwcompat_loader::replace(base + rva, entry, ours) }.map_err(|why| format!("+{rva:x}: {why}"))?;
     }
     // SAFETY: the call, by its bytes, becomes an instruction as long that does nothing.
-    unsafe { larp_loader::patch(base + unused, &call, &nothing) }.map_err(|why| format!("+{unused:x}: {why}"))
+    unsafe { bwcompat_loader::patch(base + unused, &call, &nothing) }.map_err(|why| format!("+{unused:x}: {why}"))
 }
 
 #[cfg(test)]

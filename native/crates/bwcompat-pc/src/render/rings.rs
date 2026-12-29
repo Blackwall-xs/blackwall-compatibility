@@ -20,10 +20,10 @@ use crate::title::get;
 const PLACE: usize = 64 << 10;
 const PLACES: usize = 64;
 
-/// Rollback (`LARP_PC_RINGS_OPT=0`) for the storage the mapper keeps between batches, and the pool's search and marks by whole words.
+/// Rollback (`BWCOMPAT_PC_RINGS_OPT=0`) for the storage the mapper keeps between batches, and the pool's search and marks by whole words.
 pub(super) fn opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_RINGS_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_RINGS_OPT"))
 }
 
 /// Whether a buffer both use is better off in the card's memory: the bounds of the particles' emitters.
@@ -81,7 +81,7 @@ impl Rings {
         let mut seen = std::ptr::null_mut();
         // SAFETY: a buffer of ours in memory the processor reads; it stays mapped as long as it lives.
         unsafe { buffer.Map(0, None, Some(&mut seen)) }.map_err(crate::d3d::err("what the card wrote, for the processor"))?;
-        Ok(Self::over(Some(buffer), seen as usize, says("LARP_PC_BUFFER_RING_FILTER"), says("LARP_PC_BUFFER_RING_REUSE")))
+        Ok(Self::over(Some(buffer), seen as usize, says("BWCOMPAT_PC_BUFFER_RING_FILTER"), says("BWCOMPAT_PC_BUFFER_RING_REUSE")))
     }
 
     fn places(&self) -> MutexGuard<'_, Places> {
@@ -234,7 +234,7 @@ extern "system" fn stamped(ring: usize, ctx: usize) -> usize {
 /// `base` is where the game's program is mapped, of the build this is for, and nothing of it runs yet.
 pub(super) unsafe fn install(base: usize) -> Result<(), String> {
     // SAFETY: the engine's function, compared with how it begins.
-    unsafe { larp_loader::detour(base + STAMPED, ENTRY, &[], stamped as *const () as usize, &ORIGINAL) }.map_err(|e| format!("the end of what the card writes for the processor: {e}"))
+    unsafe { bwcompat_loader::detour(base + STAMPED, ENTRY, &[], stamped as *const () as usize, &ORIGINAL) }.map_err(|e| format!("the end of what the card writes for the processor: {e}"))
 }
 
 #[cfg(test)]

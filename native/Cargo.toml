@@ -1,17 +1,17 @@
 [workspace]
 resolver = "3"
-# The game on a PC: `apps/game` is the library its program begins in, `crates/bwcompat-*` are ours, `crates/larp-*` the neutral parts below them.
+# The game on a PC: `apps/game` is the library its program begins in, `crates/bwcompat-*` are ours, `crates/bwcompat-*` the neutral parts below them.
 members = [
     "apps/game",
     "crates/bwcompat-*",
-    "crates/larp-core",
-    "crates/larp-deflate",
-    "crates/larp-formats",
-    "crates/larp-game",
-    "crates/larp-loader",
-    "crates/larp-opus",
-    "crates/larp-pe",
-    "crates/larp-tracy",
+    "crates/bwcompat-core",
+    "crates/bwcompat-deflate",
+    "crates/bwcompat-formats",
+    "crates/bwcompat-game",
+    "crates/bwcompat-loader",
+    "crates/bwcompat-opus",
+    "crates/bwcompat-pe",
+    "crates/bwcompat-tracy",
 ]
 
 [workspace.package]
@@ -27,18 +27,18 @@ bwcompat-input = { path = "crates/bwcompat-input" }
 bwcompat-overlay = { path = "crates/bwcompat-overlay" }
 bwcompat-pc = { path = "crates/bwcompat-pc" }
 bwcompat-sound = { path = "crates/bwcompat-sound" }
-larp-core = { path = "crates/larp-core" }
-larp-pe = { path = "crates/larp-pe" }
-larp-loader = { path = "crates/larp-loader" }
-larp-formats = { path = "crates/larp-formats" }
-larp-game = { path = "crates/larp-game" }
-larp-tracy = { path = "crates/larp-tracy" }
-larp-deflate = { path = "crates/larp-deflate" }
+bwcompat-core = { path = "crates/bwcompat-core" }
+bwcompat-pe = { path = "crates/bwcompat-pe" }
+bwcompat-loader = { path = "crates/bwcompat-loader" }
+bwcompat-formats = { path = "crates/bwcompat-formats" }
+bwcompat-game = { path = "crates/bwcompat-game" }
+bwcompat-tracy = { path = "crates/bwcompat-tracy" }
+bwcompat-deflate = { path = "crates/bwcompat-deflate" }
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
 fast-bcpack = "=0.2.0"
-larp-opus = { path = "crates/larp-opus" }
+bwcompat-opus = { path = "crates/bwcompat-opus" }
 # Blackwall Compatibility's rules for the mods folder, the one the launcher uses too.
-larp-modman = { path = "../crates/larp-modman" }
+bwcompat-modman = { path = "../crates/bwcompat-modman" }
 
 
 # External crates
@@ -60,7 +60,7 @@ zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
 walkdir = "2.5.1"
 # Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
 opus-pure = "0.2.4"
-# The `larp` binary's global allocator (MIT; Microsoft's mimalloc, built
+# The `bwcompat` binary's global allocator (MIT; Microsoft's mimalloc, built
 # from C++ source with the host compiler, no malloc override).
 mimalloc = { version = "0.1.52", default-features = false }
 
@@ -87,17 +87,17 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Whole-program Fat LTO across crates (`larp-hle` <-> `larp-gpu` hot path).
+# Whole-program Fat LTO across crates (`bwcompat-hle` <-> `bwcompat-gpu` hot path).
 lto = "fat"
 
 # The development build: release code generation plus the `diagnostics`
-# feature (`cargo build --profile diag -p larp --features diagnostics`),
+# feature (`cargo build --profile diag -p bwcompat --features diagnostics`),
 # kept in its own folder so it does not evict the plain release build.
 [profile.diag]
 inherits = "release"
 
 # The profiling build: release code generation plus the `tracy` feature
-# (`cargo build --profile tracy -p larp --features tracy`), in its own
+# (`cargo build --profile tracy -p bwcompat --features tracy`), in its own
 # folder beside release and diag.
 [profile.tracy]
 inherits = "release"

@@ -384,7 +384,7 @@ fn what_was_told_becomes_the_guides_of_the_picture_it_fits() {
     };
     for raw in [false, true] {
         let original = capture(raw, false);
-        if dlss_inputs::says("LARP_DLSS_SANITIZE") {
+        if dlss_inputs::says("BWCOMPAT_DLSS_SANITIZE") {
             assert_eq!(original.len(), 7);
         }
         let prepared = capture(raw, dlss_inputs::joint_guides());

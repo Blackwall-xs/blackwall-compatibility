@@ -1,5 +1,5 @@
-//! What is known of a card that stopped answering: why, and with `LARP_D3D12_DRED=1` the address it could not read, what lies there, and what
-//! it was at. (`LARP_D3D12_DRED=faults`: the address alone, which costs next to nothing;
+//! What is known of a card that stopped answering: why, and with `BWCOMPAT_D3D12_DRED=1` the address it could not read, what lies there, and what
+//! it was at. (`BWCOMPAT_D3D12_DRED=faults`: the address alone, which costs next to nothing;
 //! `hw`: the commands too, but nobody notes whose they are.)
 //!
 //! The runtime then keeps the kinds of the commands of each list and how many of them the card has finished, but not whose they are. So each
@@ -43,7 +43,7 @@ pub(crate) fn watched() -> bool {
 
 fn kept() -> [bool; 3] {
     static KEPT: OnceLock<[bool; 3]> = OnceLock::new();
-    *KEPT.get_or_init(|| std::env::var_os("LARP_D3D12_DRED").map_or([false; 3], |what| [true, what != "faults", what != "faults" && what != "hw"]))
+    *KEPT.get_or_init(|| std::env::var_os("BWCOMPAT_D3D12_DRED").map_or([false; 3], |what| [true, what != "faults", what != "faults" && what != "hw"]))
 }
 
 /// What follows in the list is this.

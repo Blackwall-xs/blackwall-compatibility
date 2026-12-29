@@ -1,6 +1,6 @@
 [package]
 name = "bwcompat-overlay"
-description = "Blackwall Compatibility's panels over the picture (F9, F10, alerts), painted into memory: the sources of crates/larp-gpu/src/overlay with figures from the native renderer."
+description = "Blackwall Compatibility's panels over the picture (F9, F10, alerts), painted into memory: the sources of crates/bwcompat-gpu/src/overlay with figures from the native renderer."
 version = "0.8.2"
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [lib]
-# (The shared sources have their tests in larp-gpu; those here are in tests/.)
+# (The shared sources have their tests in bwcompat-gpu; those here are in tests/.)
 test = false
 
 [dependencies]

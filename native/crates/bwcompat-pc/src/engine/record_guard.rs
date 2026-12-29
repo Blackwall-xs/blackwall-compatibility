@@ -1,10 +1,10 @@
 //! The title's record sets kept from passing their 16-bit capacity (on by
-//! default; `LARP_RECORD_GUARD=0` leaves the title's code as it is). A set grows with a capacity computed in 32 bits
+//! default; `BWCOMPAT_RECORD_GUARD=0` leaves the title's code as it is). A set grows with a capacity computed in 32 bits
 //! but stored in 16, so a set whose records pass 0xFFE0 bytes gets a capacity
 //! of a few bytes and the next pushes write about 64 KiB below its buffer:
 //! memory corrupted, a crash later. Type-0x1A records are never dropped by the
 //! title's own compaction, so a set of them holds every one pushed since its
-//! last clear (1,365 reach 0xFFF0). See `larp_game::hooks::RecordSetGuard`
+//! last clear (1,365 reach 0xFFF0). See `bwcompat_game::hooks::RecordSetGuard`
 //! for the sites.
 //!
 //! The pusher of those records cannot refuse a push (it has no "not added"
@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::time::Instant;
 
-use larp_game::hooks::RecordSetGuard;
+use bwcompat_game::hooks::RecordSetGuard;
 
 /// A push is near the limit when it would take the set's used bytes past
 /// this.
@@ -121,7 +121,7 @@ const UNLIMITED: u8 = 0x1A;
 /// addresses, and the live bytes left. The oldest of type [`UNLIMITED`], which
 /// are what fills a set, and only if those are not enough the oldest of any
 /// other: another type's record is its key's only value, and one set once and
-/// still in use is the oldest of all. (Blackwall Compatibility, `larp-hle/src/recguard.rs`.)
+/// still in use is the oldest of all. (Blackwall Compatibility, `bwcompat-hle/src/recguard.rs`.)
 fn oldest_to_kill(recs: &[(u64, u8, u8)], keep: u32) -> (Vec<u64>, u32) {
     let mut left = live(recs);
     let mut kill = Vec::new();
@@ -177,7 +177,7 @@ fn now_ms() -> u64 {
 /// Entered at the type-0x1A pusher, rcx the set: kills the oldest live
 /// records and compacts the set first when the push would take it past what
 /// its 16-bit fields hold.
-unsafe extern "C" fn pushing(regs: *mut larp_loader::callhook::Regs) {
+unsafe extern "C" fn pushing(regs: *mut bwcompat_loader::callhook::Regs) {
     if BUSY.try_with(Cell::get).unwrap_or(true) {
         return;
     }
@@ -208,7 +208,7 @@ unsafe extern "C" fn pushing(regs: *mut larp_loader::callhook::Regs) {
     if REPORTS.load(Relaxed) {
         let n = PREVENTED.fetch_add(1, Relaxed) + 1;
         if n.is_power_of_two() {
-            tracing::warn!("record guard: set {c:#x} is near the 16-bit limit (count {} used {:#x}); {} records would go; {n} so far, nothing changed (LARP_RECSET_GUARD=report)", h.count, h.used, kill.len());
+            tracing::warn!("record guard: set {c:#x} is near the 16-bit limit (count {} used {:#x}); {} records would go; {n} so far, nothing changed (BWCOMPAT_RECSET_GUARD=report)", h.count, h.used, kill.len());
         }
         return;
     }
@@ -251,9 +251,9 @@ unsafe extern "C" fn pushing(regs: *mut larp_loader::callhook::Regs) {
     }
 }
 
-/// Whether `LARP_RECSET_GUARD` (or `LARP_RECORD_GUARD`) asks to leave the title's code as it is.
+/// Whether `BWCOMPAT_RECSET_GUARD` (or `BWCOMPAT_RECORD_GUARD`) asks to leave the title's code as it is.
 fn off() -> bool {
-    ["LARP_RECSET_GUARD", "LARP_RECORD_GUARD"].iter().any(|name| off_for(std::env::var(name).ok().as_deref()))
+    ["BWCOMPAT_RECSET_GUARD", "BWCOMPAT_RECORD_GUARD"].iter().any(|name| off_for(std::env::var(name).ok().as_deref()))
 }
 
 /// [`off`] for a variable's value.
@@ -261,7 +261,7 @@ fn off_for(value: Option<&str>) -> bool {
     value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
-/// `LARP_RECSET_GUARD=report`: it looks and says, and changes nothing.
+/// `BWCOMPAT_RECSET_GUARD=report`: it looks and says, and changes nothing.
 fn reports_for(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim().eq_ignore_ascii_case("report"))
 }
@@ -297,16 +297,16 @@ fn differences(t: &RecordSetGuard, base: usize) -> Vec<String> {
 
 /// Hooks the entry of the title's type-0x1A pusher with the guard, in the
 /// image at `base`, if it is a build we have the places for
-/// (`larp_game::hooks::RecordSetGuard`) and the switch does not say 0.
+/// (`bwcompat_game::hooks::RecordSetGuard`) and the switch does not say 0.
 /// Every place the guard relies on is compared first, and nothing is placed,
 /// with one warning, when one differs. Call once, before the title runs.
 pub(super) fn install(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "a record set past 0xFFE0 bytes writes below its buffer";
     if off() {
-        tracing::info!("hook: record guard off, the title's code as it is (LARP_RECORD_GUARD=0)");
+        tracing::info!("hook: record guard off, the title's code as it is (BWCOMPAT_RECORD_GUARD=0)");
         return;
     }
-    let Some(t) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.record_set_guard) else {
+    let Some(t) = bwcompat_game::hooks::hooks(blake3_hex).and_then(|h| h.record_set_guard) else {
         tracing::warn!("hook: none for this build (record guard): {WITHOUT}");
         return;
     };
@@ -317,17 +317,17 @@ pub(super) fn install(blake3_hex: &str, base: usize) {
     }
     let _ = TABLE.set((t, base));
     let _ = START.get_or_init(Instant::now);
-    REPORTS.store(reports_for(std::env::var("LARP_RECSET_GUARD").ok().as_deref()), Relaxed);
+    REPORTS.store(reports_for(std::env::var("BWCOMPAT_RECSET_GUARD").ok().as_deref()), Relaxed);
     let f = &t.pusher;
     // SAFETY: the table is for this exact image (its hash), mapped at `base`,
     // and no title code runs yet; `hook_entry` compares the prologue, which is
     // whole instructions without a relative operand.
-    if let Err(e) = unsafe { larp_loader::callhook::hook_entry(base + f.rva, f.entry, pushing) } {
+    if let Err(e) = unsafe { bwcompat_loader::callhook::hook_entry(base + f.rva, f.entry, pushing) } {
         tracing::warn!("hook: record guard at title+{:#x} not placed: {e}; {WITHOUT}", f.rva);
         return;
     }
     tracing::info!(
-        "hook: record guard on (LARP_RECORD_GUARD=0 turns it off): placed at the type-0x1a pusher title+{:#x}; a push past {NEAR:#x} live bytes drops the set's oldest records to {KEEP:#x} and compacts it first",
+        "hook: record guard on (BWCOMPAT_RECORD_GUARD=0 turns it off): placed at the type-0x1a pusher title+{:#x}; a push past {NEAR:#x} live bytes drops the set's oldest records to {KEEP:#x} and compacts it first",
         f.rva
     );
 }
@@ -339,7 +339,7 @@ mod tests {
     const RETAIL_BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 
     fn table() -> RecordSetGuard {
-        larp_game::hooks::hooks(RETAIL_BUILD).and_then(|h| h.record_set_guard).expect("the build's entry")
+        bwcompat_game::hooks::hooks(RETAIL_BUILD).and_then(|h| h.record_set_guard).expect("the build's entry")
     }
 
     /// A set of `n` type-0x1A records (newest first) in a buffer of `cap`

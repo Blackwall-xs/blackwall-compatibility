@@ -2,7 +2,7 @@
 //! player's now.
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Release};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 /// So much more than the engine would have at the most.
 const MOST: f32 = 1.5;

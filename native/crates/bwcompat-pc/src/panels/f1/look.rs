@@ -89,7 +89,7 @@ pub(super) struct Mapping {
 /// MAP_STEPS' D-pad steps.
 const MAP_DPAD: std::ops::Range<usize> = 12..16;
 
-/// What MAP CONTROLLER BUTTONS asks for, in `LARP_PAD_BUTTONS`' order.
+/// What MAP CONTROLLER BUTTONS asks for, in `BWCOMPAT_PAD_BUTTONS`' order.
 const MAP_STEPS: [&str; 20] = [
     "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View / Back / Select", "Menu / Start", "LS (left stick click)",
     "RS (right stick click)", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "R4 / right back paddle",
@@ -809,7 +809,7 @@ fn finish_mapping(s: &mut State, taken: [u16; 20], save: bool) {
     let text = crate::panels::f1::base::modules::gameinput::generic_text_of(&taken);
     tracing::info!("controls       generic pad buttons mapped: {text}");
     s.menu.note = Some(match mouse::set_pad_buttons(Some(&text)) {
-        Ok(_) if std::env::var_os("LARP_PAD_BUTTONS").is_some() => crate::panels::f1::base::core::i18n::format("look.padmap.env_wins", &[&text]),
+        Ok(_) if std::env::var_os("BWCOMPAT_PAD_BUTTONS").is_some() => crate::panels::f1::base::core::i18n::format("look.padmap.env_wins", &[&text]),
         Ok(_) => crate::panels::f1::base::core::i18n::format("look.padmap.done", &[&text]),
         Err(e) => crate::panels::f1::base::core::i18n::format("look.padmap.not_saved", &[&e]),
     });
@@ -979,13 +979,13 @@ fn set_profile(s: &mut State, to: usize) {
     }
 }
 
-/// Whether MOUSE AND KEYBOARD is fixed by what goes first: `LARP_CONTROLS`
-/// (pad or mnk) or `LARP_MNK`.
+/// Whether MOUSE AND KEYBOARD is fixed by what goes first: `BWCOMPAT_CONTROLS`
+/// (pad or mnk) or `BWCOMPAT_MNK`.
 fn mnk_fixed() -> Option<&'static str> {
     if mouse::controls_mode() != mouse::ControlsMode::Auto {
-        Some("LARP_CONTROLS")
-    } else if std::env::var_os("LARP_MNK").is_some_and(|v| !v.is_empty()) && !super::by_menu("LARP_MNK") {
-        Some("LARP_MNK")
+        Some("BWCOMPAT_CONTROLS")
+    } else if std::env::var_os("BWCOMPAT_MNK").is_some_and(|v| !v.is_empty()) && !super::by_menu("BWCOMPAT_MNK") {
+        Some("BWCOMPAT_MNK")
     } else {
         None
     }
@@ -1129,7 +1129,7 @@ fn tabs(s: &State) -> Vec<Tab> {
     // sections, Keyboard and mouse the controller's; Auto leaves out the keyboard's while a
     // pad is in hand. Search finds them all (anth_iv, 12-17).
     if s.menu.look.search.is_none() {
-        let mode = menu::value(s, "controls").or_else(|| std::env::var("LARP_CONTROLS").ok()).unwrap_or_default();
+        let mode = menu::value(s, "controls").or_else(|| std::env::var("BWCOMPAT_CONTROLS").ok()).unwrap_or_default();
         let (no_keys, no_pad) = match mode.trim() {
             "pad" | "dualsense" => (true, false),
             "mnk" => (false, true),
@@ -2551,7 +2551,7 @@ pub(super) fn act_on(s: &mut State, act: u32) {
                 if super::tools::folder_fixed(cache) {
                     s.menu.note = Some(crate::panels::f1::base::core::i18n::format(
                         "look.folder.fixed",
-                        &[&if cache { "LARP_CACHE_DIR" } else { "LARP_HOME" }],
+                        &[&if cache { "BWCOMPAT_CACHE_DIR" } else { "BWCOMPAT_HOME" }],
                     ));
                 } else {
                     let choices = super::tools::folder_choices(cache);
@@ -2880,14 +2880,14 @@ struct Words {
 }
 
 /// The menu's layout: `middle`, `left` or `right` (the menu's file, else
-/// `LARP_MENU_LAYOUT`).
+/// `BWCOMPAT_MENU_LAYOUT`).
 /// Whether the Frame ms / GPU % / VRAM % graphs are drawn (Menu > Graphs; anth_iv, 12-17).
 fn menu_graphs(s: &State) -> bool {
-    menu::value(s, "menu_graphs").or_else(|| std::env::var("LARP_MENU_GRAPHS").ok()).is_none_or(|v| v.trim() != "0")
+    menu::value(s, "menu_graphs").or_else(|| std::env::var("BWCOMPAT_MENU_GRAPHS").ok()).is_none_or(|v| v.trim() != "0")
 }
 
 fn menu_layout(s: &State) -> String {
-    menu::value(s, "menu_layout").or_else(|| std::env::var("LARP_MENU_LAYOUT").ok()).unwrap_or_default()
+    menu::value(s, "menu_layout").or_else(|| std::env::var("BWCOMPAT_MENU_LAYOUT").ok()).unwrap_or_default()
 }
 
 fn upper(text: &str, chinese: bool) -> String {
@@ -3256,7 +3256,7 @@ fn view(s: &State) -> View {
             let at = super::tools::folder_at(cache, &choices);
             let mut notes = vec![t("look.console.next").to_owned()];
             if super::tools::folder_fixed(cache) {
-                notes.push(crate::panels::f1::base::core::i18n::format("look.folder.fixed", &[&if cache { "LARP_CACHE_DIR" } else { "LARP_HOME" }]));
+                notes.push(crate::panels::f1::base::core::i18n::format("look.folder.fixed", &[&if cache { "BWCOMPAT_CACHE_DIR" } else { "BWCOMPAT_HOME" }]));
             }
             notes.push(format!("	{}", crate::panels::f1::base::core::i18n::format("look.folder.in_use", &[&super::tools::folder_in_use(cache)])));
             (

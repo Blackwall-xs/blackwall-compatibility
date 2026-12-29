@@ -1,4 +1,4 @@
-//! How a present goes with the screen's refreshes: at once, at each refresh (`LARP_VSYNC=1`), or evenly (`pace`).
+//! How a present goes with the screen's refreshes: at once, at each refresh (`BWCOMPAT_VSYNC=1`), or evenly (`pace`).
 //!
 //! Frames come out of the card at uneven times, and a screen without a variable rate shows each for as many refreshes as that happens to take. With a
 //! pace each frame of the world stays for the same number of them: the present waits for the refresh its frame is due after. One that is late goes at
@@ -19,10 +19,10 @@ pub(crate) fn set_pace(refreshes: i32) {
     PACE.store(refreshes.clamp(-1, 64), Relaxed);
 }
 
-/// As in larp-gpu's host::present_params. The title's sync_interval belongs to its frame cap.
+/// As in bwcompat-gpu's host::present_params. The title's sync_interval belongs to its frame cap.
 pub(crate) fn interval() -> u32 {
     static ALWAYS: OnceLock<bool> = OnceLock::new();
-    u32::from(*ALWAYS.get_or_init(|| super::screen::on("LARP_VSYNC")))
+    u32::from(*ALWAYS.get_or_init(|| super::screen::on("BWCOMPAT_VSYNC")))
 }
 
 /// Presents are held to the screen's refreshes now, so that how long one takes says nothing of the card.
@@ -250,6 +250,6 @@ mod tests {
 
     #[test]
     fn a_present_waits_only_for_the_launchers_vsync() {
-        assert_eq!(interval(), u32::from(super::super::screen::on("LARP_VSYNC")));
+        assert_eq!(interval(), u32::from(super::super::screen::on("BWCOMPAT_VSYNC")));
     }
 }

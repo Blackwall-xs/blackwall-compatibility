@@ -3,9 +3,9 @@
 //! One recorder for each context of the engine, used by the thread that has the context. At a draw it reads the state passes stored in the
 //! context ([`super::engine`]), compares it with what its list has, and sets what differs. The engine's bits say only which of its tables
 //! changed; everything else is read again each time, so nothing can be forgotten because a bit was missed.
-//! `LARP_PC_RECORDER_STATE_DEDUP=0` replays the list's setters for every draw and dispatch, including root arguments.
-//! `LARP_PC_RECORD_OPT=0` uses the general descriptor walk for transient tables and searches each entry's overlap copies separately.
-//! `LARP_PC_RECORDER_OPT=0` restores the general transient word walk, indirect address queries and locked padding diagnostics.
+//! `BWCOMPAT_PC_RECORDER_STATE_DEDUP=0` replays the list's setters for every draw and dispatch, including root arguments.
+//! `BWCOMPAT_PC_RECORD_OPT=0` uses the general descriptor walk for transient tables and searches each entry's overlap copies separately.
+//! `BWCOMPAT_PC_RECORDER_OPT=0` restores the general transient word walk, indirect address queries and locked padding diagnostics.
 //!
 //! **Lists.** A list of ours is one of the things a list of the engine's has its queue do (its *token*: the engine goes on taking, closing and
 //! publishing those; [`super::submit`]). Before the engine puts a wait or a write into its list, ours is ended ([`Recorder::end`]): what is
@@ -78,7 +78,7 @@ fn window_fence(pixel: Option<u64>, enabled: impl FnOnce() -> bool) -> bool {
 
 fn window_fence_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_WINDOW_FENCE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_WINDOW_FENCE"))
 }
 
 /// The cutter reads the counts as a compute SRV before ExecuteIndirect. The trace
@@ -90,13 +90,13 @@ const LAMP_TILES: Wait = Wait {
 
 fn lamp_fence_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_LAMP_TILE_FENCE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_LAMP_TILE_FENCE"))
 }
 
 /// The helper dispatches read title buffers outside the ordinary argument walk.
 fn track_helper_reads() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_TRACK_HELPER_READS"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_TRACK_HELPER_READS"))
 }
 
 /// Bytes that are written down of what a program that is looked at reads.
@@ -153,15 +153,15 @@ macro_rules! state_call {
 }
 
 /// Whether lists for graphics begin without a wait for everything, as the one before ended with one, and textures stay where they are over a split of
-/// the engine's list. (`LARP_PC_RENDER_LEAN_LISTS=0`: neither.)
+/// the engine's list. (`BWCOMPAT_PC_RENDER_LEAN_LISTS=0`: neither.)
 fn lean() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_LEAN_LISTS").as_deref() != Ok("0"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_LEAN_LISTS").as_deref() != Ok("0"))
 }
 
 pub(super) fn opt2() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RECORDER_OPT2"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_OPT2"))
 }
 
 const GI_RESOLVE: u64 = 0x34fb_51b8_a031_2e82;
@@ -205,11 +205,11 @@ const EXPOSURE_SUMS: u64 = 0x214c_ae4f_6e1e_f745;
 /// Whether that is this program. The one in front of it (`d511f57ab09c0a90`) empties the histogram, and the engine says no wait between them: a card that
 /// runs both at once empties it behind the sums, and with nothing in it the exposure rises to its end. The picture is white all over then (tried with
 /// the sums left out). Whether that is the glare some players have in Series S is not known. As in Blackwall Compatibility (`EXPOSURE_HISTOGRAM_SUMS` in
-/// `crates/larp-gpu/src/draw.rs`, after larp-more-better v0.6.1); the switch is the same (`LARP_EXPOSURE_UAV_BARRIER=0`: as the engine has it).
+/// `crates/bwcompat-gpu/src/draw.rs`, after upstream v0.6.1); the switch is the same (`BWCOMPAT_EXPOSURE_UAV_BARRIER=0`: as the engine has it).
 pub(super) fn sums_exposure(program: Option<u64>) -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     program == Some(EXPOSURE_SUMS)
-        && *ON.get_or_init(|| !std::env::var("LARP_EXPOSURE_UAV_BARRIER").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false")))
+        && *ON.get_or_init(|| !std::env::var("BWCOMPAT_EXPOSURE_UAV_BARRIER").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false")))
 }
 
 /// What the engine says of textures' states and of memory.
@@ -496,8 +496,8 @@ impl Renderer {
                 views.structure_changed(change);
             }
         }));
-        let fast_lookup = super::dlss_inputs::says("LARP_PC_REC_FAST_LOOKUP");
-        let inline = std::env::var("LARP_PC_REC_INLINE_RUN").or_else(|_| std::env::var("LARP_PC_RECORDER_INLINE_RUNS"));
+        let fast_lookup = super::dlss_inputs::says("BWCOMPAT_PC_REC_FAST_LOOKUP");
+        let inline = std::env::var("BWCOMPAT_PC_REC_INLINE_RUN").or_else(|_| std::env::var("BWCOMPAT_PC_RECORDER_INLINE_RUNS"));
         Ok(Renderer {
             signatures: [
                 signature(D3D12_INDIRECT_ARGUMENT_TYPE_DRAW, 16)?,
@@ -522,18 +522,18 @@ impl Renderer {
             views,
             programs,
             trim_34fb: prove::take_trim_34fb(),
-            fast: super::dlss_inputs::says("LARP_PC_RECORDER_FAST"),
-            word_scratch: super::dlss_inputs::says("LARP_PC_RECORDER_WORD_SCRATCH"),
-            word_scan: super::dlss_inputs::says("LARP_PC_RECORDER_WORD_SCAN"),
-            run_mask: super::dlss_inputs::says("LARP_PC_REC_RUN_MASK"),
+            fast: super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_FAST"),
+            word_scratch: super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_WORD_SCRATCH"),
+            word_scan: super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_WORD_SCAN"),
+            run_mask: super::dlss_inputs::says("BWCOMPAT_PC_REC_RUN_MASK"),
             inline_runs: super::dlss_inputs::unless_off(inline.as_deref().ok()),
-            batch_copy: super::dlss_inputs::says("LARP_PC_REC_BATCH_COPY"),
+            batch_copy: super::dlss_inputs::says("BWCOMPAT_PC_REC_BATCH_COPY"),
             fast_lookup,
-            source_cache: fast_lookup && super::dlss_inputs::says("LARP_PC_REC_SOURCE_CACHE"),
-            ready_runs: fast_lookup && super::dlss_inputs::says("LARP_PC_REC_READY_RUNS"),
-            single_decode: fast_lookup && super::dlss_inputs::says("LARP_PC_REC_SINGLE_DECODE"),
-            clear_scratch: super::dlss_inputs::says("LARP_PC_RENDER_CLEAR_SCRATCH"),
-            copy_overwrite: super::dlss_inputs::says("LARP_PC_RENDER_COPY_OVERWRITE"),
+            source_cache: fast_lookup && super::dlss_inputs::says("BWCOMPAT_PC_REC_SOURCE_CACHE"),
+            ready_runs: fast_lookup && super::dlss_inputs::says("BWCOMPAT_PC_REC_READY_RUNS"),
+            single_decode: fast_lookup && super::dlss_inputs::says("BWCOMPAT_PC_REC_SINGLE_DECODE"),
+            clear_scratch: super::dlss_inputs::says("BWCOMPAT_PC_RENDER_CLEAR_SCRATCH"),
+            copy_overwrite: super::dlss_inputs::says("BWCOMPAT_PC_RENDER_COPY_OVERWRITE"),
             lists,
             ends: Ends::default(),
             counts: Counts::default(),
@@ -1269,9 +1269,9 @@ pub(crate) mod prove {
     }
 
     pub(crate) fn asked(pack: &Pack) -> Vec<(u64, u8)> {
-        TRIM.set(dlss_inputs::says("LARP_PC_GI_34FB_TRIM")
+        TRIM.set(dlss_inputs::says("BWCOMPAT_PC_GI_34FB_TRIM")
             && !theirs::wanted(GI_RESOLVE)
-            && (std::env::var_os("LARP_PC_RENDER_SWAP").is_none() || super::super::screen::on("LARP_PC_TRIM_34FB_ALLOW_SWAP"))
+            && (std::env::var_os("BWCOMPAT_PC_RENDER_SWAP").is_none() || super::super::screen::on("BWCOMPAT_PC_TRIM_34FB_ALLOW_SWAP"))
             && pack.find(GI_RESOLVE, Stage::Compute).is_some_and(|p| {
                 shipped_resolve(&p.code) && p.bindings.cbvs.iter().any(|v| (v.register, v.slot, v.entry) == (128, 1, 28))
             }));
@@ -1295,10 +1295,10 @@ impl Recorder {
             block: ctx + if compute_queue { engine::COMPUTE_BLOCK } else { engine::GRAPHICS_BLOCK },
             compute_queue,
             static_cbv: super::rootsig::static_cbv(),
-            dedup: super::dlss_inputs::says("LARP_PC_RECORDER_STATE_DEDUP"),
+            dedup: super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_STATE_DEDUP"),
             opt2: opt2(),
-            record_opt: super::dlss_inputs::says("LARP_PC_RECORD_OPT"),
-            recorder_opt: super::dlss_inputs::says("LARP_PC_RECORDER_OPT"),
+            record_opt: super::dlss_inputs::says("BWCOMPAT_PC_RECORD_OPT"),
+            recorder_opt: super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_OPT"),
             open: None,
             token: 0,
             number: 0,
@@ -3514,11 +3514,11 @@ impl Recorder {
 
     /// The card's address of a copy of an entry's constants with noughts behind them up to byte `end`, made once a list, for a program that reads so
     /// far: the console gives noughts there, and a root view of a PC's card whatever lies there. 0: only the card has them. (From Blackwall Compatibility's
-    /// `crates/larp-gpu/src/draw.rs`, GPL-3.0-or-later.) `LARP_CBV_PAD=0`: they are read as they lie.
+    /// `crates/bwcompat-gpu/src/draw.rs`, GPL-3.0-or-later.) `BWCOMPAT_CBV_PAD=0`: they are read as they lie.
     #[cold]
     unsafe fn longer(&mut self, n: usize, i: usize, entry: u32, end: u32) -> u64 {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*ON.get_or_init(|| !std::env::var("LARP_CBV_PAD").is_ok_and(|v| matches!(v.trim(), "0" | "off"))) {
+        if !*ON.get_or_init(|| !std::env::var("BWCOMPAT_CBV_PAD").is_ok_and(|v| matches!(v.trim(), "0" | "off"))) {
             return 0;
         }
         // SAFETY: the caller's: a record the engine wrote, and bytes the card would read.
@@ -4431,7 +4431,7 @@ fn resolve_uses_only_the_shipped_pack_program() {
     let _ = prove::asked(&pack);
     let enabled = prove::take_trim_34fb();
     println!("GI pack selected for trim: {enabled}");
-    assert_eq!(enabled, !super::theirs::wanted(GI_RESOLVE) && super::dlss_inputs::says("LARP_PC_GI_34FB_TRIM") && std::env::var_os("LARP_PC_RENDER_SWAP").is_none());
+    assert_eq!(enabled, !super::theirs::wanted(GI_RESOLVE) && super::dlss_inputs::says("BWCOMPAT_PC_GI_34FB_TRIM") && std::env::var_os("BWCOMPAT_PC_RENDER_SWAP").is_none());
     assert!(!prove::take_trim_34fb());
 }
 

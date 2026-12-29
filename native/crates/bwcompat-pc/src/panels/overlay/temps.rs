@@ -1,4 +1,4 @@
-//! How warm the card is, for a line of the whole panel (`LARP_PANEL_GPU_TEMP`, not there by itself). Darner's (its `host/temps.rs`).
+//! How warm the card is, for a line of the whole panel (`BWCOMPAT_PANEL_GPU_TEMP`, not there by itself). Darner's (its `host/temps.rs`).
 //!
 //! NVIDIA's cards only: the driver's own `nvml.dll` is asked, on a thread of its own, once a second while the panel wants it. It is only asked: nothing
 //! is set on the card. Any other card, a PC without that library, two cards alike and Wine have no line, for a value might be wrong.

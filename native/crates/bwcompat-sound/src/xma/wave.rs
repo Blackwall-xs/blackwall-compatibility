@@ -9,7 +9,7 @@
 //! wave each), or the end of the loop.
 use std::ops::Range;
 
-use larp_formats::xma;
+use bwcompat_formats::xma;
 
 pub const FRAME: usize = xma::FRAME_SAMPLES;
 const SAMPLES: u32 = FRAME as u32;

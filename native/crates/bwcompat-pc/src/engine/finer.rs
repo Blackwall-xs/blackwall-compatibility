@@ -65,14 +65,14 @@ pub(crate) fn frame() {
 ///
 /// # Safety
 /// `at` is in the program's code, and nothing of it runs yet.
-unsafe fn read_ours(at: usize, code: &[u8; 8], first: f32) -> Result<usize, larp_loader::DetourError> {
-    let number = larp_loader::near_data(at, 4)?;
+unsafe fn read_ours(at: usize, code: &[u8; 8], first: f32) -> Result<usize, bwcompat_loader::DetourError> {
+    let number = bwcompat_loader::near_data(at, 4)?;
     // SAFETY: four bytes of ours, which nobody else has yet.
     unsafe { (number as *mut f32).write(first) };
     let mut new = *code;
     new[4..].copy_from_slice(&(number.wrapping_sub(at + code.len()) as i32).to_le_bytes());
     // SAFETY: by contract; the bytes are compared, and the instruction reads four bytes as before, near enough for it.
-    unsafe { larp_loader::patch(at, code, &new) }?;
+    unsafe { bwcompat_loader::patch(at, code, &new) }?;
     Ok(number)
 }
 

@@ -983,7 +983,7 @@ fn kept_textures_are_capped_by_vram_tier_pressure_and_override() {
     assert_eq!(kept_most(Some((14_000 * MIB, 14_000 * MIB)), 0, 1_500 * MIB, 0, None), 0);
     // Shared/beside spill reduces room below the cap.
     assert_eq!(kept_most(Some((14_808 * MIB, 13_512 * MIB)), 73 * MIB, 3_612 * MIB, 2_500 * MIB, None), 433 * MIB);
-    // Manual LARP_KEPT_MIPS_MB overrides the tier cap while still respecting room.
+    // Manual BWCOMPAT_KEPT_MIPS_MB overrides the tier cap while still respecting room.
     assert_eq!(kept_most(Some((14_808 * MIB, 13_512 * MIB)), 73 * MIB, 3_612 * MIB, 0, Some("0")), 0);
     assert_eq!(kept_most(Some((14_808 * MIB, 13_512 * MIB)), 73 * MIB, 3_612 * MIB, 0, Some("512")), 512 * MIB);
     assert_eq!(kept_most(Some((14_808 * MIB, 13_512 * MIB)), 73 * MIB, 3_612 * MIB, 0, Some("2048")), 2_048 * MIB);

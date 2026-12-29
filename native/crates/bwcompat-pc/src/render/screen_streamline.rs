@@ -11,9 +11,9 @@
 //! 5. What came of it ([`Through::presented`]).
 //!
 //! A frame with nothing to be made of (a menu, a film, a load), one that somebody takes a picture of, and those under a menu of ours are shown alone:
-//! DLSS's pictures are off for such a present, and the first behind it has nothing before it. `LARP_MENU_FG_PAUSE=0`: they go on under our menus.
+//! DLSS's pictures are off for such a present, and the first behind it has nothing before it. `BWCOMPAT_MENU_FG_PAUSE=0`: they go on under our menus.
 //!
-//! The rules are those of Blackwall Compatibility's `crates/larp-gpu/src/dlssfg.rs` and `slfg.rs` (GPL-3.0-or-later).
+//! The rules are those of Blackwall Compatibility's `crates/bwcompat-gpu/src/dlssfg.rs` and `slfg.rs` (GPL-3.0-or-later).
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use super::super::dlss_inputs::{says, screen_opt2};
@@ -26,10 +26,10 @@ use super::*;
 const ENOUGH: u32 = 8;
 /// So many presents behind the last one with DLSS's pictures the card is through with all of them.
 const THROUGH: u32 = 2 * IN_THE_AIR as u32;
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 // Nerr 783b267 (Skodar): the fourth consecutive successfully tagged frame can enable DLSS-G.
 const READY: u8 = 4;
-/// Legacy delay after a missing picture with LARP_PC_FG_SAFE_RESUME=0.
+/// Legacy delay after a missing picture with BWCOMPAT_PC_FG_SAFE_RESUME=0.
 const WAITS: u32 = 2;
 /// The longest frame DLSS's pictures stay on behind. Streamline itself gives up waiting for the card after half a second.
 const RIDDEN: std::time::Duration = std::time::Duration::from_millis(500);
@@ -451,10 +451,10 @@ fn part([left, top]: [u32; 2], [width, height]: [u32; 2]) -> Extent {
 }
 
 /// Tag matching SDR backbuffers directly as DLSS-G HUDless to avoid an extra full-resolution copy.
-/// Set `LARP_PC_DLSSG_DIRECT_HUDLESS=0` to force the legacy intermediate copy.
+/// Set `BWCOMPAT_PC_DLSSG_DIRECT_HUDLESS=0` to force the legacy intermediate copy.
 fn direct_hudless() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_DLSSG_DIRECT_HUDLESS"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_DLSSG_DIRECT_HUDLESS"))
 }
 
 /// Streamline sees the resource's native format, not the format of the SRV the window draws from.
@@ -471,7 +471,7 @@ fn matches_window(desc: D3D12_RESOURCE_DESC, format: DXGI_FORMAT, size: [u32; 2]
 /// Whether nothing is made under our menus. (They are part of the window's buffer: between two pictures of one that scrolls the words would be smeared.)
 fn rests_under_menus() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_MENU_FG_PAUSE"))
+    *ON.get_or_init(|| says("BWCOMPAT_MENU_FG_PAUSE"))
 }
 
 /// Whether the window is in front of all others. (For a moment there may be none that is.)

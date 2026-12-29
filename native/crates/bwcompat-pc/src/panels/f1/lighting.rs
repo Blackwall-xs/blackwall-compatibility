@@ -7,14 +7,14 @@
 //! Reflection estimate, Fog cap, Foliage speck fix), `mirror` (Mirror light), `planes` (Gray
 //! shadow lift, live), `lighting_passes` and `pipeline::make` (Water light, Heap defrag and
 //! heat haze, Distant RT shadows), `rt_mode` (Ray tracing). Exposure is the base's own row
-//! (`LARP_EXPOSURE`, the same variable as Darner's).
+//! (`BWCOMPAT_EXPOSURE`, the same variable as Darner's).
 
 use std::path::Path;
 
-/// Light estimate (`LARP_AMBIENT`): Darner's play default 0.8 first.
+/// Light estimate (`BWCOMPAT_AMBIENT`): Darner's play default 0.8 first.
 pub(super) const LIGHT_ESTIMATE: &[(&str, &str)] = &[("0.8", "0.8"), ("1", "1"), ("0.5", "0.5"), ("0", "menu.choice.off")];
 
-/// Gray shadow lift (`LARP_SHADOW_LIFT`): 0 to 0.3 in tenths of the most.
+/// Gray shadow lift (`BWCOMPAT_SHADOW_LIFT`): 0 to 0.3 in tenths of the most.
 pub(super) const SHADOW_LIFT: &[(&str, &str)] = &[
     ("0", "look.start.shadow_lift.off"),
     ("0.03", "10%"),
@@ -29,26 +29,26 @@ pub(super) const SHADOW_LIFT: &[(&str, &str)] = &[
     ("0.3", "look.start.shadow_lift.max"),
 ];
 
-/// Neutral probe light (`LARP_PROBE_NEUTRAL`): off unless set, as Darner runs it.
+/// Neutral probe light (`BWCOMPAT_PROBE_NEUTRAL`): off unless set, as Darner runs it.
 pub(super) const NEUTRAL_PROBE: &[(&str, &str)] = &[("0", "menu.choice.off"), ("0.3", "look.start.neutral_probe.on")];
 
-/// Fog cap (`LARP_AMBIENT_AIR`): Darner's play default 1 first.
+/// Fog cap (`BWCOMPAT_AMBIENT_AIR`): Darner's play default 1 first.
 pub(super) const FOG_CAP: &[(&str, &str)] =
     &[("1", "1"), ("0.5", "0.5"), ("0.6", "0.6"), ("0.75", "0.75"), ("1.5", "1.5"), ("2", "2"), ("0", "look.start.fog_cap.none")];
 
-/// Heap defrag and heat haze (`LARP_LEAVE_OUT`, written whole by the row).
+/// Heap defrag and heat haze (`BWCOMPAT_LEAVE_OUT`, written whole by the row).
 pub(super) const LEAVE_OUT: &[(&str, &str)] =
     &[("", "look.start.leave_out.run"), ("02384a60fda6f2d0,731a39171b568298", "look.start.leave_out.left_out")];
 
-/// Repainted textures (`LARP_PAINTED_EVERY`): Darner's values, shown, not taken ([`NOT_HERE`]).
+/// Repainted textures (`BWCOMPAT_PAINTED_EVERY`): Darner's values, shown, not taken ([`NOT_HERE`]).
 pub(super) const REPAINTED: &[(&str, &str)] =
     &[("", "menu.choice.off"), ("1", "look.start.repainted_textures.every"), ("4", "look.start.repainted_textures.every_4")];
 
-/// Mirror light (`LARP_MIRROR_AMBIENT`): 1 unless set.
+/// Mirror light (`BWCOMPAT_MIRROR_AMBIENT`): 1 unless set.
 pub(super) const MIRROR_LIGHT: &[(&str, &str)] =
     &[("", "look.start.mirror_light.default"), ("0", "menu.choice.off"), ("2", "2"), ("4", "4")];
 
-/// Ray tracing (`LARP_MENU_RT`): hardware, Darner's play default, first.
+/// Ray tracing (`BWCOMPAT_MENU_RT`): hardware, Darner's play default, first.
 pub(super) const RAY_TRACING: &[(&str, &str)] = &[
     ("hardware", "look.start.ray_tracing.hardware"),
     ("software", "look.start.ray_tracing.software"),
@@ -80,7 +80,7 @@ const RAYS_OFF_ONLY: &[&str] =
     &["light_estimate", "neutral_probe", "reflection_estimate", "fog_cap", "chroma_scrub", "mirror_light"];
 
 /// Whether `key` is dimmed for `ray_tracing`, the Ray tracing row's value. Light estimate
-/// stays open with `LARP_AMBIENT_RT` (`band`), which keeps it at work with rays too.
+/// stays open with `BWCOMPAT_AMBIENT_RT` (`band`), which keeps it at work with rays too.
 fn needs_rays_off(key: &str, ray_tracing: &str, band: bool) -> bool {
     RAYS_OFF_ONLY.contains(&key) && ray_tracing != "off" && !(band && key == "light_estimate")
 }
@@ -91,11 +91,11 @@ pub(super) fn rays_note(s: &super::State, key: &str) -> Option<&'static str> {
         return None;
     }
     let i = super::extra::start("ray_tracing")?;
-    // Set from outside (`LARP_MENU_RT`), the row is fixed and the variable is the mode.
-    let fixed = super::extra::fixed(i).then(|| std::env::var("LARP_MENU_RT").ok()).flatten();
+    // Set from outside (`BWCOMPAT_MENU_RT`), the row is fixed and the variable is the mode.
+    let fixed = super::extra::fixed(i).then(|| std::env::var("BWCOMPAT_MENU_RT").ok()).flatten();
     let shown = super::extra::STARTS[i].values.get(super::picture::current(s, i))?.0;
     let value = fixed.as_deref().map_or(shown, str::trim);
-    let band = std::env::var_os("LARP_AMBIENT_RT").is_some_and(|v| !v.is_empty());
+    let band = std::env::var_os("BWCOMPAT_AMBIENT_RT").is_some_and(|v| !v.is_empty());
     needs_rays_off(key, value, band).then_some("look.start.needs_rays_off")
 }
 
@@ -148,17 +148,17 @@ pub(super) fn set_live(key: &str, value: &str) -> bool {
 
 /// The rows `darner run` hands to the layer as variables: (row, variable).
 const VARIABLES: &[(&str, &str)] = &[
-    ("light_estimate", "LARP_AMBIENT"),
-    ("shadow_lift", "LARP_SHADOW_LIFT"),
-    ("neutral_probe", "LARP_PROBE_NEUTRAL"),
-    ("reflection_estimate", "LARP_AMBIENT_SPECULAR"),
-    ("fog_cap", "LARP_AMBIENT_AIR"),
-    ("water_light", "LARP_WATER_LIGHT"),
-    ("leave_out", "LARP_LEAVE_OUT"),
-    ("distant_rt_shadows", "LARP_DISTANT_RT_SHADOWS"),
-    ("chroma_scrub", "LARP_AMBIENT_CHROMA_SCRUB"),
-    ("mirror_light", "LARP_MIRROR_AMBIENT"),
-    ("ray_tracing", "LARP_MENU_RT"),
+    ("light_estimate", "BWCOMPAT_AMBIENT"),
+    ("shadow_lift", "BWCOMPAT_SHADOW_LIFT"),
+    ("neutral_probe", "BWCOMPAT_PROBE_NEUTRAL"),
+    ("reflection_estimate", "BWCOMPAT_AMBIENT_SPECULAR"),
+    ("fog_cap", "BWCOMPAT_AMBIENT_AIR"),
+    ("water_light", "BWCOMPAT_WATER_LIGHT"),
+    ("leave_out", "BWCOMPAT_LEAVE_OUT"),
+    ("distant_rt_shadows", "BWCOMPAT_DISTANT_RT_SHADOWS"),
+    ("chroma_scrub", "BWCOMPAT_AMBIENT_CHROMA_SCRUB"),
+    ("mirror_light", "BWCOMPAT_MIRROR_AMBIENT"),
+    ("ray_tracing", "BWCOMPAT_MENU_RT"),
 ];
 
 /// The variable a row's kept value gives, if it is one of the row's values.

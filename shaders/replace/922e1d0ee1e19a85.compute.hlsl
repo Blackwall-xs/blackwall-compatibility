@@ -8,7 +8,7 @@
 //
 // What it is: the console program (GFX10, wave64, 8 x 16 threads) lifted instruction by instruction into
 // per-lane HLSL, one host thread per console lane (the translation runs it as LanePairs: 64 host threads,
-// two console lanes each). Every console operation keeps its exact arithmetic as larp-shader lowers it
+// two console lanes each). Every console operation keeps its exact arithmetic as bwcompat-shader lowers it
 // (v_mad/v_mac/v_fma/v_fmac -> mad(), legacy multiplies 0*x = 0, v_fract below 1.0, v_sin/v_cos in turns,
 // -0 below +0 in min/max, output clamp -> saturate, omod). EXEC, VCC and SGPR-pair lane masks are per-lane
 // bools; vNN / sNN are the console registers (scalar ones as per-lane copies of the wave's value).
@@ -27,7 +27,7 @@
 // same final word as the console's first-lane read-modify-write.
 //
 // The shadow map's edge is not the console's: it is averaged over two or four angles a frame, not one (edge_pair), against
-// flicker under moving cars. LARP_STEADY_SHADOW_EDGES=0 runs the translation, the title's own edge, in its place.
+// flicker under moving cars. BWCOMPAT_STEADY_SHADOW_EDGES=0 runs the translation, the title's own edge, in its place.
 //
 // Interface (the translation's promotions as sidecars, 64 DWORDs): b0 space0 user data (12 dwords:
 // ud[1].y table 1, ud[1].w group base, ud[2].x raw-view byte biases); b128, b131..b134 space1 root CBVs;

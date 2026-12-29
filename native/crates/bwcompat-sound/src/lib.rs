@@ -58,12 +58,12 @@ pub struct Host {
 }
 
 impl Host {
-    /// As the environment says: `LARP_PC_SOUND_RECORD=<folder>`, and Blackwall Compatibility's `LARP_AUDIO_BUFFER_MS=<up to 500>` for a processor that is so busy that
+    /// As the environment says: `BWCOMPAT_PC_SOUND_RECORD=<folder>`, and Blackwall Compatibility's `BWCOMPAT_AUDIO_BUFFER_MS=<up to 500>` for a processor that is so busy that
     /// waves come too late.
     pub fn from_env() -> Host {
-        let milliseconds = std::env::var("LARP_AUDIO_BUFFER_MS").ok().and_then(|ms| ms.trim().parse().ok());
+        let milliseconds = std::env::var("BWCOMPAT_AUDIO_BUFFER_MS").ok().and_then(|ms| ms.trim().parse().ok());
         Host {
-            record: std::env::var_os("LARP_PC_SOUND_RECORD").filter(|folder| !folder.is_empty()).map(PathBuf::from),
+            record: std::env::var_os("BWCOMPAT_PC_SOUND_RECORD").filter(|folder| !folder.is_empty()).map(PathBuf::from),
             ahead: milliseconds.unwrap_or(0),
             begins: None,
         }
@@ -120,7 +120,7 @@ pub unsafe fn install(base: usize, host: Host) -> Result<(), String> {
         tracing::info!("sound: the first voices are recorded in {}", folder.display());
     }
     if host.ahead > 0 {
-        tracing::info!("sound: {} samples of every wave are decoded ahead (LARP_AUDIO_BUFFER_MS={})", xma::room_for(host.ahead), host.ahead);
+        tracing::info!("sound: {} samples of every wave are decoded ahead (BWCOMPAT_AUDIO_BUFFER_MS={})", xma::room_for(host.ahead), host.ahead);
     }
     SOUND.set(Sound::of(host)).map_err(|_| "the sound is installed already")?;
     // SAFETY: by contract.
@@ -225,7 +225,7 @@ mod tests {
         });
         say("a wave begun in its middle, with its first frame", begin, 375.0);
         let packets = opus::testing::packets(200, 2, 1);
-        let mut decoder = larp_opus::Decoder::new(48_000, 2).unwrap();
+        let mut decoder = bwcompat_opus::Decoder::new(48_000, 2).unwrap();
         let (mut samples, mut at) = (vec![0.0; 1920], 0);
         let packet = each(|| {
             decoder.decode(&packets[at % packets.len()][2..], 960, &mut samples).unwrap();

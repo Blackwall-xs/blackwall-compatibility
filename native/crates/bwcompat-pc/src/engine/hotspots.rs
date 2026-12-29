@@ -1,15 +1,15 @@
 //! Five hot spots of the engine's own code, each with the same result in fewer cycles.
 //!
-//! - `LARP_CAS_TO_LOCK_ADD` (on; also `LARP_RAGE_REFCOUNT_PATCH`): 44 places add to one counter with a loop that reads it, adds, and tries to store;
+//! - `BWCOMPAT_CAS_TO_LOCK_ADD` (on; also `BWCOMPAT_RAGE_REFCOUNT_PATCH`): 44 places add to one counter with a loop that reads it, adds, and tries to store;
 //!   each time another thread was there first it starts again. One locked addition does it. All or none are changed, and only if nothing in the whole
 //!   program jumps into the middle of one.
-//! - `LARP_FAST_SCAN_4D9D9F0` (on): scan the job queues from highest priority to lowest and dequeue in the same pass.
-//! - `LARP_FAST_SCAN_4DA9EC0` (on): a table of 2,248 places, nearly all empty, is looked through 16 at a time.
-//! - `LARP_DIV4_PATCH` (on): a division by what is always 4 is a shift.
-//! - `LARP_RT_COLLECTOR_PREFETCH` (on): hint at the fourth following record within the current RT segment.
+//! - `BWCOMPAT_FAST_SCAN_4D9D9F0` (on): scan the job queues from highest priority to lowest and dequeue in the same pass.
+//! - `BWCOMPAT_FAST_SCAN_4DA9EC0` (on): a table of 2,248 places, nearly all empty, is looked through 16 at a time.
+//! - `BWCOMPAT_DIV4_PATCH` (on): a division by what is always 4 is a shift.
+//! - `BWCOMPAT_RT_COLLECTOR_PREFETCH` (on): hint at the fourth following record within the current RT segment.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/title_opt.rs`), after larp-more-better v0.6.3 (GPL-3.0-or-later). Not here: its cache in front of the pipelines' table
-//! (the renderer replaces that table, `render::engine`) and `LARP_FAST_TANF` (not exact).
+//! From Blackwall Compatibility (`apps/bwcompat/src/title_opt.rs`), after upstream v0.6.3 (GPL-3.0-or-later). Not here: its cache in front of the pipelines' table
+//! (the renderer replaces that table, `render::engine`) and `BWCOMPAT_FAST_TANF` (not exact).
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
@@ -19,19 +19,19 @@ fn on(value: Option<&str>) -> bool {
 }
 
 /// Call after every other hook is placed and before the program runs.
-pub(super) fn install(base: usize, info: &larp_pe::ImageInfo) {
+pub(super) fn install(base: usize, info: &bwcompat_pe::ImageInfo) {
     if super::places().is_err() {
         return;
     }
     BASE.store(base, Ordering::Release);
     let asked = |name: &str| std::env::var(name).ok();
-    if on(asked("LARP_CAS_TO_LOCK_ADD").or_else(|| asked("LARP_RAGE_REFCOUNT_PATCH")).as_deref()) {
+    if on(asked("BWCOMPAT_CAS_TO_LOCK_ADD").or_else(|| asked("BWCOMPAT_RAGE_REFCOUNT_PATCH")).as_deref()) {
         install_cas_to_lock_add(base, info);
     }
-    if on(asked("LARP_DIV4_PATCH").as_deref()) {
+    if on(asked("BWCOMPAT_DIV4_PATCH").as_deref()) {
         install_div4_patch(base);
     }
-    if on(asked("LARP_FAST_SCAN_4DA9EC0").as_deref()) {
+    if on(asked("BWCOMPAT_FAST_SCAN_4DA9EC0").as_deref()) {
         install_fast_scan_4da9ec0(base);
     }
     if on(asked(rt_collector::SWITCH).as_deref()) {
@@ -43,8 +43,8 @@ pub(super) fn install(base: usize, info: &larp_pe::ImageInfo) {
 }
 
 /// Verify the scan and both helpers before the independent QueuePop detour.
-pub(super) fn install_priority_scan(base: usize, info: &larp_pe::ImageInfo) {
-    if super::places().is_ok() && on(std::env::var("LARP_FAST_SCAN_4D9D9F0").ok().as_deref()) {
+pub(super) fn install_priority_scan(base: usize, info: &bwcompat_pe::ImageInfo) {
+    if super::places().is_ok() && on(std::env::var("BWCOMPAT_FAST_SCAN_4D9D9F0").ok().as_deref()) {
         priority_scan::install(base, info);
     }
 }
@@ -137,7 +137,7 @@ mod priority_scan {
         code.len() == CODE_LEN && blake3::hash(code).to_hex().as_str() == CODE_HASH
     }
 
-    pub(super) fn install(base: usize, info: &larp_pe::ImageInfo) {
+    pub(super) fn install(base: usize, info: &bwcompat_pe::ImageInfo) {
         let end = SCAN_RVA + CODE_LEN;
         let mapped_code = end <= info.size_of_image as usize
             && info.sections.iter().any(|s| {
@@ -163,7 +163,7 @@ mod priority_scan {
         let original: [u8; ENTRY_LEN] = code[..ENTRY_LEN].try_into().unwrap();
         // SAFETY: the verified image is not running yet.
         match unsafe { replace(target, &original) } {
-            Ok(()) => tracing::info!("native priority scan installed (LARP_FAST_SCAN_4D9D9F0=1)"),
+            Ok(()) => tracing::info!("native priority scan installed (BWCOMPAT_FAST_SCAN_4D9D9F0=1)"),
             Err(err) => tracing::warn!("priority scan skipped: {err}"),
         }
     }
@@ -172,13 +172,13 @@ mod priority_scan {
     unsafe fn replace(
         target: usize,
         original: &[u8; ENTRY_LEN],
-    ) -> Result<(), larp_loader::DetourError> {
+    ) -> Result<(), bwcompat_loader::DetourError> {
         // jmp [rip+0], the native Win64 entry address, and two padding bytes.
         // The displaced range consists of complete instructions and is never run.
         let mut jump = [0x90; ENTRY_LEN];
         jump[..6].copy_from_slice(&[0xff, 0x25, 0, 0, 0, 0]);
         jump[6..14].copy_from_slice(&(scan as *const () as u64).to_le_bytes());
-        unsafe { larp_loader::patch(target, original, &jump) }
+        unsafe { bwcompat_loader::patch(target, original, &jump) }
     }
 
     #[cfg(test)]
@@ -241,12 +241,12 @@ mod priority_scan {
         }
 
         #[test]
-        #[ignore = "requires BWCOMPAT_TEST_PROGRAM or LARP_PRIORITY_SCAN_TEST_IMAGE pointing at the retail image"]
+        #[ignore = "requires BWCOMPAT_TEST_PROGRAM or BWCOMPAT_PRIORITY_SCAN_TEST_IMAGE pointing at the retail image"]
         fn priority_scan_matches_retail() {
-            let path = std::env::var_os("LARP_PRIORITY_SCAN_TEST_IMAGE").or_else(|| std::env::var_os("BWCOMPAT_TEST_PROGRAM")).expect("retail image path");
+            let path = std::env::var_os("BWCOMPAT_PRIORITY_SCAN_TEST_IMAGE").or_else(|| std::env::var_os("BWCOMPAT_TEST_PROGRAM")).expect("retail image path");
             let image = std::fs::read(path).expect("read retail image");
             assert_eq!(blake3::hash(&image).to_hex().as_str(), crate::title::BUILD);
-            let info = larp_pe::ImageInfo::parse(&image).unwrap();
+            let info = bwcompat_pe::ImageInfo::parse(&image).unwrap();
             let section = info
                 .sections
                 .iter()
@@ -482,7 +482,7 @@ mod priority_scan {
 }
 
 mod rt_collector {
-    pub(super) const SWITCH: &str = "LARP_RT_COLLECTOR_PREFETCH";
+    pub(super) const SWITCH: &str = "BWCOMPAT_RT_COLLECTOR_PREFETCH";
 
     const SELECT_RVA: usize = 0x0326_26dd;
     const INDEX_RVA: usize = 0x0326_26fb;
@@ -586,16 +586,16 @@ mod rt_collector {
         super::verify_spans_no_interior_targets(code, pdata, chained, &mut spans)
     }
 
-    pub(super) fn install(base: usize, info: &larp_pe::ImageInfo) -> Result<(), String> {
+    pub(super) fn install(base: usize, info: &bwcompat_pe::ImageInfo) -> Result<(), String> {
         super::verify_image_patch_targets(base, info, verify)?;
         // SAFETY: checked executable loop and incoming branches, before the title runs.
         // call_stub verifies both displaced instructions again and fills the tail with NOPs.
-        unsafe { larp_loader::call_stub(base + SITE, &ORIGINAL, stub()) }.map_err(|e| e.to_string())
+        unsafe { bwcompat_loader::call_stub(base + SITE, &ORIGINAL, stub()) }.map_err(|e| e.to_string())
     }
 
     #[test]
     fn bounded_collector_signature_and_opt_out() {
-        assert_eq!(SWITCH, "LARP_RT_COLLECTOR_PREFETCH");
+        assert_eq!(SWITCH, "BWCOMPAT_RT_COLLECTOR_PREFETCH");
         assert!(super::on(None));
         assert!(!super::on(Some("0")));
         assert_eq!(SITE, 0x0326_2703);
@@ -1112,7 +1112,7 @@ fn check_in_parts<T: Sync>(
         let runs: Vec<_> = entries
             .chunks(entries.len().div_ceil(threads))
             .map(|run| {
-                let thread = std::thread::Builder::new().name("larp-patch-check".into());
+                let thread = std::thread::Builder::new().name("bwcompat-patch-check".into());
                 thread.spawn_scoped(scope, move || check(run)).map_err(|_| run)
             })
             .collect();
@@ -1126,7 +1126,7 @@ fn check_in_parts<T: Sync>(
     })
 }
 
-fn verify_image_cas_targets(base: usize, info: &larp_pe::ImageInfo) -> Result<(), String> {
+fn verify_image_cas_targets(base: usize, info: &bwcompat_pe::ImageInfo) -> Result<(), String> {
     verify_image_patch_targets(base, info, |code, pdata, chained| {
         verify_cas_spans_no_interior_targets(code, pdata, chained, &CAS_SITES)
     })
@@ -1134,7 +1134,7 @@ fn verify_image_cas_targets(base: usize, info: &larp_pe::ImageInfo) -> Result<()
 
 fn verify_image_patch_targets(
     base: usize,
-    info: &larp_pe::ImageInfo,
+    info: &bwcompat_pe::ImageInfo,
     verify: impl FnOnce(&[(u32, &[u8])], &[(u32, u32, u32)], &[(u32, u32)]) -> Result<(), String>,
 ) -> Result<(), String> {
     const SCN_MEM_EXECUTE: u32 = 0x2000_0000;
@@ -1215,7 +1215,7 @@ fn cas_sites_match(base: usize) -> Result<(), usize> {
     Ok(())
 }
 
-fn install_cas_to_lock_add(base: usize, info: &larp_pe::ImageInfo) {
+fn install_cas_to_lock_add(base: usize, info: &bwcompat_pe::ImageInfo) {
     // Phase 0: Verify across the entire image's `.pdata` + unwind chains + executable sections
     // that zero direct branches or unwind entries land inside any of the 44 patched spans.
     if let Err(reason) = verify_image_cas_targets(base, info) {
@@ -1244,7 +1244,7 @@ fn install_cas_to_lock_add(base: usize, info: &larp_pe::ImageInfo) {
     for site in &CAS_SITES {
         // SAFETY: verified span bytes (whole instructions no branch enters)
         // inside `.text` before title threads run.
-        match unsafe { larp_loader::patch(base + site.span_rva, site.expected, site.patch) } {
+        match unsafe { bwcompat_loader::patch(base + site.span_rva, site.expected, site.patch) } {
             Ok(()) => {
                 applied.push(site);
                 match site.kind {
@@ -1261,7 +1261,7 @@ fn install_cas_to_lock_add(base: usize, info: &larp_pe::ImageInfo) {
                 );
                 for prev in applied.into_iter().rev() {
                     // SAFETY: restoring verified bytes just written above.
-                    let _ = unsafe { larp_loader::patch(base + prev.span_rva, prev.patch, prev.expected) };
+                    let _ = unsafe { bwcompat_loader::patch(base + prev.span_rva, prev.patch, prev.expected) };
                 }
                 return;
             }
@@ -1273,7 +1273,7 @@ fn install_cas_to_lock_add(base: usize, info: &larp_pe::ImageInfo) {
         direct_add,
         xadd_full,
         xadd_nocmp,
-        "the engine: 44-site [gfxContext+0x12198] CAS -> LOCK ADD/XADD active (LARP_CAS_TO_LOCK_ADD=1)"
+        "the engine: 44-site [gfxContext+0x12198] CAS -> LOCK ADD/XADD active (BWCOMPAT_CAS_TO_LOCK_ADD=1)"
     );
 }
 
@@ -1353,17 +1353,17 @@ fn install_div4_patch(base: usize) {
     let mut applied = 0usize;
     for &(rva, old, new) in &DIV4_SITES {
         // SAFETY: verified whole instructions of the retail image; the title has not started.
-        if let Err(e) = unsafe { larp_loader::patch(base + rva, old, new) } {
+        if let Err(e) = unsafe { bwcompat_loader::patch(base + rva, old, new) } {
             tracing::warn!(rva = format_args!("{rva:#x}"), "the engine: div4 patch failed: {e}; rolling back");
             for &(rva, old, new) in DIV4_SITES[..applied].iter().rev() {
                 // SAFETY: restoring the verified bytes written above.
-                let _ = unsafe { larp_loader::patch(base + rva, new, old) };
+                let _ = unsafe { bwcompat_loader::patch(base + rva, new, old) };
             }
             return;
         }
         applied += 1;
     }
-    tracing::info!("the engine: 0x4d9f200 div-by-4 patched to 1-cycle shr eax, 2 (LARP_DIV4_PATCH=1)");
+    tracing::info!("the engine: 0x4d9f200 div-by-4 patched to 1-cycle shr eax, 2 (BWCOMPAT_DIV4_PATCH=1)");
 }
 
 #[target_feature(enable = "avx2")]
@@ -1437,7 +1437,7 @@ fn install_fast_scan_4da9ec0(base: usize) {
     // SAFETY: verified prologue of whole instructions with no RIP-relative
     // operand or branch; the title has not started.
     match unsafe {
-        larp_loader::detour(
+        bwcompat_loader::detour(
             target,
             &SCAN_4DA9EC0_PROLOGUE,
             &[],
@@ -1447,7 +1447,7 @@ fn install_fast_scan_4da9ec0(base: usize) {
     } {
         Ok(()) => tracing::info!(
             target = format_args!("{SCAN_4DA9EC0_RVA:#x}"),
-            "the engine: AVX2 128B vptest sparse scan installed (LARP_FAST_SCAN_4DA9EC0=1)"
+            "the engine: AVX2 128B vptest sparse scan installed (BWCOMPAT_FAST_SCAN_4DA9EC0=1)"
         ),
         Err(e) => tracing::warn!("the engine: 0x4da9ec0 AVX2 scan skipped: {e}"),
     }

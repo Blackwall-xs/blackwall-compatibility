@@ -5,7 +5,7 @@
 //! A frame is given to it by three calls, all recorded into the list of ours that copies the picture: how it is to work, the frame's depth, movements
 //! and camera, and the picture itself with a place for the one before it. All three name one number; any step but one begins anew.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/fsrfg.rs` and `ffx.rs` (GPL-3.0-or-later), which have the falling back to FSR 3 from larp-more-better v0.6.3.
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/fsrfg.rs` and `ffx.rs` (GPL-3.0-or-later), which have the falling back to FSR 3 from upstream v0.6.3.
 use std::ffi::c_void;
 
 use windows::Win32::Graphics::Direct3D12::*;

@@ -95,7 +95,7 @@ pub(crate) struct Keep {
     ms: i32,
 }
 
-/// On foot every press counts, through the long frames of a busy scene. (A load's are longer.) How many wait and how long is as in larpcity/larp's
+/// On foot every press counts, through the long frames of a busy scene. (A load's are longer.) How many wait and how long is as in upstream's
 /// `taps.rs` (commit a5be5808, GPL-3.0-or-later).
 pub(crate) const ALL: Keep = Keep { presses: 8, ms: 1000 };
 /// In menus and vehicles only the last one, and only for a moment: what it was meant for may be gone.
@@ -358,8 +358,8 @@ mod tests {
     fn raw_keys_survive_when_keyboard_to_pad_mapping_is_off() {
         const THIS: &str = concat!(module_path!(), "::raw_keys_survive_when_keyboard_to_pad_mapping_is_off");
         for switch in ["0", "1"] {
-            if crate::alone(THIS, &[("LARP_MNK", &switch)]) {
-                let on = std::env::var("LARP_MNK").is_ok_and(|v| v == "1");
+            if crate::alone(THIS, &[("BWCOMPAT_MNK", &switch)]) {
+                let on = std::env::var("BWCOMPAT_MNK").is_ok_and(|v| v == "1");
                 let down = keys(&[b'W', 0x01]);
                 let (raw, mapped) = frame_with_raw(down, ALL, Keys::default());
                 assert_eq!(raw.without(MOUSE), keys(b"W"));

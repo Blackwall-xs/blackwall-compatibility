@@ -72,7 +72,7 @@ const SAMPLER_SLOTS: u32 = 2048;
 
 /// What a sampler slot has before the engine writes one there: linear, and past the engine's own slots, which nobody ever writes, clamped. A program
 /// that works out such a number (VK names decals) would otherwise mix in the texture's opposite edge. Adapted from VK v0.9.2 #1272 (GPL-3.0-or-later).
-/// `clamp`: rollback `LARP_PC_SAMPLER_CLAMP=0`, all of them wrap.
+/// `clamp`: rollback `BWCOMPAT_PC_SAMPLER_CLAMP=0`, all of them wrap.
 fn fallback_sampler(slot: u32, clamp: bool) -> D3D12_SAMPLER_DESC {
     let past = if clamp && slot >= SAMPLERS { D3D12_TEXTURE_ADDRESS_MODE_CLAMP } else { D3D12_TEXTURE_ADDRESS_MODE_WRAP };
     D3D12_SAMPLER_DESC {
@@ -520,7 +520,7 @@ fn defer_views(value: Option<&str>, wine: impl FnOnce() -> bool) -> bool {
 
 fn defer_on_wine() -> bool {
     static DEFER: OnceLock<bool> = OnceLock::new();
-    *DEFER.get_or_init(|| defer_views(std::env::var("LARP_PC_DEFER_VIEWS").ok().as_deref(), crate::panels::f1::base::rig::on_wine))
+    *DEFER.get_or_init(|| defer_views(std::env::var("BWCOMPAT_PC_DEFER_VIEWS").ok().as_deref(), crate::panels::f1::base::rig::on_wine))
 }
 
 struct Visible {
@@ -615,17 +615,17 @@ impl Options {
     fn new() -> Self {
         let on = super::dlss_inputs::says;
         Self {
-            lighting: on("LARP_PC_LIGHTING_OPT"),
+            lighting: on("BWCOMPAT_PC_LIGHTING_OPT"),
             defer: defer_on_wine(),
-            optimize: on("LARP_PC_VIEWS_OPT"),
-            opt2: on("LARP_PC_VIEWS_OPT2"),
-            opt3: on("LARP_PC_VIEWS_OPT3"),
-            tables: on("LARP_PC_VIEWS_TABLES"),
-            borrow: on("LARP_PC_VIEWS_BORROW"),
-            ring: on("LARP_PC_VIEWS_RING"),
-            retire: on("LARP_PC_VIEWS_RETIRE"),
-            metadata: on("LARP_PC_VIEWS_METADATA"),
-            clamp: on("LARP_PC_SAMPLER_CLAMP"),
+            optimize: on("BWCOMPAT_PC_VIEWS_OPT"),
+            opt2: on("BWCOMPAT_PC_VIEWS_OPT2"),
+            opt3: on("BWCOMPAT_PC_VIEWS_OPT3"),
+            tables: on("BWCOMPAT_PC_VIEWS_TABLES"),
+            borrow: on("BWCOMPAT_PC_VIEWS_BORROW"),
+            ring: on("BWCOMPAT_PC_VIEWS_RING"),
+            retire: on("BWCOMPAT_PC_VIEWS_RETIRE"),
+            metadata: on("BWCOMPAT_PC_VIEWS_METADATA"),
+            clamp: on("BWCOMPAT_PC_SAMPLER_CLAMP"),
         }
     }
 }
@@ -835,7 +835,7 @@ impl Views {
             visible: Visible::new(device)?,
             deferred: None,
             plain: Heap::new(device, kind, SLOTS, false)?,
-            guards: (space.shadows.is_some() && super::screen::on("LARP_PC_GUARD_OPT")).then(|| Guards::new(options.opt3)),
+            guards: (space.shadows.is_some() && super::screen::on("BWCOMPAT_PC_GUARD_OPT")).then(|| Guards::new(options.opt3)),
             texels: texels(device),
             shifts: Mapped::new(device, u64::from(LISTED) * 4)?,
             strides: Mapped::new(device, u64::from(LISTED) * 4)?,
@@ -890,7 +890,7 @@ impl Views {
         v.says(ARENA, 0, 0, 0, 1);
         if v.options.defer {
             v.deferred = Some(Box::new(Deferred::new(device, &v.plain)?));
-            tracing::info!("PC renderer: deferring descriptor reuse for {FRAMES} frames (LARP_PC_DEFER_VIEWS=0 disables it)");
+            tracing::info!("PC renderer: deferring descriptor reuse for {FRAMES} frames (BWCOMPAT_PC_DEFER_VIEWS=0 disables it)");
         }
         for s in 0..SAMPLER_SLOTS {
             v.sampler(s, &fallback_sampler(s, v.options.clamp));
@@ -3257,11 +3257,11 @@ mod tests {
         }
         assert!(defer_views(Some(" 1 "), || panic!("unnecessary probe")));
         assert!(!defer_views(Some("0"), || panic!("unnecessary probe")));
-        assert_eq!(defer_on_wine(), defer_views(std::env::var("LARP_PC_DEFER_VIEWS").ok().as_deref(), crate::panels::f1::base::rig::on_wine));
+        assert_eq!(defer_on_wine(), defer_views(std::env::var("BWCOMPAT_PC_DEFER_VIEWS").ok().as_deref(), crate::panels::f1::base::rig::on_wine));
         let options = Options::new();
         assert_eq!(options.defer, defer_on_wine());
-        assert_eq!(options.opt2, super::super::dlss_inputs::says("LARP_PC_VIEWS_OPT2"));
-        assert_eq!(options.opt3, super::super::dlss_inputs::says("LARP_PC_VIEWS_OPT3"));
+        assert_eq!(options.opt2, super::super::dlss_inputs::says("BWCOMPAT_PC_VIEWS_OPT2"));
+        assert_eq!(options.opt3, super::super::dlss_inputs::says("BWCOMPAT_PC_VIEWS_OPT3"));
     }
 
     #[test]
@@ -4997,7 +4997,7 @@ mod tests {
     }
 }
 
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 // Owned by the opt-in PT pool. There is deliberately no field on Views and no
 // instrumentation of the title's hot descriptor writers. Turns already exist
 // for streamed views. A changed slot is decoded again from the title record.

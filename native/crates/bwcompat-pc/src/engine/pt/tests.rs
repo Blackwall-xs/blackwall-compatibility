@@ -1,4 +1,4 @@
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 use super::*;
 use frontdoor::{Gate, key_light_of, light_frame};
@@ -263,7 +263,7 @@ unsafe fn check_forwarding(base: usize) {
             .map(|at| (at, pass as *const () as usize)),
         ) {
             let (_, bytes) = GUARDS.iter().find(|(rva, _)| *rva == at).unwrap();
-            larp_loader::replace(base + at, &bytes[..5], hook).unwrap();
+            bwcompat_loader::replace(base + at, &bytes[..5], hook).unwrap();
         }
         for at in [0xf7e60, 0x229e3c] {
             let run: Collector = std::mem::transmute(branch(at));

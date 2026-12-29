@@ -4,14 +4,14 @@
 //! The menu writes them to `%LOCALAPPDATA%\darner\folders.txt`, always there: the settings
 //! live in the Darner folder, so they cannot say where that folder is. At a start, [`apply`]
 //! puts them into the environment and, the first start after a pick, moves what was in the old
-//! folders. The Darner folder (`LARP_HOME`, default `%LOCALAPPDATA%\darner`) holds the data
-//! folder (`<home>\data`: settings, saves; `LARP_DATA_DIR`) and, unless a shader cache folder
-//! is picked, the shader cache (`<home>\cache-next`; `LARP_CACHE_DIR`). If the home copy fails,
+//! folders. The Darner folder (`BWCOMPAT_HOME`, default `%LOCALAPPDATA%\darner`) holds the data
+//! folder (`<home>\data`: settings, saves; `BWCOMPAT_DATA_DIR`) and, unless a shader cache folder
+//! is picked, the shader cache (`<home>\cache-next`; `BWCOMPAT_CACHE_DIR`). If the home copy fails,
 //! that run uses the old home and the next start retries. A variable set in Windows
-//! (`setx LARP_HOME ...`, a bench's own) wins over the file, and then nothing is moved.
+//! (`setx BWCOMPAT_HOME ...`, a bench's own) wins over the file, and then nothing is moved.
 //!
 //! The file's lines (`KEY=value`), the same as Darner's:
-//! - `LARP_HOME`, `LARP_CACHE_DIR`: the picked folders, empty for the default;
+//! - `BWCOMPAT_HOME`, `BWCOMPAT_CACHE_DIR`: the picked folders, empty for the default;
 //! - `MOVE_HOME_FROM`, `MOVE_CACHE_FROM`: the folders in use when the pick was saved, until the
 //!   next start has moved their files.
 
@@ -23,12 +23,12 @@ use std::path::{Path, PathBuf};
 pub const FILE: &str = "folders.txt";
 /// Set beside a variable when [`apply`] put it there, so a restart (which inherits the
 /// environment) reads the file again instead of taking the variable as set in Windows.
-pub const PICKED_HOME: &str = "LARP_HOME_PICKED";
-pub const PICKED_CACHE: &str = "LARP_CACHE_DIR_PICKED";
-pub const PICKED_DATA: &str = "LARP_DATA_DIR_PICKED";
-pub const HOME: &str = "LARP_HOME";
-pub const CACHE: &str = "LARP_CACHE_DIR";
-pub const DATA: &str = "LARP_DATA_DIR";
+pub const PICKED_HOME: &str = "BWCOMPAT_HOME_PICKED";
+pub const PICKED_CACHE: &str = "BWCOMPAT_CACHE_DIR_PICKED";
+pub const PICKED_DATA: &str = "BWCOMPAT_DATA_DIR_PICKED";
+pub const HOME: &str = "BWCOMPAT_HOME";
+pub const CACHE: &str = "BWCOMPAT_CACHE_DIR";
+pub const DATA: &str = "BWCOMPAT_DATA_DIR";
 /// The cache's folder in a Darner folder (`crate::config`'s default name).
 pub const MOVE_HOME_FROM: &str = "MOVE_HOME_FROM";
 pub const MOVE_CACHE_FROM: &str = "MOVE_CACHE_FROM";
@@ -44,7 +44,7 @@ pub fn file() -> Option<PathBuf> {
     default_home().map(|home| home.join(FILE))
 }
 
-/// The Darner folder in use: `LARP_HOME`, else [`default_home`].
+/// The Darner folder in use: `BWCOMPAT_HOME`, else [`default_home`].
 pub fn home() -> Option<PathBuf> {
     std::env::var_os(HOME).filter(|v| !v.is_empty()).map(PathBuf::from).or_else(default_home)
 }
@@ -112,7 +112,7 @@ pub fn write_whole(path: &Path, text: &str) -> io::Result<()> {
 }
 
 
-/// Writes the picks `picked` (`(LARP_HOME or LARP_CACHE_DIR, folder)`, empty for the default)
+/// Writes the picks `picked` (`(BWCOMPAT_HOME or BWCOMPAT_CACHE_DIR, folder)`, empty for the default)
 /// and, for the next start to move from, the folders this run uses (`home`, `cache`): an earlier
 /// pick's, when no start has moved it yet, is kept. A cache in the Darner folder goes along when
 /// that folder moves.

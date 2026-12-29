@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Adapted from larp-more-better v0.6.3 (apps/larp/src/poolfull.rs and crates/larp-game/src/hooks.rs).
+// Adapted from upstream v0.6.3 (apps/bwcompat/src/poolfull.rs and crates/bwcompat-game/src/hooks.rs).
 //! A take from one of the title's element pools that comes back empty
 //! instead of trapping.
 //!
@@ -16,15 +16,15 @@
 //! the empty returns that met a full or unbacked pool, said at the 1st,
 //! 2nd, 4th, 8th and so on, with the pool's count and elements in use.
 //!
-//! Enabled by default. LARP_POOL_FULL_GUARD=0 leaves both sites alone.
+//! Enabled by default. BWCOMPAT_POOL_FULL_GUARD=0 leaves both sites alone.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/poolfull.rs`), GPL-3.0-or-later.
+//! From Blackwall Compatibility (`apps/bwcompat/src/poolfull.rs`), GPL-3.0-or-later.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use super::image;
-use larp_game::hooks::{Function, Load};
+use bwcompat_game::hooks::{Function, Load};
 
 #[derive(Clone, Copy)]
 struct PoolFull {
@@ -231,8 +231,8 @@ fn enabled(value: Option<&str>) -> bool {
 /// takes, in the image at `base`, if it is the build the table is for.
 /// Call before the title runs.
 pub(super) fn install(blake3_hex: &str, base: usize) {
-    if !enabled(std::env::var("LARP_POOL_FULL_GUARD").ok().as_deref()) {
-        tracing::info!("pool full: disabled via LARP_POOL_FULL_GUARD");
+    if !enabled(std::env::var("BWCOMPAT_POOL_FULL_GUARD").ok().as_deref()) {
+        tracing::info!("pool full: disabled via BWCOMPAT_POOL_FULL_GUARD");
         return;
     }
     if !blake3_hex.eq_ignore_ascii_case(image::BUILD) || AT.get().is_some() {
@@ -260,12 +260,12 @@ pub(super) fn install(blake3_hex: &str, base: usize) {
             let _ = AT.set(At { base, p });
         },
         || {
-            unsafe { larp_loader::patch(base + p.trap.rva, p.trap.old, p.trap.new) }
+            unsafe { bwcompat_loader::patch(base + p.trap.rva, p.trap.old, p.trap.new) }
                 .map_err(|e| e.to_string())
         },
         || {
             unsafe {
-                larp_loader::detour(
+                bwcompat_loader::detour(
                     base + p.take.rva,
                     p.take.entry,
                     p.take.rip_relative,
@@ -516,7 +516,7 @@ mod tests {
         }
 
         /// Runs the fixture with the table's window turned by
-        /// `larp_loader::patch` (the call `install` makes), on `pool`.
+        /// `bwcompat_loader::patch` (the call `install` makes), on `pool`.
         fn take_turned(p: &PoolFull, pool: &mut Pool) -> usize {
             let code = fixture(p.trap.old);
             let page = unsafe {
@@ -530,7 +530,7 @@ mod tests {
             assert!(!page.is_null());
             unsafe { std::ptr::copy_nonoverlapping(code.as_ptr(), page, code.len()) };
             let window = page as usize + WINDOW;
-            unsafe { larp_loader::patch(window, p.trap.old, p.trap.new) }
+            unsafe { bwcompat_loader::patch(window, p.trap.old, p.trap.new) }
                 .expect("the window holds the table's old bytes");
             let run: extern "system" fn(*mut Pool) -> usize = unsafe { std::mem::transmute(page) };
             let got = run(pool);

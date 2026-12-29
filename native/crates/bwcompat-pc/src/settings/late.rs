@@ -1,8 +1,8 @@
 //! One thing of the engine's settings that does not come by itself, seen to once a frame, where the engine asks whether its settings are to change. As
-//! Blackwall Compatibility does it in `larp-hle` `settings.rs`. (How far things keep their detail is another: [`crate::engine::draw_distance`].)
+//! Blackwall Compatibility does it in `bwcompat-hle` `settings.rs`. (How far things keep their detail is another: [`crate::engine::draw_distance`].)
 //!
 //! * **The first picture in HDR** is sometimes too dark, because the engine missed its first HDR settings; giving it the same ones again changes
-//!   nothing. So after two seconds of the world the black level goes one step on for a moment, and back ([`Step`]). `LARP_HDR_REFRESH=0`: not.
+//!   nothing. So after two seconds of the world the black level goes one step on for a moment, and back ([`Step`]). `BWCOMPAT_HDR_REFRESH=0`: not.
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering::*};
 
@@ -56,7 +56,7 @@ pub(super) fn keeps(level: f64) -> bool {
 
 pub(super) fn wanted() -> bool {
     static WANTED: OnceLock<bool> = OnceLock::new();
-    *WANTED.get_or_init(|| !std::env::var("LARP_HDR_REFRESH").is_ok_and(|v| ["0", "off", "false", "no"].contains(&v.trim().to_ascii_lowercase().as_str())))
+    *WANTED.get_or_init(|| !std::env::var("BWCOMPAT_HDR_REFRESH").is_ok_and(|v| ["0", "off", "false", "no"].contains(&v.trim().to_ascii_lowercase().as_str())))
 }
 
 #[cfg(test)]

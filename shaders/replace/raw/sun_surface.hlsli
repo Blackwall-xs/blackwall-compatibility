@@ -144,7 +144,7 @@ struct SunView
     uint rows_slot;
     uint rows_shift;
 
-    // True when `LARP_SUN_LEAF_SHADOWS` (default on) is enabled: run per-triangle vertex-UV
+    // True when `BWCOMPAT_SUN_LEAF_SHADOWS` (default on) is enabled: run per-triangle vertex-UV
     // alpha testing on non-opaque `(32u & rec4) == 0u` candidates in `scene0` (the game's
     // original Near Shadow TLAS, mask 0xE5), instead of unconditionally committing class-3
     // leaf triangles solid.

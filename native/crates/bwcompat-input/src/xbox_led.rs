@@ -1,4 +1,4 @@
-// Adapted from VODKA v0.8.0 / larp-more-better v0.7.0, GPL-3.0-or-later
+// Adapted from VODKA v0.8.0 / upstream v0.7.0, GPL-3.0-or-later
 //! The apply hook publishes one atomic snapshot. Only device owners perform I/O.
 //! Global mode wins over each family's legacy setting; the live menu can
 //! temporarily override either family without losing the latest title RGB.
@@ -63,13 +63,13 @@ fn mode(global: Option<&str>, legacy: Option<&str>) -> u32 {
 }
 
 static MODES: LazyLock<[u32; 2]> = LazyLock::new(|| {
-    let global = std::env::var("LARP_CONTROLLER_LED").ok();
+    let global = std::env::var("BWCOMPAT_CONTROLLER_LED").ok();
     [
         // Index 0 (other controllers: Xbox Guide / SDL / PadLights) defaults to
         // `auto` so it stays off when a DualSense is detected to avoid conflicts.
-        mode_with_default(global.as_deref(), std::env::var("LARP_XBOX_LED").ok().as_deref(), AUTO),
+        mode_with_default(global.as_deref(), std::env::var("BWCOMPAT_XBOX_LED").ok().as_deref(), AUTO),
         // Index 1 (PlayStation / DualSense) defaults to `dynamic` (on).
-        mode_with_default(global.as_deref(), std::env::var("LARP_DS_LIGHTBAR").ok().as_deref(), AMBIENT),
+        mode_with_default(global.as_deref(), std::env::var("BWCOMPAT_DS_LIGHTBAR").ok().as_deref(), AMBIENT),
     ]
 });
 static LIVE: [AtomicU32; 2] = [const { AtomicU32::new(INHERIT) }; 2];
@@ -113,7 +113,7 @@ pub(super) fn note_sdl_pads(sony: bool) {
     SONY_IN_SDL.store(sony, Relaxed);
 }
 
-/// SDL reads a PlayStation pad (`LARP_DS_SDL=1`): then it is not read a second time by ourselves.
+/// SDL reads a PlayStation pad (`BWCOMPAT_DS_SDL=1`): then it is not read a second time by ourselves.
 pub(super) fn sony_in_sdl() -> bool {
     SONY_IN_SDL.load(Relaxed)
 }
@@ -139,7 +139,7 @@ pub(super) fn set_live(sony: bool, spec: Option<&str>) {
     }
 }
 
-/// The light of the pads that are not Sony's from now on, in the words of `LARP_XBOX_LED`: `auto`, `dynamic`, `off`, a colour.
+/// The light of the pads that are not Sony's from now on, in the words of `BWCOMPAT_XBOX_LED`: `auto`, `dynamic`, `off`, a colour.
 pub fn set_other_light(word: &str) {
     set_live(false, Some(word));
 }

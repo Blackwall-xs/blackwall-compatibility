@@ -1,7 +1,7 @@
 //! Blackwall Compatibility's panels over the picture, for the native way to run the game: the F9 figures, the F10 menu, alerts and the pipelines' progress.
 //!
 //! What they look like, how they are painted and when an alert comes is not written twice: `overlay`'s parts are the very files of
-//! `crates/larp-gpu/src/overlay`, so that both ways show the same. Those files ask the renderer they were written for how things stand; the modules
+//! `crates/bwcompat-gpu/src/overlay`, so that both ways show the same. Those files ask the renderer they were written for how things stand; the modules
 //! below answer in its place out of [`Now`], which the native program fills in ([`tell`]). What is not known here is said to be not there.
 //! Nothing here touches the card: [`overlay::lay`] gives pixels.
 #![allow(dead_code)]
@@ -309,7 +309,7 @@ mod host {
         memory().map(|m| m.ullAvailPageFile)
     }
 
-    /// The process's own memory that is in the PC's (as `crates/larp-gpu/src/host.rs` counts it).
+    /// The process's own memory that is in the PC's (as `crates/bwcompat-gpu/src/host.rs` counts it).
     pub(crate) fn private_resident() -> u64 {
         use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
         use windows_sys::Win32::System::Threading::GetCurrentProcess;
@@ -332,7 +332,7 @@ mod host {
     }
 }
 
-#[path = "../../../../crates/larp-gpu/src/console.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/console.rs"]
 mod console_of;
 
 mod console {
@@ -344,7 +344,7 @@ mod console {
 }
 
 mod framewarp {
-    /// Why the last picture was turned, or was not (`crates/larp-gpu/src/framewarp.rs`).
+    /// Why the last picture was turned, or was not (`crates/bwcompat-gpu/src/framewarp.rs`).
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum WarpState {
         Ready,

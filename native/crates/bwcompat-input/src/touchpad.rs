@@ -8,7 +8,7 @@
 //! - DualShock 4 USB `0x01`: count at byte `33` (up to 3), 9-byte packets from `34` (`1920 x 943`).
 //! - DualShock 4 Bluetooth `0x11`: count at byte `35` (up to 4), 9-byte packets from `36` (`1920 x 943`).
 //!
-//! Configured by `LARP_DS_TOUCHPAD`:
+//! Configured by `BWCOMPAT_DS_TOUCHPAD`:
 //! - `0` / `off`: disable capacitive touchpad features (physical click stays `VIEW`).
 //! - `map`: world-map 1-finger pan and 2-finger pinch-zoom only.
 //! - `swipes`: the gameplay D-pad swipes only.
@@ -16,7 +16,7 @@
 //!
 //! The map's pan and pinch-zoom come from GIN TONIC AMERICA / VODKA 0.9.2
 //! (`gameinput/touchpad.rs`, GPL-3.0-or-later): they go through the same map
-//! hooks the mouse uses (`crate::menumouse::touch_map`). `LARP_DS_TOUCH_SPEED`
+//! hooks the mouse uses (`crate::menumouse::touch_map`). `BWCOMPAT_DS_TOUCH_SPEED`
 //! (0.1 to 5, default 1) scales both.
 //! - `split`: everything in `on`, plus clicking the right half of the touchpad sends `MENU` while
 //!   clicking the left half (or clicking without touch) sends `VIEW`.
@@ -55,7 +55,7 @@ const PINCH_WHEEL_SCALE: f32 = 1100.0;
 /// Minimum accumulated wheel delta before dispatching a zoom step.
 const PINCH_WHEEL_MIN_STEP: i32 = 15;
 
-/// Capacitive touchpad behavior (`LARP_DS_TOUCHPAD`).
+/// Capacitive touchpad behavior (`BWCOMPAT_DS_TOUCHPAD`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TouchpadMode {
     Off,
@@ -102,7 +102,7 @@ pub(super) fn parse_mode(raw: Option<&str>) -> TouchpadMode {
     TouchpadMode::Full
 }
 
-/// The mode now (its index in [`MODES`]); `u8::MAX` until first read from `LARP_DS_TOUCHPAD`.
+/// The mode now (its index in [`MODES`]); `u8::MAX` until first read from `BWCOMPAT_DS_TOUCHPAD`.
 static MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
 const MODES: [TouchpadMode; 5] =
     [TouchpadMode::Off, TouchpadMode::MapOnly, TouchpadMode::SwipesOnly, TouchpadMode::Full, TouchpadMode::Split];
@@ -111,7 +111,7 @@ pub(super) fn mode() -> TouchpadMode {
     use std::sync::atomic::Ordering::Relaxed;
     let at = match MODE.load(Relaxed) {
         u8::MAX => {
-            let mode = parse_mode(std::env::var("LARP_DS_TOUCHPAD").ok().as_deref());
+            let mode = parse_mode(std::env::var("BWCOMPAT_DS_TOUCHPAD").ok().as_deref());
             let at = MODES.iter().position(|m| *m == mode).unwrap_or(3) as u8;
             MODE.store(at, Relaxed);
             at
@@ -127,19 +127,19 @@ pub fn set_mode(word: &str) {
     MODE.store(MODES.iter().position(|m| *m == mode).unwrap_or(3) as u8, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// How fast the touchpad pans and zooms the map (`LARP_DS_TOUCH_SPEED`), 1 unless set.
+/// How fast the touchpad pans and zooms the map (`BWCOMPAT_DS_TOUCH_SPEED`), 1 unless set.
 fn parse_speed(raw: Option<&str>) -> f32 {
     raw.and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(1.0, |v| v.clamp(0.1, 5.0))
 }
 
-/// The speed now, as f32 bits; 0 until first read from `LARP_DS_TOUCH_SPEED`.
+/// The speed now, as f32 bits; 0 until first read from `BWCOMPAT_DS_TOUCH_SPEED`.
 static SPEED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 fn speed() -> f32 {
     use std::sync::atomic::Ordering::Relaxed;
     match SPEED.load(Relaxed) {
         0 => {
-            let s = parse_speed(std::env::var("LARP_DS_TOUCH_SPEED").ok().as_deref());
+            let s = parse_speed(std::env::var("BWCOMPAT_DS_TOUCH_SPEED").ok().as_deref());
             SPEED.store(s.to_bits(), Relaxed);
             s
         }

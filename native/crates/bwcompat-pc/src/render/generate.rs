@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_game::hooks::{Hooks, Viewports};
+use bwcompat_game::hooks::{Hooks, Viewports};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
@@ -54,7 +54,7 @@ static WHO: AtomicU32 = AtomicU32::new(0);
 /// The launcher's XeSS count applies until the first live generator or count change.
 static XESS_START: AtomicU32 = AtomicU32::new(u32::MAX);
 
-// Blackwall Compatibility's larp-gpu/src/xefg.rs::parse_asked. A nonempty invalid override
+// Blackwall Compatibility's bwcompat-gpu/src/xefg.rs::parse_asked. A nonempty invalid override
 // disables Intel's proxy without turning off a different generator.
 fn xess_start(value: &str, who: u32) -> Option<u32> {
     let value = value.trim();
@@ -68,7 +68,7 @@ fn xess_start(value: &str, who: u32) -> Option<u32> {
 }
 
 pub(crate) fn at_start() {
-    if let Ok(value) = std::env::var("LARP_XESS_FG")
+    if let Ok(value) = std::env::var("BWCOMPAT_XESS_FG")
         && let Some(count) = xess_start(&value, WHO.load(Relaxed))
     {
         WHO.store(3, Relaxed);
@@ -724,10 +724,10 @@ pub(super) enum One {
     Real,
 }
 
-/// `LARP_FG_HITCH_RESET=1` (off unless asked for): a frame that takes three times as long as usual has nothing made before it either.
+/// `BWCOMPAT_FG_HITCH_RESET=1` (off unless asked for): a frame that takes three times as long as usual has nothing made before it either.
 fn hitch_reset() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_FG_HITCH_RESET").is_ok_and(|v| !matches!(v.trim(), "" | "0" | "off" | "false" | "no")))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_FG_HITCH_RESET").is_ok_and(|v| !matches!(v.trim(), "" | "0" | "off" | "false" | "no")))
 }
 
 /// How long the engine's frames usually take, to tell one that stands out: a picture between two moments far apart would show neither. From Blackwall Compatibility's
@@ -759,7 +759,7 @@ impl Usual {
 ///
 /// (Shown at once always, all that one frame takes less than another came between two pictures: with frames of 20 ms that vary by 3 the time between
 /// pictures varied by 2.2 ms, and now by 1.4, for 1.9 ms more until the engine's own is seen; steady frames wait for nothing. `generate_tests.rs` has the
-/// comparison. After `later.rs` of LarpSandwich Native by MochaMishu, GPL-3.0-or-later, which does not count how long the card takes.)
+/// comparison. After `later.rs` of upstream Native by MochaMishu, GPL-3.0-or-later, which does not count how long the card takes.)
 #[derive(Default)]
 pub(super) struct Pace {
     usual: Usual,
@@ -787,12 +787,12 @@ impl Pace {
     }
 
     /// How long the first of `each` pictures waits so that it comes a step after the last one. Never more than half a step, and a little less than
-    /// asked for: otherwise the latest frame of all would have a say for good. (`LARP_FRAME_GENERATION_EVEN=0`: not at all.)
+    /// asked for: otherwise the latest frame of all would have a say for good. (`BWCOMPAT_FRAME_GENERATION_EVEN=0`: not at all.)
     pub(super) fn waits(&self, now: Instant, each: u32) -> Duration {
         static EVEN: OnceLock<bool> = OnceLock::new();
         /// Not worth another thread's while.
         const LITTLE: Duration = Duration::from_micros(200);
-        if !*EVEN.get_or_init(|| std::env::var("LARP_FRAME_GENERATION_EVEN").map_or(true, |v| v.trim() != "0")) {
+        if !*EVEN.get_or_init(|| std::env::var("BWCOMPAT_FRAME_GENERATION_EVEN").map_or(true, |v| v.trim() != "0")) {
             return Duration::ZERO;
         }
         let step = self.every / (each + 1);

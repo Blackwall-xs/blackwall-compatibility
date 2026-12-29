@@ -33,10 +33,10 @@
 // groups (x, 2y) and (x, 2y + 1). The tile mask is uniform across that footprint (no group-shared
 // memory or implicit derivatives) and every output it writes is its own pixel's (or, for even pixels,
 // its half-res pixel's), so each pixel is computed by one thread exactly as before. The host dispatches
-// half the console's groups in y (`MERGED`, crates/larp-gpu/src/shader_replace.rs); at 2160 rows, 540
-// console groups in y, 270 host groups. With LARP_MERGED_GROUPS=0 it dispatches them all, and those with
+// half the console's groups in y (`MERGED`, crates/bwcompat-gpu/src/shader_replace.rs); at 2160 rows, 540
+// console groups in y, 270 host groups. With BWCOMPAT_MERGED_GROUPS=0 it dispatches them all, and those with
 // 8y >= 4 * (console groups in y) see only rows past the screen and return at the bounds test below: the
-// program has no group base, runs once a frame (LARP_CARD_TIMES: 1.0 dispatch a frame) and its
+// program has no group base, runs once a frame (BWCOMPAT_CARD_TIMES: 1.0 dispatch a frame) and its
 // full-screen outputs are read whole, so its one dispatch covers the screen.
 
 cbuffer UserData : register(b0, space0)

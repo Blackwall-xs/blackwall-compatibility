@@ -307,9 +307,9 @@ fn group_names(g: usize) -> Vec<String> {
     (0..row.picks.len())
         .map(|k| {
             if row.held && k == 0 {
-                larp_core::i18n::text("menu.choice.off").to_owned()
+                bwcompat_core::i18n::text("menu.choice.off").to_owned()
             } else {
-                larp_core::i18n::text(&format!("trainer.{}.pick{k}", row.key)).to_owned()
+                bwcompat_core::i18n::text(&format!("trainer.{}.pick{k}", row.key)).to_owned()
             }
         })
         .collect()
@@ -604,13 +604,13 @@ pub fn last() -> String {
 /// weather it picked, `weather` (an index into [`WEATHERS`]).
 pub fn last_text(last: &str, weather: usize) -> String {
     if last == "trainer.done.weather" {
-        larp_core::i18n::format(last, &[&WEATHER_NAMES[weather % WEATHER_STEPS]])
+        bwcompat_core::i18n::format(last, &[&WEATHER_NAMES[weather % WEATHER_STEPS]])
     } else if last == "trainer.done.rain" {
-        larp_core::i18n::format(last, &[&rain_name(RAIN_STRENGTH.load(Ordering::Relaxed))])
+        bwcompat_core::i18n::format(last, &[&rain_name(RAIN_STRENGTH.load(Ordering::Relaxed))])
     } else if let Some(row) = ROWS.iter().find(|r| r.done == last) {
-        larp_core::i18n::format(last, &[&(row.name)(row.pick.load(Ordering::Relaxed) % row.steps)])
+        bwcompat_core::i18n::format(last, &[&(row.name)(row.pick.load(Ordering::Relaxed) % row.steps)])
     } else {
-        larp_core::i18n::text(last).to_owned()
+        bwcompat_core::i18n::text(last).to_owned()
     }
 }
 
@@ -2462,7 +2462,7 @@ mod tests {
                 }
                 if !(row.held && k == 0) {
                     let name = format!("trainer.{}.pick{k}", row.key);
-                    assert!(larp_core::i18n::lookup(&name).is_some(), "{name} has no English text");
+                    assert!(bwcompat_core::i18n::lookup(&name).is_some(), "{name} has no English text");
                 }
             }
             for key in row.picks.iter().flat_map(|p| p.iter()).collect::<std::collections::HashSet<_>>() {
@@ -2474,7 +2474,7 @@ mod tests {
         for (i, d) in ACTIONS.iter().enumerate().filter(|&(i, _)| !in_group(i)) {
             for part in ["label", "about"] {
                 let key = format!("trainer.{}.{part}", d.key);
-                assert!(larp_core::i18n::lookup(&key).is_some(), "{key} ({i}) has no English text");
+                assert!(bwcompat_core::i18n::lookup(&key).is_some(), "{key} ({i}) has no English text");
             }
         }
     }
@@ -2532,7 +2532,7 @@ mod tests {
         assert!(last_text("trainer.done.weather", 8).contains("Rain"));
         assert!(last_text("trainer.done.weather", 11).contains("Hurricane"));
         assert!(last_text("trainer.done.weather", WEATHER_STEPS - 1).contains("Sandstorm"));
-        assert_eq!(last_text("trainer.done.healed", 10), larp_core::i18n::text("trainer.done.healed"));
+        assert_eq!(last_text("trainer.done.healed", 10), bwcompat_core::i18n::text("trainer.done.healed"));
     }
 
     /// The rain rows are the title's types that made rain in game (a scan of all 168 types,
@@ -2848,7 +2848,7 @@ mod tests {
                 continue;
             }
             let key = format!("trainer.done.{name}");
-            assert!(larp_core::i18n::lookup(&key).is_some(), "{key} has no text");
+            assert!(bwcompat_core::i18n::lookup(&key).is_some(), "{key} has no text");
             n += 1;
         }
         assert!(n > 10);

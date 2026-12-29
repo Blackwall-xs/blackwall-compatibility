@@ -7,11 +7,11 @@
 //! The one before the menu is the first of a run. While a saved game loads, before the world is drawn, the televisions in it open films of their own
 //! that play once as well, and so does the beginning of a new game. Left out, those were never unpacked, and the engine showed the noughts their
 //! pictures are made of: green. (Darner's `system/skip.rs`, GPL-3.0-or-later.) So that no film ever looks like that, whatever keeps it from being
-//! unpacked, its pictures are made black as the library is told of them. (larp-more-better's `bink.rs`, v0.8.0, GPL-3.0-or-later.)
+//! unpacked, its pictures are made black as the library is told of them. (upstream's `bink.rs`, v0.8.0, GPL-3.0-or-later.)
 //! From Darner's `bink.rs` by C-GDev (GPL-3.0-or-later).
 //!
 //! Every call for any open film looks here first, from whichever of the engine's threads it comes. So nothing is written to the log under the lock:
-//! a film that is opened must not hold up the pictures of those that play. (`LARP_PC_AUDIO_OPT=0`: it is, as before.)
+//! a film that is opened must not hold up the pictures of those that play. (`BWCOMPAT_PC_AUDIO_OPT=0`: it is, as before.)
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, OnceLock};
@@ -97,16 +97,16 @@ fn by_default(kept: &'static OnceLock<bool>, name: &str) -> bool {
     *kept.get_or_init(|| !std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
 }
 
-/// `LARP_PC_SKIP_FIRST_FILM=0`: all that play once and come before the world are left out, as up to 0.7.2, the televisions' among them.
+/// `BWCOMPAT_PC_SKIP_FIRST_FILM=0`: all that play once and come before the world are left out, as up to 0.7.2, the televisions' among them.
 fn only_the_first() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    by_default(&ON, "LARP_PC_SKIP_FIRST_FILM")
+    by_default(&ON, "BWCOMPAT_PC_SKIP_FIRST_FILM")
 }
 
-/// `LARP_FILM_BLACK=0`: the pictures stay as the engine made them.
+/// `BWCOMPAT_FILM_BLACK=0`: the pictures stay as the engine made them.
 fn begins_black() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    by_default(&ON, "LARP_FILM_BLACK")
+    by_default(&ON, "BWCOMPAT_FILM_BLACK")
 }
 
 fn left_out(which: u8, again: bool, pictures: u32, in_the_world: bool, first: bool) -> bool {

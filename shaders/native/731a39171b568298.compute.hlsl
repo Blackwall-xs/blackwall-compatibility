@@ -5,20 +5,20 @@
 // mad(a, b, -0) keeps DXC from reassociating a separately rounded product.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Fo 731a39171b568298.compute.dxil shaders/native/731a39171b568298.compute.hlsl
 
-#ifndef LARP_PC_731A_NOISE
-#define LARP_PC_731A_NOISE 1
+#ifndef BWCOMPAT_PC_731A_NOISE
+#define BWCOMPAT_PC_731A_NOISE 1
 #endif
-#ifndef LARP_PC_731A_DEPTH
-#define LARP_PC_731A_DEPTH 1
+#ifndef BWCOMPAT_PC_731A_DEPTH
+#define BWCOMPAT_PC_731A_DEPTH 1
 #endif
-#ifndef LARP_PC_731A_CONSTANTS
-#define LARP_PC_731A_CONSTANTS 1
+#ifndef BWCOMPAT_PC_731A_CONSTANTS
+#define BWCOMPAT_PC_731A_CONSTANTS 1
 #endif
-#ifndef LARP_PC_731A_SPLIT
-#define LARP_PC_731A_SPLIT 1
+#ifndef BWCOMPAT_PC_731A_SPLIT
+#define BWCOMPAT_PC_731A_SPLIT 1
 #endif
-#ifndef LARP_PC_731A_AZIMUTH
-#define LARP_PC_731A_AZIMUTH 1
+#ifndef BWCOMPAT_PC_731A_AZIMUTH
+#define BWCOMPAT_PC_731A_AZIMUTH 1
 #endif
 
 cbuffer UserData : register(b0) { uint4 ud[2]; }
@@ -81,7 +81,7 @@ float azimuth(float x, float y)
     p = mad(p, t2, 0.99986601f);
     float angle = select(steep, mad(-t, p, 1.5707964f), t * p);
     if (!(ratio >= 0)) angle = -angle;
-#if LARP_PC_731A_AZIMUTH
+#if BWCOMPAT_PC_731A_AZIMUTH
     // Choose the signed half-turn before adding it. Use the same sign
     // for the pole override. Unordered y keeps the original NaN result.
     bool south = y < 0;
@@ -97,7 +97,7 @@ float azimuth(float x, float y)
 
 float2 sphericalUV(float2 uv, float2 fov)
 {
-#if !LARP_PC_731A_CONSTANTS
+#if !BWCOMPAT_PC_731A_CONSTANTS
     fov = frame[26].xy;
 #endif
     float2 xy = fov * mad(uv, float2(2, -2), float2(-1, 1));
@@ -130,7 +130,7 @@ float distort(uint2 pixel, float4 size, float2 fov, float z, uint bias, float4 t
     float4 lo = float4(layer[1].x, layer[4].x, layer[7].x, layer[10].x);
     float4 hi = float4(layer[1].y, layer[4].y, layer[7].y, layer[10].y);
     float4 k = mad(gated, hi - lo, lo);
-#if LARP_PC_731A_CONSTANTS
+#if BWCOMPAT_PC_731A_CONSTANTS
     float4 response = layer[12];
     float3 strength = mad(k.w, response.xyz - k.xyz, k.xyz);
 #else
@@ -141,7 +141,7 @@ float distort(uint2 pixel, float4 size, float2 fov, float z, uint bias, float4 t
     float2 c = layer[7].zw * strength.z;
     float magnitude = max(max3(abs(float3(a.x, b.x, c.x))), max3(abs(float3(a.y, b.y, c.y))));
     float2 offset = 0;
-#if LARP_PC_731A_NOISE
+#if BWCOMPAT_PC_731A_NOISE
     // Only positive fade consumes offset. Vote across the visible lanes
     // before the original magnitude test, so every gradient keeps its
     // original quad sources even if a neighbour has zero fade.
@@ -165,7 +165,7 @@ float distort(uint2 pixel, float4 size, float2 fov, float z, uint bias, float4 t
         }
     }
 
-#if !LARP_PC_731A_NOISE
+#if !BWCOMPAT_PC_731A_NOISE
     float fade = ramp(magnitude - frame[182].x, frame[182].y - frame[182].x);
 #endif
     if (fade > 0)
@@ -174,7 +174,7 @@ float distort(uint2 pixel, float4 size, float2 fov, float z, uint bias, float4 t
         float4 old = motion[pixel];
         float motionScale = scene.Load<float>(1556 + bias);
         float2 delta = mad(size.xy, mad(size.zw, old.xy, -offset), -old.xy);
-#if LARP_PC_731A_CONSTANTS
+#if BWCOMPAT_PC_731A_CONSTANTS
         float scale = motionScale * mad(response.w, fade, -0.0);
 #else
         float scale = motionScale * mad(layer[12].w, fade, -0.0);
@@ -242,7 +242,7 @@ float3 composite(float3 base, float3 mid, float3 farLayer, float a, float b)
 void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 {
     uint dispatch = group.x + ud[1].z;
-#if LARP_PC_731A_CONSTANTS
+#if BWCOMPAT_PC_731A_CONSTANTS
     uint outputTable = ud[1].y;
 #endif
     uint tile = asuint(tiles[min(grid.x * grid.y + (dispatch >> 2), 134217727u)].x);
@@ -291,7 +291,7 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     float3 farLayer = farColor.SampleLevel(linearClamp, tap, 0).rgb;
     float4 old = color[pixel];
     float3 mid = middle.SampleLevel(linearClamp, tap, 0).rgb;
-#if LARP_PC_731A_DEPTH
+#if BWCOMPAT_PC_731A_DEPTH
     // The depth multiplier is saturated. Exact zero coverage stays zero
     // for every possible tap, including a NaN mapped to zero by saturate.
     // Check the bits so a nonzero subnormal cannot take this shortcut.
@@ -318,7 +318,7 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 
     float split = frame[178].z;
     float a = ramp(blend, split);
-#if LARP_PC_731A_SPLIT
+#if BWCOMPAT_PC_731A_SPLIT
     // The next float above 1 is 1 + 2^-23. A negative span here can
     // never overflow its reciprocal, and 1 - 1 gives positive zero.
     float upper = blend - split;
@@ -341,7 +341,7 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
         uint2 dst = pixel >> 1;
         bool packed = (asuint(frame[150].w) & 32) != 0;
         // Table 1 entries 13 and 10 hold the packed and float output views.
-#if !LARP_PC_731A_CONSTANTS
+#if !BWCOMPAT_PC_731A_CONSTANTS
         uint outputTable = ud[1].y;
 #endif
         uint descriptor = tables.Load(((outputTable >> 5) << 2) + (packed ? 52 : 40));

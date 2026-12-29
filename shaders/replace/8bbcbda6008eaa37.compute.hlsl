@@ -2,7 +2,7 @@
 // The sibling 776d835da5ffa646 is the same program with one stride constant changed.
 // Wave 6 static 4K: 0.676-0.938 ms per frame while driving in the open world.
 //
-// What it is: the translation's own DXIL (larp-shader, NVIDIA host, wave 32) lifted op for op into HLSL,
+// What it is: the translation's own DXIL (bwcompat-shader, NVIDIA host, wave 32) lifted op for op into HLSL,
 // with its control flow rebuilt as structured if/else and loops, then cleaned by hand. Every
 // arithmetic operation, comparison, select, legacy-multiply guard (`x == 0 ? 0 : x * y`), clamp, NaN /
 // infinity test, sampler, LOD, texel coordinate, store and the translation's 4096-pass loop guards

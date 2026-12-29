@@ -1,5 +1,5 @@
 //! The model hashes of the title's own trees, in increasing order (`tree_quality`).
-//! From larp-more-better v0.8.1 (GPL-3.0-or-later).
+//! From upstream v0.8.1 (GPL-3.0-or-later).
 
 #[rustfmt::skip]
 pub(crate) static TREES: [u64; 403] = [

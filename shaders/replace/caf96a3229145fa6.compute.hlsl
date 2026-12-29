@@ -56,7 +56,7 @@ SamplerState _57 : register(s2, space0);
 // The view heap, directly indexed (README "Descriptors"), with the view types the translation's
 // handles have; *_nu: the index differs between lanes (NonUniformResourceIndex).
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (larp_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (bwcompat_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, with no possible wrap here.
 // All callers cap the slot at 999999 or less and the base byte offset at 0x7fffffc0.
 // Even the last word of a Load4/Store4 adds at most 12 bytes plus the 12-byte shift.

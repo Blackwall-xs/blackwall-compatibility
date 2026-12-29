@@ -75,7 +75,7 @@ pub(crate) enum Decoded<R, const N: usize> {
 }
 
 // The last four placed words were always zero padding. The layout is fixed at build time.
-const COMPACT: bool = !matches!(option_env!("LARP_PC_RECORDS_OPT"), Some(v) if matches!(v.as_bytes(), b"0"));
+const COMPACT: bool = !matches!(option_env!("BWCOMPAT_PC_RECORDS_OPT"), Some(v) if matches!(v.as_bytes(), b"0"));
 pub(crate) struct Layout<const SHARED: bool>;
 pub(crate) trait Storage {
     type Resource;

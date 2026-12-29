@@ -7,7 +7,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 
-use larp_game::settings::Light;
+use bwcompat_game::settings::Light;
 
 use super::desc::Pipeline;
 
@@ -58,7 +58,7 @@ pub(super) fn rays() -> bool {
     *SAID.get_or_init(|| {
         let traces = super::card::traces();
         // Darner f45d664 (GPL-3.0-or-later). Hardware capability alone must not suppress a draw.
-        let wanted = RAYS.load(Relaxed) && std::env::var("LARP_PC_RENDER_RAYS").map_or(true, |v| v.trim() != "0");
+        let wanted = RAYS.load(Relaxed) && std::env::var("BWCOMPAT_PC_RENDER_RAYS").map_or(true, |v| v.trim() != "0");
         let on = traces && wanted;
         if !traces {
             tracing::warn!("PC renderer: this card traces no rays out of ordinary programs (DXR 1.1): the game runs with ray tracing off");

@@ -1,5 +1,5 @@
 //! Eight-slot retail frame audio command ring. Adapted from LMB v0.9.0
-//! apps/larp/src/native/audio_cmd_ring.rs (GPL-3.0-or-later).
+//! apps/bwcompat/src/native/audio_cmd_ring.rs (GPL-3.0-or-later).
 //! Native installs the sound hardware replacements first. These sites belong
 //! to the title's command queue and are verified independently of the decoder.
 
@@ -805,11 +805,11 @@ unsafe fn title_code(at: usize, bytes: usize) -> &'static [u8] {
 
 unsafe fn place_all(base: usize, entries: &[Entry]) -> Result<(), String> {
     for entry in entries {
-        unsafe { larp_loader::replace(base + entry.rva as usize, entry.code, entry.ours) }
+        unsafe { bwcompat_loader::replace(base + entry.rva as usize, entry.code, entry.ours) }
             .map_err(|error| format!("{:#x}: {error}", entry.rva))?;
     }
     let at = base + TEARDOWN_CALL as usize;
-    unsafe { larp_loader::call_site(at, &TEARDOWN_CALL_CODE, teardown as *const () as usize) }
+    unsafe { bwcompat_loader::call_site(at, &TEARDOWN_CALL_CODE, teardown as *const () as usize) }
         .map_err(|error| format!("{TEARDOWN_CALL:#x}: {error}"))
 }
 
@@ -892,7 +892,7 @@ fn is_requested(value: Option<&str>) -> bool {
 }
 
 pub(super) fn is_wanted() -> bool {
-    is_requested(std::env::var("LARP_AUDIO_RING_8").ok().as_deref())
+    is_requested(std::env::var("BWCOMPAT_AUDIO_RING_8").ok().as_deref())
 }
 
 /// # Safety
@@ -911,7 +911,7 @@ pub(super) unsafe fn start(hash: &str, base: usize) -> Result<(), String> {
 
 fn banner(requested: bool, enabled: bool) -> String {
     format!(
-        "LARP_AUDIO_RING_8={} audio_cmd_ring: enabled={enabled} slots={} min_age_mixes={MIN_AGE_MIXES} slot_bytes={FRAME_SLOT_BYTES} entry_mismatch_fallbacks={}",
+        "BWCOMPAT_AUDIO_RING_8={} audio_cmd_ring: enabled={enabled} slots={} min_age_mixes={MIN_AGE_MIXES} slot_bytes={FRAME_SLOT_BYTES} entry_mismatch_fallbacks={}",
         u8::from(requested),
         if enabled { SLOTS } else { TITLE_SLOTS },
         ENTRY_MISMATCH_FALLBACKS.load(Relaxed),

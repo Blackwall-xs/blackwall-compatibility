@@ -104,7 +104,7 @@ pub fn install() {
         Ok(_) => _ = THREAD.set(say),
         Err(e) => tracing::warn!("panels: there are none: {e}"),
     }
-    let begins = std::env::var("LARP_PERF_OVERLAY").unwrap_or_default();
+    let begins = std::env::var("BWCOMPAT_PERF_OVERLAY").unwrap_or_default();
     let figures = match begins.trim().to_ascii_lowercase().as_str() {
         "" | "0" | "off" => 0,
         "mini" | "small" | "simple" => 1,
@@ -706,7 +706,7 @@ mod tests {
 
     #[test]
     fn the_overlays_key_is_the_one_chosen_and_f7_can_be_freed() {
-        use larp_game::settings::Target;
+        use bwcompat_game::settings::Target;
         const F7: usize = 0x76;
         const F9: usize = 0x78;
         const PAGE_UP: usize = 0x21;

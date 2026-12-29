@@ -5,8 +5,8 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-use larp_loader::{ImportResolver, LoadedImage, Provenance, Resolution, UnimplementedPolicy};
-use larp_pe::{ImageInfo, ImportSymbol};
+use bwcompat_loader::{ImportResolver, LoadedImage, Provenance, Resolution, UnimplementedPolicy};
+use bwcompat_pe::{ImageInfo, ImportSymbol};
 
 use super::imports::{self, Ours};
 use super::program::of_windows;
@@ -35,7 +35,7 @@ impl ImportResolver for Asked<'_> {
 /// slots for its functions are and what belongs there.
 pub(super) fn places(info: &ImageInfo, folder: &Path, copies: &Path, ours: &[Ours]) -> Result<Vec<(u32, usize)>, String> {
     let said = |e: &dyn std::fmt::Display| format!("the library for films, {LIBRARY}: {e}");
-    let mapped = larp_loader::load_title_dll(LIBRARY, folder, copies, &|name| name.eq_ignore_ascii_case(LIBRARY)).map_err(|e| said(&format_args!("{e:#}")))?;
+    let mapped = bwcompat_loader::load_title_dll(LIBRARY, folder, copies, &|name| name.eq_ignore_ascii_case(LIBRARY)).map_err(|e| said(&format_args!("{e:#}")))?;
     let Some((_, library)) = mapped.last() else { return Err(said(&"the game's folder has none")) };
     let bound = library.bind_imports(&Asked(ours), UnimplementedPolicy::ReturnZero).map_err(|e| said(&format_args!("{e:#}")))?;
     if !bound.missing.is_empty() {

@@ -12,8 +12,8 @@
 //! 3840x2160, Series S 1920x1080), DLSS's mode as the upscaler's mode
 //! (DLAA as native), and texture quality as the base's texture detail. Its
 //! ray tracing and light rows are the rows other parts of the menu have for
-//! the same switches (`LARP_MENU_RT`, `LARP_AMBIENT`,
-//! `LARP_AMBIENT_SPECULAR`, `LARP_AMBIENT_AIR`), each set where there is
+//! the same switches (`BWCOMPAT_MENU_RT`, `BWCOMPAT_AMBIENT`,
+//! `BWCOMPAT_AMBIENT_SPECULAR`, `BWCOMPAT_AMBIENT_AIR`), each set where there is
 //! one with that value; repainted textures is not in this build (below).
 
 use std::sync::Mutex;
@@ -104,10 +104,10 @@ impl Preset {
             Set::Opt("resolution", resolution),
             Set::Opt("upscaler_mode", mode),
             Set::Opt("texture_detail", detail),
-            Set::Start("LARP_MENU_RT", self.rt),
-            Set::Start("LARP_AMBIENT", self.ambient),
-            Set::Start("LARP_AMBIENT_SPECULAR", self.specular),
-            Set::Start("LARP_AMBIENT_AIR", self.air),
+            Set::Start("BWCOMPAT_MENU_RT", self.rt),
+            Set::Start("BWCOMPAT_AMBIENT", self.ambient),
+            Set::Start("BWCOMPAT_AMBIENT_SPECULAR", self.specular),
+            Set::Start("BWCOMPAT_AMBIENT_AIR", self.air),
         ]
     }
 }

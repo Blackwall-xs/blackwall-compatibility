@@ -34,8 +34,8 @@ else
         [[ $arg != -- ]] || break
         [[ $arg != --execute && $arg != --execute=* ]] || die 'Do not forward --execute. Omit --dry-run to play.'
     done
-    game=${game:-${LARP_GAME_EXE:-}}
-    [[ -n $game ]] || die 'Pass the game executable or folder, or set LARP_GAME_EXE.'
+    game=${game:-${BWCOMPAT_GAME_EXE:-}}
+    [[ -n $game ]] || die 'Pass the game executable or folder, or set BWCOMPAT_GAME_EXE.'
     if [[ -d $game ]]; then
         [[ -f $game/game_scarlett_master.exe ]] || game=$game/game
         game=$game/game_scarlett_master.exe
@@ -48,18 +48,18 @@ else
 fi
 
 preflight
-export LARP_DATA_DIR LARP_CACHE_DIR LARP_SHADER_REPLACE
-LARP_DATA_DIR=$(wine_path "$data")
-LARP_CACHE_DIR=$(wine_path "$cache")
-LARP_SHADER_REPLACE=$(wine_path "$shaders")
+export BWCOMPAT_DATA_DIR BWCOMPAT_CACHE_DIR BWCOMPAT_SHADER_REPLACE
+BWCOMPAT_DATA_DIR=$(wine_path "$data")
+BWCOMPAT_CACHE_DIR=$(wine_path "$cache")
+BWCOMPAT_SHADER_REPLACE=$(wine_path "$shaders")
 # Explicit optional runtime folders and key bindings use Windows paths
 # inside the CLI. Keep already translated Windows overrides intact.
 extra_paths=()
-for key in LARP_FSR_PATH LARP_DLSS_PATH LARP_STREAMLINE_DIR LARP_XESS_PATH LARP_SDL_PATH LARP_MODS_DIR LARP_MNK_BINDINGS; do
+for key in BWCOMPAT_FSR_PATH BWCOMPAT_DLSS_PATH BWCOMPAT_STREAMLINE_DIR BWCOMPAT_XESS_PATH BWCOMPAT_SDL_PATH BWCOMPAT_MODS_DIR BWCOMPAT_MNK_BINDINGS; do
     value=${!key:-}
     [[ $value == /* ]] || continue
     path=$(linux_path "$value")
-    if [[ $key == LARP_MNK_BINDINGS ]]; then
+    if [[ $key == BWCOMPAT_MNK_BINDINGS ]]; then
         extra_paths+=("$(dirname -- "$path")")
     else
         extra_paths+=("$path")
@@ -80,10 +80,10 @@ export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n
 # which loses stdout and the process exit status.
 cmd=("$command_path" "$(wine_path "$bin/$exe")" "${args[@]}")
 if ((print_env)); then
-    printf 'Runner=%s\nWINEPREFIX=%s\nLARP_DATA_DIR=%s\nLARP_CACHE_DIR=%s\nLARP_SHADER_REPLACE=%s\n' \
-        "$runner" "$WINEPREFIX" "$LARP_DATA_DIR" "$LARP_CACHE_DIR" "$LARP_SHADER_REPLACE"
+    printf 'Runner=%s\nWINEPREFIX=%s\nBWCOMPAT_DATA_DIR=%s\nBWCOMPAT_CACHE_DIR=%s\nBWCOMPAT_SHADER_REPLACE=%s\n' \
+        "$runner" "$WINEPREFIX" "$BWCOMPAT_DATA_DIR" "$BWCOMPAT_CACHE_DIR" "$BWCOMPAT_SHADER_REPLACE"
     if [[ $runner == proton ]]; then printf 'PROTONPATH=%s\n' "$PROTONPATH"; fi
-    if [[ -n ${LARP_FSR_PATH:-} ]]; then printf 'LARP_FSR_PATH=%s\n' "$LARP_FSR_PATH"; fi
+    if [[ -n ${BWCOMPAT_FSR_PATH:-} ]]; then printf 'BWCOMPAT_FSR_PATH=%s\n' "$BWCOMPAT_FSR_PATH"; fi
     printf '%q ' "${cmd[@]}"
     printf '\n'
     exit 0

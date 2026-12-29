@@ -1,14 +1,14 @@
-//! `LARP_JOIN_WAKE=0|report|1|all` (default `1` on known build; set `0` or `off` to disable):
+//! `BWCOMPAT_JOIN_WAKE=0|report|1|all` (default `1` on known build; set `0` or `off` to disable):
 //! when the title's main thread enters a task-graph join (`TaskGraph_WaitAndReset` 0x145098940)
 //! whose graph is not done, sleeping job workers are woken for the work queued in their pools,
 //! instead of leaving that work stranded until Windows schedules a previously-signaled worker.
 //!
-//! `LARP_JOINWAKE_5DF640=0|1` (default `1`): the same pre-wake when the main thread blocks in
+//! `BWCOMPAT_JOINWAKE_5DF640=0|1` (default `1`): the same pre-wake when the main thread blocks in
 //! the descriptor wait at 0x1405df640 (its call of the title's `WaitForSingleObject` thunk).
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/joinwake.rs`), after larp-more-better v0.6.3 (GPL-3.0-or-later): a standalone, byte-verified
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/joinwake.rs`), after upstream v0.6.3 (GPL-3.0-or-later): a standalone, byte-verified
 //! entry hook on `TaskGraph_WaitAndReset`. Only report mode or an explicit
-//! `LARP_JOIN_WAKE_MS` needs the end hook and per-join counters.
+//! `BWCOMPAT_JOIN_WAKE_MS` needs the end hook and per-join counters.
 //!
 //! Only the title's main thread acts (learned at its world join, `World_JoinGraphUpdate`
 //! 0x14067b774); joins made by job workers are not touched. All 8 code sites are compared
@@ -22,7 +22,7 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 
 const KNOWN_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 
@@ -48,15 +48,15 @@ impl Mode {
     }
 }
 
-/// `LARP_JOIN_WAKE` (default `1` = `Queued`; `0`/`off` disables; `report` measures only; `all` wakes all).
+/// `BWCOMPAT_JOIN_WAKE` (default `1` = `Queued`; `0`/`off` disables; `report` measures only; `all` wakes all).
 fn requested() -> Mode {
-    match std::env::var("LARP_JOIN_WAKE").ok().as_deref().map(str::trim) {
+    match std::env::var("BWCOMPAT_JOIN_WAKE").ok().as_deref().map(str::trim) {
         None | Some("") | Some("1") | Some("on") | Some("true") => Mode::Queued,
         Some("0") | Some("off") | Some("false") => Mode::Off,
         Some("report") => Mode::Report,
         Some("all") => Mode::All,
         Some(other) => {
-            tracing::warn!("join wake (LARP_JOIN_WAKE={other}): not 0, report, 1 or all; nothing placed");
+            tracing::warn!("join wake (BWCOMPAT_JOIN_WAKE={other}): not 0, report, 1 or all; nothing placed");
             Mode::Off
         }
     }
@@ -364,14 +364,14 @@ fn identify_main() {
         return;
     }
     tracing::info!(priority = before, "join wake: title-main identified");
-    let Some(p) = main_priority(std::env::var("LARP_MAIN_PRIO").ok().as_deref(), before, mode() == Mode::Report) else {
+    let Some(p) = main_priority(std::env::var("BWCOMPAT_MAIN_PRIO").ok().as_deref(), before, mode() == Mode::Report) else {
         return;
     };
     if unsafe { SetThreadPriority(thread, p) } != 0 {
-        tracing::info!(from = before, to = p, "title-main priority raised (LARP_MAIN_PRIO)");
+        tracing::info!(from = before, to = p, "title-main priority raised (BWCOMPAT_MAIN_PRIO)");
     } else {
         let error = std::io::Error::last_os_error();
-        tracing::warn!(%error, from = before, to = p, "could not raise title-main priority (LARP_MAIN_PRIO)");
+        tracing::warn!(%error, from = before, to = p, "could not raise title-main priority (BWCOMPAT_MAIN_PRIO)");
     }
 }
 
@@ -505,7 +505,7 @@ fn acts_on(main: u32, tid: u32) -> bool {
 pub(super) type WaitThunk = unsafe extern "system" fn(usize) -> u32;
 
 pub(super) fn descriptor_wait_requested() -> bool {
-    default_on(std::env::var("LARP_JOINWAKE_5DF640").ok().as_deref())
+    default_on(std::env::var("BWCOMPAT_JOINWAKE_5DF640").ok().as_deref())
 }
 
 /// Descriptor wait with the existing pre-wake policy.
@@ -550,12 +550,12 @@ unsafe fn install_desc_wait(base: usize, hook: WaitThunk) {
         tracing::warn!("join wake: descriptor wait at 0x1405df640 did not match expected bytes; not placed");
         return;
     }
-    if let Err(e) = unsafe { larp_loader::call_site(base + DESC_WAIT_CALL, &DESC_WAIT_CALL_BYTES, hook as *const () as usize) } {
+    if let Err(e) = unsafe { bwcompat_loader::call_site(base + DESC_WAIT_CALL, &DESC_WAIT_CALL_BYTES, hook as *const () as usize) } {
         tracing::warn!("join wake: descriptor wait hook not placed ({e})");
         return;
     }
     DESC_ACTIVE.store(true, Relaxed);
-    tracing::info!("join wake (LARP_JOINWAKE_5DF640=1): active on descriptor wait 0x1405df640 (main thread only)");
+    tracing::info!("join wake (BWCOMPAT_JOINWAKE_5DF640=1): active on descriptor wait 0x1405df640 (main thread only)");
 }
 
 unsafe extern "C" fn ended(regs: *mut Regs) {
@@ -629,7 +629,7 @@ fn timing_mark(mode: Mode, raw: Option<&str>) -> u64 {
 pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
     let mode = requested();
     if mode == Mode::Off {
-        tracing::info!("join wake (LARP_JOIN_WAKE=0): disabled");
+        tracing::info!("join wake (BWCOMPAT_JOIN_WAKE=0): disabled");
         return;
     }
     if !blake3_hex.eq_ignore_ascii_case(KNOWN_BLAKE3) {
@@ -639,7 +639,7 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
     if !unsafe { verify_pools(base) } {
         return;
     }
-    let mark = timing_mark(mode, std::env::var("LARP_JOIN_WAKE_MS").ok().as_deref());
+    let mark = timing_mark(mode, std::env::var("BWCOMPAT_JOIN_WAKE_MS").ok().as_deref());
     if mark != 0 {
         let (t0, i0) = (tsc(), Instant::now());
         std::thread::sleep(Duration::from_millis(20));
@@ -669,13 +669,13 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
     ACTIVE.store(true, Relaxed);
     tracing::info!(
         timing_mark_ms = mark,
-        "join wake (LARP_JOIN_WAKE={}): active on TaskGraph_WaitAndReset 0x145098940 (main thread only)",
+        "join wake (BWCOMPAT_JOIN_WAKE={}): active on TaskGraph_WaitAndReset 0x145098940 (main thread only)",
         mode.text(),
     );
     if descriptor_wait_requested() {
         unsafe { install_desc_wait(base, desc_wait) };
     } else {
-        tracing::info!("join wake (LARP_JOINWAKE_5DF640=0): descriptor wait hook disabled");
+        tracing::info!("join wake (BWCOMPAT_JOINWAKE_5DF640=0): descriptor wait hook disabled");
     }
 }
 
@@ -807,10 +807,10 @@ mod tests {
 
     #[test]
     fn the_pool_pop_and_queue_pop_sites_the_spin_fix_replaces_agree() {
-        // The spin fix (`larp_game::hooks::SpinFixes::mpmc_pop`) replaces
+        // The spin fix (`bwcompat_game::hooks::SpinFixes::mpmc_pop`) replaces
         // `Job_QueuePop`: its entry is the head of the bytes checked here, so
         // join wake must be verified first.
-        let fixes = larp_game::hooks::hooks(KNOWN_BLAKE3).and_then(|h| h.spin_fixes).expect("retail spin fixes");
+        let fixes = bwcompat_game::hooks::hooks(KNOWN_BLAKE3).and_then(|h| h.spin_fixes).expect("retail spin fixes");
         assert_eq!(fixes.mpmc_pop.rva, QUEUE_POP);
         assert_eq!(QUEUE_POP_BYTES[..fixes.mpmc_pop.entry.len()], *fixes.mpmc_pop.entry);
         // `Job_PoolSignalPending` tail-jumps into `Job_PoolWakeWorkers`.

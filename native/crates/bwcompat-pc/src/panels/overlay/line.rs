@@ -14,7 +14,7 @@ pub(in super::super) struct Line {
 
 /// `frame`: milliseconds; `shown`: pictures a second, if some are generated.
 fn said(frame: f32, shown: Option<u32>) -> String {
-    let text = larp_core::i18n::text;
+    let text = bwcompat_core::i18n::text;
     let line = format!("{} {:.1}", text("hud.fps"), 1000.0 / frame.max(0.001));
     shown.map_or(line.clone(), |n| format!("{line}  {} {n}", text("hud.frame_generation")))
 }

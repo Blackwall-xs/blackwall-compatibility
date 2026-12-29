@@ -46,7 +46,7 @@ const STANDS: Duration = Duration::from_secs(30);
 static COMING: AtomicU64 = AtomicU64::new(0);
 
 pub(super) fn paced() -> bool {
-    super::dlss_inputs::says("LARP_PC_PRELOAD_PACE")
+    super::dlss_inputs::says("BWCOMPAT_PC_PRELOAD_PACE")
 }
 
 /// Only the startup producer may wait for space. Recorders also call prepare (for the quad mask).
@@ -80,7 +80,7 @@ enum How {
 }
 
 impl How {
-    /// `LARP_PC_STARTUP_PRELOAD`, `LARP_PC_PRELOAD_ALL` and `LARP_PC_PRELOAD_LIMIT`.
+    /// `BWCOMPAT_PC_STARTUP_PRELOAD`, `BWCOMPAT_PC_PRELOAD_ALL` and `BWCOMPAT_PC_PRELOAD_LIMIT`.
     fn of(startup: Option<&str>, all: Option<&str>, limit: Option<&str>) -> How {
         let is = |v: Option<&str>, names: &[&str]| v.is_some_and(|v| names.contains(&v.trim().to_ascii_lowercase().as_str()));
         if is(startup, &["0", "off", "false", "no"]) {
@@ -116,7 +116,7 @@ pub(super) struct Preload {
     how: How,
     /// So many states are there at the end, if there are so many; 0: none but those by name.
     limit: usize,
-    /// The game begins behind it, unless `LARP_PC_PRELOAD_WAIT=0`. (What is not there when somebody drives costs a frame, and the processor.)
+    /// The game begins behind it, unless `BWCOMPAT_PC_PRELOAD_WAIT=0`. (What is not there when somebody drives costs a frame, and the processor.)
     wait: bool,
 }
 
@@ -124,10 +124,10 @@ impl Preload {
     /// By the environment, and the memory there is now. `most`: how many states stay.
     pub(super) fn asked(most: usize) -> Preload {
         let of = |name| std::env::var(name).ok();
-        let how = How::of(of("LARP_PC_STARTUP_PRELOAD").as_deref(), of("LARP_PC_PRELOAD_ALL").as_deref(), of("LARP_PC_PRELOAD_LIMIT").as_deref());
+        let how = How::of(of("BWCOMPAT_PC_STARTUP_PRELOAD").as_deref(), of("BWCOMPAT_PC_PRELOAD_ALL").as_deref(), of("BWCOMPAT_PC_PRELOAD_LIMIT").as_deref());
         let (total, free) = (memory_here(), Headroom::now());
         let limit = how.limit(total, free, most);
-        let wait = how != How::Names && super::dlss_inputs::says("LARP_PC_PRELOAD_WAIT");
+        let wait = how != How::Names && super::dlss_inputs::says("BWCOMPAT_PC_PRELOAD_WAIT");
         let gib = |bytes: u64| bytes as f64 / f64::from(1 << 30);
         let [ram, commit] = free.map_or([0.0; 2], |f| [gib(f.ram), gib(f.commit)]);
         tracing::info!(?how, limit, wait, paced = paced(), "PC renderer: pipelines made while the game loads: {ram:.1} of {:.1} GiB of memory are free, {commit:.1} with the page file", gib(total));

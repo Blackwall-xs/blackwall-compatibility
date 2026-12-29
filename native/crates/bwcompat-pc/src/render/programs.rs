@@ -94,7 +94,7 @@ pub(super) struct Recent {
 impl Default for Recent {
     fn default() -> Self {
         static FAST: OnceLock<bool> = OnceLock::new();
-        let fast = *FAST.get_or_init(|| super::dlss_inputs::says("LARP_PC_PSO_FAST_OPT"));
+        let fast = *FAST.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_PSO_FAST_OPT"));
         Self::new(super::pipelines::cache_opt(), fast)
     }
 }
@@ -565,7 +565,7 @@ fn recorder_sets_preserve_the_shard_mapping_and_rollback() {
         assert_eq!(object_set(address, rc3.sets.len()), shard);
         assert_eq!(object_set(address, fast.sets.len()) >> 2, shard);
     }
-    let expected = match (super::pipelines::cache_opt(), super::dlss_inputs::says("LARP_PC_PSO_FAST_OPT")) {
+    let expected = match (super::pipelines::cache_opt(), super::dlss_inputs::says("BWCOMPAT_PC_PSO_FAST_OPT")) {
         (false, _) => 1,
         (true, false) => 8,
         (true, true) => 32,

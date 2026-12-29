@@ -1,11 +1,11 @@
 //! A race in the engine's allocator of ranges (it gives out the places of its lights' and shadows' data): the function that makes a slot as large as it
 //! must be reads and changes the lists without the lock its four helpers take, and it takes the mark for "no next one" for a free piece.
 //!
-//! (Found by others and fixed in the open: larpcity/larp #709 by deebsy, after lobomfz/VIctory-xmem #466 by vMohammad24, GPL-3.0-or-later.)
+//! (Found by others and fixed in the open: upstream #709 by deebsy, after lobomfz/VIctory-xmem #466 by vMohammad24, GPL-3.0-or-later.)
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering::Acquire};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 type Ensure = unsafe extern "system" fn(usize, u32, usize) -> usize;
 type Lock = unsafe extern "system" fn(usize);
@@ -58,9 +58,9 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     // SAFETY: by contract.
     unsafe {
         super::before(base, &r.slot_ensure, ensure as *const () as usize, &ENSURE, WHAT)?;
-        // (`LARP_RANGE_PATCH=0`, as in Blackwall Compatibility.)
-        if std::env::var("LARP_RANGE_PATCH").is_ok_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.trim().eq_ignore_ascii_case(o))) {
-            tracing::info!("the engine: {WHAT} takes the mark for \"no next one\" for a free piece, as ever (LARP_RANGE_PATCH=0)");
+        // (`BWCOMPAT_RANGE_PATCH=0`, as in Blackwall Compatibility.)
+        if std::env::var("BWCOMPAT_RANGE_PATCH").is_ok_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.trim().eq_ignore_ascii_case(o))) {
+            tracing::info!("the engine: {WHAT} takes the mark for \"no next one\" for a free piece, as ever (BWCOMPAT_RANGE_PATCH=0)");
             return Ok(());
         }
         super::change(base, r.is_free_node_head.rva, r.is_free_node_head.old, r.is_free_node_head.new, WHAT)

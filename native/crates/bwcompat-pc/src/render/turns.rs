@@ -65,10 +65,10 @@ pub(super) struct Turns {
     holding: AtomicU64,
 }
 
-/// A test's: so long a job sleeps before it begins (`LARP_PC_RENDER_LATE_FRAMES`, milliseconds).
+/// A test's: so long a job sleeps before it begins (`BWCOMPAT_PC_RENDER_LATE_FRAMES`, milliseconds).
 fn asleep() -> Option<Duration> {
     static FOR: OnceLock<Option<Duration>> = OnceLock::new();
-    *FOR.get_or_init(|| std::env::var("LARP_PC_RENDER_LATE_FRAMES").ok()?.trim().parse().ok().map(Duration::from_millis))
+    *FOR.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_LATE_FRAMES").ok()?.trim().parse().ok().map(Duration::from_millis))
 }
 
 impl Turns {

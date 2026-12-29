@@ -1,5 +1,5 @@
 // For the versions built with PACKED_HALVES: values the title's mesh programs have in 16 bits arrive two to a dword, as they do on the console
-// (`larp_shader::emit::translate_packed`), and are weighed here. The card then holds more groups of the mesh program at a time.
+// (`bwcompat_shader::emit::translate_packed`), and are weighed here. The card then holds more groups of the mesh program at a time.
 #ifndef PACKED_HALVES_HLSLI
 #define PACKED_HALVES_HLSLI
 

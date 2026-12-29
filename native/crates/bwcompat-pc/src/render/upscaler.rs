@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 use std::time::{Duration, Instant};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 /// Who does it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -261,13 +261,13 @@ const GRID: i32 = 16;
 /// It counts so many of them in a row. Beyond pixel 4096 nothing is lit: at 5120 the right side had no lamps.
 const SQUARES: i32 = 256;
 
-/// With the settings of the smaller console (`LARP_CONSOLE=series-s`) the engine draws as much as is shown, or nearly, only for DLSS, only at all of it,
+/// With the settings of the smaller console (`BWCOMPAT_CONSOLE=series-s`) the engine draws as much as is shown, or nearly, only for DLSS, only at all of it,
 /// and only for these outputs; else two thirds.
 const WHOLE: [[i32; 2]; 7] = [[1280, 720], [1280, 800], [1664, 936], [1680, 1050], [1920, 1080], [1920, 1200], [2560, 1440]];
 
 fn small() -> bool {
     static SMALL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *SMALL.get_or_init(|| std::env::var("LARP_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s")))
+    *SMALL.get_or_init(|| std::env::var("BWCOMPAT_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s")))
 }
 
 fn for_console(small: bool, who: Who, output: [i32; 2], part: f32) -> f32 {
@@ -275,7 +275,7 @@ fn for_console(small: bool, who: Who, output: [i32; 2], part: f32) -> f32 {
     if small && part >= 0.98 && !whole { PART } else { part }
 }
 
-/// How large the engine draws for an output so large. (All of it from Blackwall Compatibility's `dlss.rs`, the most that is lit after larp-more-better v0.6.3.)
+/// How large the engine draws for an output so large. (All of it from Blackwall Compatibility's `dlss.rs`, the most that is lit after upstream v0.6.3.)
 fn drawn(who: Who, output: [i32; 2], part: f32) -> [i32; 2] {
     let part = for_console(small(), who, output, part);
     // One part for both sides, so that the picture keeps its shape.
@@ -342,14 +342,14 @@ pub unsafe fn install(base: usize, hooks: &'static Hooks, kept: bool) -> Result<
         (&mode.pick, pick as *const () as usize, &PICK, "the choice of the upscaler"),
     ] {
         // SAFETY: by contract; the bytes are compared.
-        unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) }.map_err(|e| format!("the engine: {what} at +{:#x}: {e}", f.rva))?;
+        unsafe { bwcompat_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) }.map_err(|e| format!("the engine: {what} at +{:#x}: {e}", f.rva))?;
     }
     tracing::info!("upscaler: {}", asked());
     // SAFETY: by contract.
     unsafe { super::rr::filters_off(base) };
     // (Without this a choice counts at the next start.)
     // SAFETY: by contract; the bytes are compared.
-    match unsafe { larp_loader::detour(base + mode.reset_sizes.rva, mode.reset_sizes.entry, mode.reset_sizes.rip_relative, resetting as *const () as usize, &RESET) } {
+    match unsafe { bwcompat_loader::detour(base + mode.reset_sizes.rva, mode.reset_sizes.entry, mode.reset_sizes.rip_relative, resetting as *const () as usize, &RESET) } {
         Ok(_) => REQUEST.store(base + mode.reset_request, Relaxed),
         Err(e) => tracing::warn!("upscaler: a change counts at the next start only: the engine's reset at +{:#x}: {e}", mode.reset_sizes.rva),
     }

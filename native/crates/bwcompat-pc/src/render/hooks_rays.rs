@@ -251,17 +251,17 @@ pub(super) unsafe fn install(base: usize) -> Result<(), String> {
     // SAFETY: the caller's: the image's table of imports, and a call in its code.
     unsafe {
         // (As `engine::enabled` reads it.)
-        let large = std::env::var_os("LARP_BVH_LARGE_POOL").is_none() || larp_core::switch::on("LARP_BVH_LARGE_POOL");
+        let large = std::env::var_os("BWCOMPAT_BVH_LARGE_POOL").is_none() || bwcompat_core::switch::on("BWCOMPAT_BVH_LARGE_POOL");
         if pool_is_sized(get(base + place::POOL_SIZED), crate::render::card_memory(), large) {
             tracing::debug!("PC renderer: the engine's BVH pool is large already");
-        } else if super::super::dlss_inputs::says("LARP_RT_ROOM")
+        } else if super::super::dlss_inputs::says("BWCOMPAT_RT_ROOM")
             && let Err(why) = super::super::rays::room::install(base)
         {
             tracing::warn!("PC renderer: retaining the engine's BVH budget: {why}");
         }
         let was: [u8; 8] = get(base + place::SIZES);
-        larp_loader::patch(base + place::SIZES, &was, &(sizes as *const () as usize).to_le_bytes()).map_err(|e| format!("the import of a structure's sizes: {e}"))?;
-        larp_loader::call_site(base + place::BYTES_COPIED, &place::BYTES_COPIED_CALL, bytes_copied as *const () as usize)
+        bwcompat_loader::patch(base + place::SIZES, &was, &(sizes as *const () as usize).to_le_bytes()).map_err(|e| format!("the import of a structure's sizes: {e}"))?;
+        bwcompat_loader::call_site(base + place::BYTES_COPIED, &place::BYTES_COPIED_CALL, bytes_copied as *const () as usize)
             .map_err(|e| format!("the copy of a file's structure: {e}"))
     }
 }

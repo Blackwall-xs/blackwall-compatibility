@@ -26,15 +26,15 @@ use std::cell::UnsafeCell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use larp_game::hooks::RecordRoom;
+use bwcompat_game::hooks::RecordRoom;
 
-/// Records to make room for after layout (unless `LARP_RECORD_POOL` says
+/// Records to make room for after layout (unless `BWCOMPAT_RECORD_POOL` says
 /// another number): twice the title's 20,000.
 #[cfg(test)]
 const TARGET_RECORDS: usize = 40_000;
 /// Space for one refused record per thread, with 64-byte alignment.
 const SCRATCH_BYTES: usize = 64;
-/// `larp_loader::call_stub` accepts stubs up to 48 bytes (its slot size).
+/// `bwcompat_loader::call_stub` accepts stubs up to 48 bytes (its slot size).
 const MAX_STUB: usize = 48;
 
 struct PoolRoom {
@@ -180,11 +180,11 @@ fn after_layout(_: usize, _: usize) {
 /// Call before any title thread runs.
 pub(super) fn install(hash: &str, base: usize) {
     // (Blackwall Compatibility's variable: how many records, or none of this.)
-    let Some(target) = super::record32::wanted(std::env::var("LARP_RECORD_POOL").ok().as_deref()) else {
-        tracing::info!("record pool: as the title has it (LARP_RECORD_POOL)");
+    let Some(target) = super::record32::wanted(std::env::var("BWCOMPAT_RECORD_POOL").ok().as_deref()) else {
+        tracing::info!("record pool: as the title has it (BWCOMPAT_RECORD_POOL)");
         return;
     };
-    let Some(room) = larp_game::hooks::hooks(hash).and_then(|hooks| hooks.record_room) else {
+    let Some(room) = bwcompat_game::hooks::hooks(hash).and_then(|hooks| hooks.record_room) else {
         return;
     };
     if ROOM.set(PoolRoom { base, target: target as usize, room }).is_err() {
@@ -193,7 +193,7 @@ pub(super) fn install(hash: &str, base: usize) {
     // SAFETY: the table's call site belongs to this exact image (matched by
     // hash and checked bytes), and no title code runs yet.
     if let Err(e) = unsafe {
-        larp_loader::call_after(
+        bwcompat_loader::call_after(
             base + room.laid_out.rva,
             &room.laid_out.bytes,
             after_layout,
@@ -207,7 +207,7 @@ pub(super) fn install(hash: &str, base: usize) {
     // image, whose bytes are compared before patching; the stub runs those
     // instructions and keeps the allocator's stack and nonvolatile registers;
     // no title code runs yet.
-    match unsafe { larp_loader::call_stub(base + room.taken.rva, room.taken.entry, &stub) } {
+    match unsafe { bwcompat_loader::call_stub(base + room.taken.rva, room.taken.entry, &stub) } {
         Ok(()) => tracing::info!("record pool: a full pool is answered with the none record"),
         Err(e) => tracing::warn!(
             "record pool: allocator fallback not placed ({e}); a full pool ends the game"
@@ -225,7 +225,7 @@ mod tests {
     const POOL: (usize, usize) = (0x50FD_0000, 20_000 * 48);
 
     fn room() -> RecordRoom {
-        larp_game::hooks::hooks(HASH)
+        bwcompat_game::hooks::hooks(HASH)
             .unwrap()
             .record_room
             .unwrap()

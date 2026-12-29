@@ -1,6 +1,6 @@
 //! Lines that another program left in `settings.ini`: a player who comes from VODKA, or from a launcher like it, brings the file along. Two of those
 //! keys say what an option of ours says; the others have nothing here that answers to them. Their lines stay as they are (the launcher takes them out
-//! when a setting is reset), and that they do nothing is said once, not as a warning for each. `LARP_LEGACY_SETTINGS=0`: none counts as ours.
+//! when a setting is reset), and that they do nothing is said once, not as a warning for each. `BWCOMPAT_LEGACY_SETTINGS=0`: none counts as ours.
 
 /// Keys that say what an option of ours says: theirs, ours, and our value for theirs switched on and off.
 const SAME: &[(&str, &str, [&str; 2])] = &[("fullscreen", "display_mode", ["borderless", "windowed"]), ("no_vignette", "vignette", ["off", "on"])];
@@ -48,7 +48,7 @@ pub(super) fn line(key: &str, value: &str) -> Option<Line> {
 
 /// Whether their keys may count as ours.
 pub(super) fn count() -> bool {
-    !std::env::var("LARP_LEGACY_SETTINGS").is_ok_and(|v| is_off(&v))
+    !std::env::var("BWCOMPAT_LEGACY_SETTINGS").is_ok_and(|v| is_off(&v))
 }
 
 fn is_off(text: &str) -> bool {
@@ -59,7 +59,7 @@ fn is_off(text: &str) -> bool {
 mod tests {
     use super::super::{Opt, file::File, options_with};
     use super::*;
-    use larp_game::settings::SETTINGS;
+    use bwcompat_game::settings::SETTINGS;
     use std::path::Path;
 
     fn picks(text: &str, legacy: bool) -> Vec<(&'static str, &'static str)> {
@@ -77,7 +77,7 @@ mod tests {
             ("no_vignette = 0", ("vignette", "on")),
         ] {
             assert_eq!(picks(text, true), [ours], "{text}");
-            assert_eq!(picks(text, false), [], "{text}: LARP_LEGACY_SETTINGS=0");
+            assert_eq!(picks(text, false), [], "{text}: BWCOMPAT_LEGACY_SETTINGS=0");
         }
         for text in ["fullscreen = default", "no_vignette =", "fullscreen = 1920x1080"] {
             assert_eq!(picks(text, true), [], "{text}");

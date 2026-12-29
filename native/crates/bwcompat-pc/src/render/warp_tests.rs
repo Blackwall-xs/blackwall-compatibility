@@ -152,7 +152,7 @@ fn the_field_says_where_everything_went() {
 }
 
 /// The library turns a picture as far as it was told, and the strip that comes into view is not black. Only with `BWCOMPAT_LATEWARP=1` and
-/// `LARP_DLSS_PATH` naming a folder that has it (the driver's part stays for the whole process, which has not been seen to
+/// `BWCOMPAT_DLSS_PATH` naming a folder that has it (the driver's part stays for the whole process, which has not been seen to
 /// end by itself after this test: the library waits for something as Windows takes it out).
 #[test]
 fn the_library_turns_a_picture() {

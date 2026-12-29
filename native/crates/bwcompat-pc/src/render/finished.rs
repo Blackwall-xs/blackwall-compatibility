@@ -9,7 +9,7 @@
 //! costs the driver 50 to 300 ms of work when a draw first wants it, though its first half is kept. The game counts those ([`Watch`]). With enough of them
 //! it leaves a mark ([`Mark`]), and the next step before play goes through all names once more: what Windows still has is loaded in a millisecond or two,
 //! and only what is gone is made. Once for each of Windows' files: if that does not help, it is not done at every start.
-//! `LARP_PC_STALE_CACHE_REPAIR=0` does without.
+//! `BWCOMPAT_PC_STALE_CACHE_REPAIR=0` does without.
 use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::hash::BuildHasherDefault;
@@ -103,7 +103,7 @@ const MANY: u32 = 6;
 
 /// Whether what Windows lost is looked for and made again.
 pub(super) fn repairs() -> bool {
-    super::dlss_inputs::says("LARP_PC_STALE_CACHE_REPAIR")
+    super::dlss_inputs::says("BWCOMPAT_PC_STALE_CACHE_REPAIR")
 }
 
 /// What is known of one of Windows' files beside the names: that it lost some of them, or that they were all gone through again because of that. Both
@@ -170,7 +170,7 @@ impl Watch {
         } else if let Err(why) = std::fs::write(&self.mark.stale, &self.mark.says) {
             tracing::warn!(%why, "PC renderer: {what}, and that could not be written down for the next start");
         } else {
-            tracing::warn!("PC renderer: {what}. The next start checks them all and rebuilds only what is missing (LARP_PC_STALE_CACHE_REPAIR=0: not)");
+            tracing::warn!("PC renderer: {what}. The next start checks them all and rebuilds only what is missing (BWCOMPAT_PC_STALE_CACHE_REPAIR=0: not)");
         }
     }
 }

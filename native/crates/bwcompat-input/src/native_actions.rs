@@ -32,7 +32,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize,
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 
 use crate::mnk;
 use crate::vehicle::Seat;
@@ -1914,7 +1914,7 @@ mod tests {
     fn standard_interaction_keeps_reload_and_crouch_distinct_when_reload_is_absent() {
         let layout = standard_without_reload().resolve(Some(Seat::None));
         assert_eq!([7, 5, 10, 6].map(|from| layout.source(from)), [6, 7, 5, 10]);
-        let caps = larp_game::prompts::KeyCapLayout::foot(|from| layout.source(from));
+        let caps = bwcompat_game::prompts::KeyCapLayout::foot(|from| layout.source(from));
         assert_eq!(caps.foot_label(7), Some(5), "X shows the reload key");
         assert_eq!(caps.foot_label(5), Some(10), "B shows the crouch key");
         assert_eq!(caps.foot_label(6), Some(7), "A shows the jump key");

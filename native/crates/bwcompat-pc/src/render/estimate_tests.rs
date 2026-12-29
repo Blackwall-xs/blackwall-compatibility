@@ -1,5 +1,5 @@
 //! The light estimate behind programs of the tests' that have the sums of the engine's.
-use larp_game::settings::Light;
+use bwcompat_game::settings::Light;
 
 use super::super::super::card::{Radeon, TEST_RADEON};
 use super::super::super::records;
@@ -331,7 +331,7 @@ fn what_rays_would_find_is_estimated() {
         room.run(2, 1);
         let cell = room.d.rec.tables[1][0].cells[125];
         assert_eq!(cell.record, depth as u64);
-        if crate::render::dlss_inputs::says("LARP_PC_ESTIMATE_CHECK_VIEW") {
+        if crate::render::dlss_inputs::says("BWCOMPAT_PC_ESTIMATE_CHECK_VIEW") {
             assert!(!cell.known || cell.slot == NONE, "rejected a transient depth after allocating its slot");
         }
     }

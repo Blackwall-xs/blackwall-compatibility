@@ -138,7 +138,7 @@ fn verified(hash: &str, size: usize, base: usize) -> bool {
         && CHECKS.iter().all(|&(at, bytes)| image::matches(base, at, bytes))
         && POLLS.iter().all(|&end| {
             let mut call = [0; 5];
-            image::read(base + end - 5, &mut call) && larp_loader::callhook::is_call_to(&call, end - 5, 0x92_ECA0)
+            image::read(base + end - 5, &mut call) && bwcompat_loader::callhook::is_call_to(&call, end - 5, 0x92_ECA0)
         })
 }
 
@@ -153,7 +153,7 @@ unsafe fn apply(base: usize, sites: &[Hook], mut place: impl FnMut(&Hook) -> Res
         if let Err(why) = place(h) {
             for (addr, jump, entry) in installed.into_iter().rev() {
                 // SAFETY: still single-threaded, checking exactly our own jump.
-                unsafe { larp_loader::patch(addr, &jump, entry) }
+                unsafe { bwcompat_loader::patch(addr, &jump, entry) }
                     .map_err(|e| format!("fast startup: {why}, rollback failed: {e}"))?;
             }
             tracing::warn!(%why, "fast startup: keeping original code");
@@ -171,8 +171,8 @@ unsafe fn apply(base: usize, sites: &[Hook], mut place: impl FnMut(&Hook) -> Res
 
 /// NVIDIA resolves its own imports during device setup, before our script
 /// hook can be installed. Check the image both here and after mod setup.
-pub(crate) fn before_device(hash: &str, base: usize, info: &larp_pe::ImageInfo) {
-    if super::enabled("LARP_FAST_STARTUP")
+pub(crate) fn before_device(hash: &str, base: usize, info: &bwcompat_pe::ImageInfo) {
+    if super::enabled("BWCOMPAT_FAST_STARTUP")
         && verified(hash, info.size_of_image as usize, base)
         && hooks().iter().all(|h| image::matches(base, h.rva, h.entry))
     {
@@ -182,8 +182,8 @@ pub(crate) fn before_device(hash: &str, base: usize, info: &larp_pe::ImageInfo) 
 
 /// # Safety
 /// Called once before title entry, with the verified, idle program.
-pub(crate) unsafe fn install(hash: &str, base: usize, info: &larp_pe::ImageInfo) -> Result<(), String> {
-    if !super::enabled("LARP_FAST_STARTUP") {
+pub(crate) unsafe fn install(hash: &str, base: usize, info: &bwcompat_pe::ImageInfo) -> Result<(), String> {
+    if !super::enabled("BWCOMPAT_FAST_STARTUP") {
         crate::render::startup_profiles::finish();
         return Ok(());
     }
@@ -195,7 +195,7 @@ pub(crate) unsafe fn install(hash: &str, base: usize, info: &larp_pe::ImageInfo)
     // SAFETY: checked image and complete prologues above, before title entry.
     let placed = unsafe {
         apply(base, &hooks(), |h| {
-            larp_loader::detour(base + h.rva, h.entry, &[], h.to, h.original).map_err(|e| e.to_string())
+            bwcompat_loader::detour(base + h.rva, h.entry, &[], h.to, h.original).map_err(|e| e.to_string())
         })
     }
     .inspect_err(|_| crate::render::startup_profiles::finish())?;
@@ -203,7 +203,7 @@ pub(crate) unsafe fn install(hash: &str, base: usize, info: &larp_pe::ImageInfo)
         BASE.store(base, Release);
         PHASE.store(ACCOUNT, Release);
         scripthook::each_update(flight::tick);
-        tracing::info!("fast startup: first load only (LARP_FAST_STARTUP=0 disables)");
+        tracing::info!("fast startup: first load only (BWCOMPAT_FAST_STARTUP=0 disables)");
     } else {
         crate::render::startup_profiles::finish();
         tracing::warn!("fast startup: another hook or unexpected entry, skipped");

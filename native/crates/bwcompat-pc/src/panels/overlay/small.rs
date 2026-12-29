@@ -2,7 +2,7 @@
 //! how many frames a second, how long one takes and the slowest hundredth of the last minute's, how busy the card and the processor are, and the
 //! memory of both.
 //!
-//! Its labels never change and most of its figures seldom do, so a word that was drawn is kept ([`Pen`]; `LARP_PC_OVERLAY_OPT=0`: each is drawn anew).
+//! Its labels never change and most of its figures seldom do, so a word that was drawn is kept ([`Pen`]; `BWCOMPAT_PC_OVERLAY_OPT=0`: each is drawn anew).
 use std::sync::{Arc, OnceLock};
 
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -205,10 +205,10 @@ pub(super) struct Pen {
     keeps: bool,
 }
 
-/// `LARP_PC_OVERLAY_OPT` is not 0.
+/// `BWCOMPAT_PC_OVERLAY_OPT` is not 0.
 fn keeps() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_PC_OVERLAY_OPT").is_ok_and(|v| v.trim() == "0"))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_PC_OVERLAY_OPT").is_ok_and(|v| v.trim() == "0"))
 }
 
 impl Pen {

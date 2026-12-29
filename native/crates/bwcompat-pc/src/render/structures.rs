@@ -16,13 +16,13 @@ const TRIANGLES_A_THREAD: u32 = 2;
 
 fn structures_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_STRUCTURES_OPT").map_or(true, |v| rays::enabled(&v)))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_STRUCTURES_OPT").map_or(true, |v| rays::enabled(&v)))
 }
 
-/// Keep the previous decode table, scratch reservations and position/build ordering with LARP_PC_RT_BATCH_OPT=0.
+/// Keep the previous decode table, scratch reservations and position/build ordering with BWCOMPAT_PC_RT_BATCH_OPT=0.
 fn batch_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::super::dlss_inputs::says("LARP_PC_RT_BATCH_OPT"))
+    *ON.get_or_init(|| super::super::dlss_inputs::says("BWCOMPAT_PC_RT_BATCH_OPT"))
 }
 
 // Prebuild sizes and the corner pipeline stay with their recorder when scratch is returned.
@@ -34,14 +34,14 @@ const SIZE_SLOTS: usize = 256;
 const SIZE_WAYS: usize = 4;
 const MAX_GEOMETRIES: usize = 32;
 
-/// `LARP_PC_STRUCTURES_OPT2=0`: a shape for each slot, and lists of descriptions and builds are kept only if they are short.
+/// `BWCOMPAT_PC_STRUCTURES_OPT2=0`: a shape for each slot, and lists of descriptions and builds are kept only if they are short.
 #[derive(Clone, Copy)]
 pub(super) struct Opt2(pub(super) bool);
 
 impl Default for Opt2 {
     fn default() -> Opt2 {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        Opt2(*ON.get_or_init(|| super::super::dlss_inputs::says("LARP_PC_STRUCTURES_OPT2")))
+        Opt2(*ON.get_or_init(|| super::super::dlss_inputs::says("BWCOMPAT_PC_STRUCTURES_OPT2")))
     }
 }
 
@@ -1234,7 +1234,7 @@ impl Recorder {
         self.tracker.emit(&list);
         let corners = if structures_opt() && batch.unpacking.iter().any(|s| s.step == Step::Corners && four_corners(&s.words)) {
             self.spare.corners.get_or_init(|| {
-                if std::env::var_os("LARP_PC_RT_CORNERS").is_some() {
+                if std::env::var_os("BWCOMPAT_PC_RT_CORNERS").is_some() {
                     return None;
                 }
                 match corner_pipeline(&r.device, &r.rays.signature, CORNERS) {
@@ -1431,11 +1431,11 @@ fn async_build(pc: Option<&str>, classic: Option<&str>) -> bool {
 pub(super) fn beside_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let pc = std::env::var("LARP_PC_RT_ASYNC_BUILD").ok();
-        let classic = std::env::var("LARP_T4_P78_BUILDS").ok();
+        let pc = std::env::var("BWCOMPAT_PC_RT_ASYNC_BUILD").ok();
+        let classic = std::env::var("BWCOMPAT_T4_P78_BUILDS").ok();
         // Recorder tests exercise the separate queue by default.
         let on = async_build(pc.as_deref(), classic.as_deref()) || (cfg!(test) && pc.is_none() && classic.is_none());
-        tracing::info!("PC renderer: async ray builds {} (LARP_PC_RT_ASYNC_BUILD, fallback LARP_T4_P78_BUILDS)", if on { "requested" } else { "off" });
+        tracing::info!("PC renderer: async ray builds {} (BWCOMPAT_PC_RT_ASYNC_BUILD, fallback BWCOMPAT_T4_P78_BUILDS)", if on { "requested" } else { "off" });
         on
     })
 }

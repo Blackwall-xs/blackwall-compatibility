@@ -1,6 +1,6 @@
 //! Title view lifetime, material dispatch and lighting binds. The bind runs
 //! before the write. Transitions must follow that bind even if the write fails.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 use super::{
     Camera, Frame, KeyLight, LightingFrame, LiveExposure, MaterialFrame, PtWorkMode, TargetIds,

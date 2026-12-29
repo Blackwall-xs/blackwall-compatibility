@@ -1,4 +1,4 @@
-//! `LARP_STEADY_AREAS` (on; `0` leaves the engine as it is): a place the game's scripts name again and again, but not in every frame, stays named in
+//! `BWCOMPAT_STEADY_AREAS` (on; `0` leaves the engine as it is): a place the game's scripts name again and again, but not in every frame, stays named in
 //! between.
 //!
 //! The engine loads the world around a few viewpoints: the camera's, and places its scripts name ([`QUEUE`], taken over once a frame by [`TAKE`]).
@@ -118,8 +118,8 @@ extern "system" fn take() {
 /// # Safety
 /// The program of the build `blake3` is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn install(blake3: &str, base: usize) {
-    if !super::enabled("LARP_STEADY_AREAS") {
-        tracing::info!("steady areas: off (LARP_STEADY_AREAS)");
+    if !super::enabled("BWCOMPAT_STEADY_AREAS") {
+        tracing::info!("steady areas: off (BWCOMPAT_STEADY_AREAS)");
         return;
     }
     if blake3 != KNOWN_BLAKE3 {
@@ -133,7 +133,7 @@ pub(super) unsafe fn install(blake3: &str, base: usize) {
     }
     BASE.store(base, Relaxed);
     // SAFETY: by contract; the bytes are compared, they are whole instructions, and `take` has the function's signature.
-    match unsafe { larp_loader::detour(base + TAKE, &TAKE_ENTRY, &[], take as *const () as usize, &ORIGINAL) } {
+    match unsafe { bwcompat_loader::detour(base + TAKE, &TAKE_ENTRY, &[], take as *const () as usize, &ORIGINAL) } {
         Ok(()) => tracing::info!("steady areas: places the scripts name now and then stay named in between"),
         Err(error) => tracing::warn!("steady areas: +{TAKE:#x}: {error}; left as it is"),
     }

@@ -5,7 +5,7 @@
 //! as people do in `audio_device_name`, for the time when it is unplugged.
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use larp_game::settings::{Choice, Ours, Setting, Target};
+use bwcompat_game::settings::{Choice, Ours, Setting, Target};
 use bwcompat_sound::{Latency, Output, Speakers};
 
 pub(super) const DEVICE: &str = "audio_device";
@@ -142,7 +142,7 @@ pub(super) fn tell(what: Ours, value: Option<f64>) {
     }
 }
 
-/// Where the threads that decode run, in the words of `LARP_AUDIO_CORES`.
+/// Where the threads that decode run, in the words of `BWCOMPAT_AUDIO_CORES`.
 pub(crate) fn cores() -> &'static str {
     match super::wanted(Target::Ours(Ours::AudioCores)) {
         Some(1.0) => "primary",

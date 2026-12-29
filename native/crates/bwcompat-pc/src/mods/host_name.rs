@@ -1,6 +1,6 @@
 //! Ported from Darner's `host_name.rs`.
 //!
-//! `LARP_HOST_NAME=<file name>`: the name the process' main module goes by
+//! `BWCOMPAT_HOST_NAME=<file name>`: the name the process' main module goes by
 //! while mods load.
 //!
 //! Some proxy DLLs and mods only start in a host program they know: in
@@ -15,7 +15,7 @@
 
 /// The configured file name, if it is a usable one.
 pub(super) fn configured() -> Option<String> {
-    let value = std::env::var("LARP_HOST_NAME").ok()?;
+    let value = std::env::var("BWCOMPAT_HOST_NAME").ok()?;
     let name = value.trim();
     if name.is_empty() {
         return None;
@@ -23,7 +23,7 @@ pub(super) fn configured() -> Option<String> {
     if !valid(name) {
         tracing::warn!(
             value = name,
-            "LARP_HOST_NAME is not a plain file name (e.g. `host.exe`): ignored"
+            "BWCOMPAT_HOST_NAME is not a plain file name (e.g. `host.exe`): ignored"
         );
         return None;
     }
@@ -64,7 +64,7 @@ fn rename_main_module(_name: &str) -> Option<()> {
     None
 }
 
-/// Keeps the main module under `LARP_HOST_NAME` until dropped (see `apply`).
+/// Keeps the main module under `BWCOMPAT_HOST_NAME` until dropped (see `apply`).
 pub(super) struct Guard {
     /// Held for its drop, which restores the main module's name.
     #[cfg(windows)]
@@ -95,7 +95,7 @@ pub(super) fn apply_path(target_path: &std::path::Path) -> Guard {
     }
 }
 
-/// Shows the main module as `LARP_HOST_NAME` when that is set and usable.
+/// Shows the main module as `BWCOMPAT_HOST_NAME` when that is set and usable.
 ///
 /// (A proxy reads its host's name once, when it loads.)
 pub(super) fn apply() -> Guard {
@@ -107,9 +107,9 @@ pub(super) fn apply() -> Guard {
     };
     let renamed = rename_main_module(&name);
     if renamed.is_some() {
-        tracing::info!(name = %name, "main module shown under LARP_HOST_NAME until the mods are loaded");
+        tracing::info!(name = %name, "main module shown under BWCOMPAT_HOST_NAME until the mods are loaded");
     } else {
-        tracing::warn!(name = %name, "LARP_HOST_NAME: main module entry not found, name unchanged");
+        tracing::warn!(name = %name, "BWCOMPAT_HOST_NAME: main module entry not found, name unchanged");
     }
     Guard {
         #[cfg(windows)]

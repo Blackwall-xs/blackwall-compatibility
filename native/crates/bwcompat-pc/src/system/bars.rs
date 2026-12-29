@@ -4,9 +4,9 @@
 //! taskbar while the game is in front, and like any other window when it is not. Bars of a hundredth of the screen and less are left out: so little more
 //! width or height is not seen, a line of black would be.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/host.rs` (GPL-3.0-or-later; `fit_aspect`, `fit_borderless`), with its switches: `LARP_BORDERLESS_STRETCH=1` fills the
-//! screen whatever the shape. `LARP_BORDERLESS_COMPOSED=1` lets the window end a line above the screen's edge, so that Windows puts the desktop
-//! together itself (`LARP_BORDERLESS_EXACT=1` comes before it).
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/host.rs` (GPL-3.0-or-later; `fit_aspect`, `fit_borderless`), with its switches: `BWCOMPAT_BORDERLESS_STRETCH=1` fills the
+//! screen whatever the shape. `BWCOMPAT_BORDERLESS_COMPOSED=1` lets the window end a line above the screen's edge, so that Windows puts the desktop
+//! together itself (`BWCOMPAT_BORDERLESS_EXACT=1` comes before it).
 use std::ptr::null_mut;
 use std::sync::OnceLock;
 use std::sync::atomic::AtomicIsize;
@@ -36,7 +36,7 @@ fn asked() -> &'static Asked {
         let on = |name: &str| std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
         // (Wine takes a window for one over the whole screen only if it is.)
         let wine = crate::panels::f1::base::rig::on_wine();
-        Asked { stretch: wine || on("LARP_BORDERLESS_STRETCH"), a_line_short: !wine && on("LARP_BORDERLESS_COMPOSED") && !on("LARP_BORDERLESS_EXACT") }
+        Asked { stretch: wine || on("BWCOMPAT_BORDERLESS_STRETCH"), a_line_short: !wine && on("BWCOMPAT_BORDERLESS_COMPOSED") && !on("BWCOMPAT_BORDERLESS_EXACT") }
     })
 }
 

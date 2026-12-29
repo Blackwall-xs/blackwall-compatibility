@@ -1,5 +1,5 @@
 //! Small XMA2 waves for the tests: real packets and frames, written bit by bit, with another sound in every frame.
-use larp_formats::xma;
+use bwcompat_formats::xma;
 
 pub const RATE: u32 = 48_000;
 const PACKET_BITS: usize = xma::PACKET_BYTES * 8;

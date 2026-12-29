@@ -5,7 +5,7 @@
 //! number of their first group as a word ([`Source::FirstGroupX`]), so such a dispatch runs in parts, each from its own first group on.
 //!
 //! How many groups there are only the card knows, as a rule: a small program of ours cuts the engine's numbers into those of the parts
-//! (`shaders/parts.hlsl`), and leaves out what nobody can have meant. The tables and the bounds are Blackwall Compatibility's (`crates/larp-gpu/src/indirect.rs`, which
+//! (`shaders/parts.hlsl`), and leaves out what nobody can have meant. The tables and the bounds are Blackwall Compatibility's (`crates/bwcompat-gpu/src/indirect.rs`, which
 //! has the programs' names and where each number comes from).
 use std::mem::ManuallyDrop;
 use std::sync::OnceLock;
@@ -68,10 +68,10 @@ fn needed(hash: u64, picture: Option<[u32; 2]>) -> u32 {
     pixels.div_ceil(pixels_each).div_ceil(PART.into()).clamp(1, MOST.into()) as u32
 }
 
-/// `LARP_SPLIT_FIT=0`: every such list goes through all the parts, whatever the picture's size.
+/// `BWCOMPAT_SPLIT_FIT=0`: every such list goes through all the parts, whatever the picture's size.
 fn fits() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_SPLIT_FIT").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_SPLIT_FIT").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
 }
 
 /// Programs of ours of which a group of the card can do two of the engine's, 2g and 2g + 1, each in a wave of its own, where the number of the first
@@ -84,10 +84,10 @@ const PAIRS: &[u64] = &[0x2dc3_64df_5d32_78b8, 0x940c_2635_dc13_12f4];
 pub(super) const PAIRED: u32 = 1 << 31;
 
 /// Whether compute program `hash` runs so: as `code` in use has groups of two of the engine's (the engine's own code does not).
-/// `LARP_PAIRED_GROUPS=0`: it does not.
+/// `BWCOMPAT_PAIRED_GROUPS=0`: it does not.
 pub(super) fn paired(hash: Option<u64>, code: &[u8]) -> bool {
     may_pair(hash)
-        && !std::env::var("LARP_PAIRED_GROUPS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
+        && !std::env::var("BWCOMPAT_PAIRED_GROUPS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
         && group(code) == Some([8, 8, 1])
 }
 

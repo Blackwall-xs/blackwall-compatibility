@@ -38,18 +38,18 @@ pub(super) mod room;
 /// Roll back batch-local input sharing, binding and build command optimizations together.
 pub(super) fn rt_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RT_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RT_OPT"))
 }
 
 pub(super) fn cpu_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RAYS_CPU_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RAYS_CPU_OPT"))
 }
 
-/// `LARP_PC_RT_CPU_OPT2=0` restores the previous per-frame lists, locking, dispatch order and unlimited trims of [`Field`].
+/// `BWCOMPAT_PC_RT_CPU_OPT2=0` restores the previous per-frame lists, locking, dispatch order and unlimited trims of [`Field`].
 pub(super) fn cpu_opt2() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RT_CPU_OPT2"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RT_CPU_OPT2"))
 }
 
 // The engine asks for sizes on several threads. Each lends its own lists to the next call.
@@ -73,7 +73,7 @@ fn lend<T, R>(from: &'static std::thread::LocalKey<Cell<Vec<T>>>, reuse: bool, w
 /// Reserve matching process addresses and distinguish live structures from gaps in the field.
 fn separate_addresses() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RT_ADDRESSES"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RT_ADDRESSES"))
 }
 
 /// Addresses for structures; and for what is kept beside them, which programs reach by 32 bits.
@@ -121,11 +121,11 @@ pub(super) struct Inputs {
     pub(super) at: u64,
 }
 
-/// `LARP_PC_RENDER_TOP_BUILD=1` (a trial): structures of instances are built the way the engine asks for, fast to build.
+/// `BWCOMPAT_PC_RENDER_TOP_BUILD=1` (a trial): structures of instances are built the way the engine asks for, fast to build.
 fn as_asked() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_PC_RENDER_TOP_BUILD").is_ok_and(|v| v.trim() == "1");
+        let on = std::env::var("BWCOMPAT_PC_RENDER_TOP_BUILD").is_ok_and(|v| v.trim() == "1");
         if on {
             tracing::info!("PC renderer: structures of instances are built as the engine asks");
         }
@@ -347,10 +347,10 @@ const CODE: [&[u8]; 4] = [
 
 // Select once at pipeline creation. The original binaries remain the reference for GPU comparisons.
 const VECTOR_CODE: [(&str, &[u8]); 4] = [
-    ("LARP_PC_RT_TRIANGLES", include_bytes!("../../shaders/rays_triangles_vector.dxil")),
-    ("LARP_PC_RT_CORNERS", include_bytes!("../../shaders/rays_corners_vector.dxil")),
-    ("LARP_PC_RT_POSITIONS", include_bytes!("../../shaders/rays_positions_vector.dxil")),
-    ("LARP_PC_RT_INSTANCES", include_bytes!("../../shaders/rays_instances_vector.dxil")),
+    ("BWCOMPAT_PC_RT_TRIANGLES", include_bytes!("../../shaders/rays_triangles_vector.dxil")),
+    ("BWCOMPAT_PC_RT_CORNERS", include_bytes!("../../shaders/rays_corners_vector.dxil")),
+    ("BWCOMPAT_PC_RT_POSITIONS", include_bytes!("../../shaders/rays_positions_vector.dxil")),
+    ("BWCOMPAT_PC_RT_INSTANCES", include_bytes!("../../shaders/rays_instances_vector.dxil")),
 ];
 
 pub(super) fn enabled(value: &str) -> bool {
@@ -556,7 +556,7 @@ fn scoped(edge: Edge, compute: bool) -> D3D12_GLOBAL_BARRIER {
 /// `compute` describes the list itself, including builds deferred from a graphics recorder.
 pub(super) fn build_barrier(list: &ID3D12GraphicsCommandList7, edge: Edge, compute: bool) {
     static SCOPED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *SCOPED.get_or_init(|| super::dlss_inputs::says("LARP_PC_RAYS_SCOPED_BARRIER")) {
+    if *SCOPED.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RAYS_SCOPED_BARRIER")) {
         emit(list, &[scoped(edge, compute)]);
     } else {
         barrier(list);
@@ -642,7 +642,7 @@ pub(super) fn own_buffer(device: &ID3D12Device, bytes: u64) -> Result<ID3D12Reso
 impl Rays {
     /// `mapper`: who puts memory behind the structures' addresses.
     pub(crate) fn new(device: &ID3D12Device, mapper: &Arc<Mapper>) -> Result<Rays, String> {
-        Rays::on_a_card(device, mapper, super::card::rays_of(device), super::card::radeon(), super::dlss_inputs::says("LARP_PC_RAYS_ASYNC_DROP"))
+        Rays::on_a_card(device, mapper, super::card::rays_of(device), super::card::radeon(), super::dlss_inputs::says("BWCOMPAT_PC_RAYS_ASYNC_DROP"))
     }
 
     /// `tier`: how much of ray tracing the card has. Below 1.1 rays hit nothing, below 1.0 nothing is ever built. `async_drop`: see [`Drops`].
@@ -657,7 +657,7 @@ impl Rays {
             let signature: ID3D12RootSignature = device.CreateRootSignature(0, CODE[0]).map_err(err("the builds' root signature"))?;
             let make = |i: usize| {
                 let (name, vector) = VECTOR_CODE[i];
-                // Index 1 (`rays_corners.dxil`) already runs the faster 4-corner kernel by default; keep `LARP_PC_RT_CORNERS` opt-in.
+                // Index 1 (`rays_corners.dxil`) already runs the faster 4-corner kernel by default; keep `BWCOMPAT_PC_RT_CORNERS` opt-in.
                 let use_vector = if i == 1 {
                     std::env::var(name).is_ok_and(|v| enabled(&v))
                 } else {
@@ -705,7 +705,7 @@ impl Rays {
             places,
             _numbers: reserved,
             taken: RwLock::default(),
-            shared_reads: super::dlss_inputs::says("LARP_PC_RT_SHARED_READS"),
+            shared_reads: super::dlss_inputs::says("BWCOMPAT_PC_RT_SHARED_READS"),
             dealt: Mutex::default(),
             signature,
             programs,

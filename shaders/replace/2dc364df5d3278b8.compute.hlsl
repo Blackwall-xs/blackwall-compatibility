@@ -37,7 +37,7 @@
 // at that cap for its whole length with the issue stage 72% busy (GPU trace, native 4K). Each host group here
 // is two waves: console groups 2g and 2g + 1, the left and right 8x4 of one strip of the same tile. The host
 // halves the group count it writes for the indirect dispatch and sets the top bit of the group base (`PAIRED`
-// in crates/larp-gpu/src/shader_replace.rs). Without that bit a host group is one console group, and its
+// in crates/bwcompat-gpu/src/shader_replace.rs). Without that bit a host group is one console group, and its
 // second wave leaves at once. No group-shared memory, derivatives or quad operations; the one wave read of a
 // value that differs between groups is the tile word, the same for both halves. Each pixel is computed by one
 // thread exactly as before.

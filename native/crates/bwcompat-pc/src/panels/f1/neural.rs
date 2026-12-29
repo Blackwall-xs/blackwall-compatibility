@@ -223,7 +223,7 @@ fn every_neural_choice_round_trips() {
             assert_eq!(get(o, k), i);
             if let Some(setting) = level(k) {
                 // (Its choices are the row's, in their order, and an older file's are still read.)
-                let def = larp_game::settings::SETTINGS.iter().find(|s| s.key == setting).unwrap();
+                let def = bwcompat_game::settings::SETTINGS.iter().find(|s| s.key == setting).unwrap();
                 assert!(def.choices[i].text.eq_ignore_ascii_case(&choices(k)[i]) && def.choices.len() == choices(k).len());
                 assert_eq!(decode(&format!("{k} = {}", choices(k)[i])), o);
                 assert_eq!(def.target.layer_default().map(str::to_ascii_lowercase), Some(choices(k)[default_index(k)].to_ascii_lowercase()));

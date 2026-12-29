@@ -199,7 +199,7 @@ mod tests {
     #[ignore = "requires BWCOMPAT_TEST_PROGRAM"]
     fn verifies_texture_api_and_redirected_tls() {
         let bytes = std::fs::read(std::env::var_os("BWCOMPAT_TEST_PROGRAM").unwrap()).unwrap();
-        let image = larp_pe::ImageInfo::parse(&bytes).unwrap();
+        let image = bwcompat_pe::ImageInfo::parse(&bytes).unwrap();
         let at = |rva: usize| &bytes[image.rva_to_file_offset(rva as u32).unwrap() as usize..];
         let mut f: [u8; 23] = at(FIND)[..23].try_into().unwrap();
         let r = at(REQUEST)[..8].try_into().unwrap();

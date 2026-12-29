@@ -3,7 +3,7 @@
 //! The engine writes them down as Direct3D's enhanced barriers do, in the same numbers. They are given to the card as they are said, as barriers
 //! for all memory: a buffer of the engine's is a piece of one of ours, so the buffer itself does not matter. "Wait for everything" in the place of
 //! each, which came first here, is right too, but the card then stood still between many small dispatches that have nothing to do with each other.
-//! The rules are those of Blackwall Compatibility's classic renderer (`larp-gpu`'s `barriers.rs`).
+//! The rules are those of Blackwall Compatibility's classic renderer (`bwcompat-gpu`'s `barriers.rs`).
 use std::sync::OnceLock;
 
 use windows::Win32::Graphics::Direct3D12::*;
@@ -34,7 +34,7 @@ const NO_ACCESS: u32 = D3D12_BARRIER_ACCESS_NO_ACCESS.0 as u32;
 
 pub(super) fn home_scope() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RENDER_HOME_SCOPE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RENDER_HOME_SCOPE"))
 }
 
 /// Global accesses not already covered by the texture-specific returns. Include
@@ -223,10 +223,10 @@ impl Wait {
     }
 }
 
-/// Whether the engine's waits are given on as they are said (`LARP_PC_RENDER_EXACT_WAITS=0`: for each it is waited for everything).
+/// Whether the engine's waits are given on as they are said (`BWCOMPAT_PC_RENDER_EXACT_WAITS=0`: for each it is waited for everything).
 pub(crate) fn exact() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_EXACT_WAITS").map_or(true, |v| v.trim() != "0"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_EXACT_WAITS").map_or(true, |v| v.trim() != "0"))
 }
 
 /// The waits in front of the next command.

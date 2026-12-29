@@ -1,5 +1,5 @@
-//! "Exit Game" in the game's own pause menu, which ends the game as closing its window does (`LARP_EXIT_GAME=0`: the menu stays the console's).
-//! From larp-more-better (LMB) v0.9.1's `native_pause` and `scriptevents.rs` (`8e9044a`, GPL-3.0-or-later).
+//! "Exit Game" in the game's own pause menu, which ends the game as closing its window does (`BWCOMPAT_EXIT_GAME=0`: the menu stays the console's).
+//! From upstream (LMB) v0.9.1's `native_pause` and `scriptevents.rs` (`8e9044a`, GPL-3.0-or-later).
 //!
 //! The menu has the row, its texts and its question already. When it opens, it compares the platform (+0x2356CC2, `mov edx, r14d`) and hands the
 //! answer to the setter of the row's visibility (+0x23AD380); here the answer is always yes. Once the player has confirmed, the menu raises the script
@@ -87,10 +87,10 @@ unsafe fn put(base: usize) -> Result<(), String> {
     let (theirs, ours) = (enter.to_le_bytes(), (entered as *const () as usize).to_le_bytes());
     // SAFETY: the bytes were compared, and nothing runs yet.
     unsafe {
-        larp_loader::patch(base + EVENT_SLOT, &theirs, &ours).map_err(|e| format!("the pointer for script events: {e}"))?;
-        if let Err(e) = larp_loader::patch(base + ARGUMENT, &ARGUMENT_CODE, &ALWAYS) {
+        bwcompat_loader::patch(base + EVENT_SLOT, &theirs, &ours).map_err(|e| format!("the pointer for script events: {e}"))?;
+        if let Err(e) = bwcompat_loader::patch(base + ARGUMENT, &ARGUMENT_CODE, &ALWAYS) {
             // (Left there, ours would only pass events on.)
-            let _ = larp_loader::patch(base + EVENT_SLOT, &ours, &theirs);
+            let _ = bwcompat_loader::patch(base + EVENT_SLOT, &ours, &theirs);
             return Err(format!("the menu's question for the platform: {e}"));
         }
     }
@@ -103,18 +103,18 @@ unsafe fn put(base: usize) -> Result<(), String> {
 /// As [`super::install`].
 pub(super) unsafe fn install(base: usize) {
     // SAFETY: by contract.
-    unsafe { install_if(super::enabled("LARP_EXIT_GAME"), base) };
+    unsafe { install_if(super::enabled("BWCOMPAT_EXIT_GAME"), base) };
 }
 
 /// # Safety
 /// As [`put`].
 unsafe fn install_if(wanted: bool, base: usize) {
     if !wanted {
-        return tracing::info!("the engine: no Exit Game in the pause menu (LARP_EXIT_GAME=0)");
+        return tracing::info!("the engine: no Exit Game in the pause menu (BWCOMPAT_EXIT_GAME=0)");
     }
     // SAFETY: by contract.
     match unsafe { put(base) } {
-        Ok(()) => tracing::info!("the engine: Exit Game in the pause menu ends the game (LARP_EXIT_GAME=0: no such row)"),
+        Ok(()) => tracing::info!("the engine: Exit Game in the pause menu ends the game (BWCOMPAT_EXIT_GAME=0: no such row)"),
         Err(why) => tracing::warn!("the engine: no Exit Game in the pause menu: {why}"),
     }
 }
@@ -194,13 +194,13 @@ mod tests {
         for off in ["0", "0 ", "off"] {
             // SAFETY: the test's own memory, of which nothing runs; on Windows variables may change while others are read, and only this test has this one.
             unsafe {
-                std::env::set_var("LARP_EXIT_GAME", off);
+                std::env::set_var("BWCOMPAT_EXIT_GAME", off);
                 install(image.as_ptr() as usize);
-                std::env::remove_var("LARP_EXIT_GAME");
+                std::env::remove_var("BWCOMPAT_EXIT_GAME");
             }
             assert_eq!(now(&image), before, "{off:?}");
         }
-        assert!(super::super::enabled("LARP_EXIT_GAME"), "it is there unless switched off");
+        assert!(super::super::enabled("BWCOMPAT_EXIT_GAME"), "it is there unless switched off");
     }
 
     #[test]

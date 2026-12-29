@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Compute programs share Native's shader-visible heap and submission lifetime.
 use super::{
     Lane,
@@ -265,7 +265,7 @@ pub(super) struct Slot {
     timestamp: Option<probe_timing::Timestamp>,
     submitted: Option<Instant>,
     epoch: u64,
-    /// `LARP_PC_PT_GPU_OPT` as it was when this flight was made.
+    /// `BWCOMPAT_PC_PT_GPU_OPT` as it was when this flight was made.
     opt: bool,
 }
 impl Slot {

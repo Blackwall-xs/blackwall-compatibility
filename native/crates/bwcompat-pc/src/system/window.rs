@@ -344,8 +344,8 @@ fn looked_at(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> Opti
         Some(Wish::Change) => {
             let whole = !WHOLE.load(Acquire);
             change(window, whole);
-            // (`LARP_ALT_ENTER_KEEP=0`: it counts until the game ends, and the menus do not hear of it.)
-            if super::reads::enabled("LARP_ALT_ENTER_KEEP") {
+            // (`BWCOMPAT_ALT_ENTER_KEEP=0`: it counts until the game ends, and the menus do not hear of it.)
+            if super::reads::enabled("BWCOMPAT_ALT_ENTER_KEEP") {
                 crate::panels::f1::alt_enter_switched(whole);
             }
             return Some(0);
@@ -455,7 +455,7 @@ pub(crate) fn shows([width, height]: [u32; 2]) {
 pub(crate) fn larger_than_screen(picture: [u32; 2]) -> bool {
     static CACHE: OnceLock<bool> = OnceLock::new();
     let Some(window) = ours() else { return false };
-    let packed = if *CACHE.get_or_init(|| super::reads::enabled("LARP_PC_WINDOW_OPT")) {
+    let packed = if *CACHE.get_or_init(|| super::reads::enabled("BWCOMPAT_PC_WINDOW_OPT")) {
         SCREEN_SIZE.load(Acquire)
     } else {
         screen_size(its_screen(window).1)

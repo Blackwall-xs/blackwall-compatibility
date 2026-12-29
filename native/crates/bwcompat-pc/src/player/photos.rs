@@ -1,13 +1,13 @@
 //! The game's own photos: Photo Mode's, which the console's system took for it, and those of the phone, whose rows its readers have to find.
 //!
 //! **Photo Mode** asks the system for a screenshot, through an object of the console's (`system/services.rs`). Ours answers that one method: the next
-//! picture of the window goes to `Pictures\Grand Theft Auto VI`, also with HDR on. From Blackwall Compatibility's `larp-hle/src/modules/display.rs` (GPL-3.0-or-later).
+//! picture of the window goes to `Pictures\Grand Theft Auto VI`, also with HDR on. From Blackwall Compatibility's `bwcompat-hle/src/modules/display.rs` (GPL-3.0-or-later).
 //!
 //! **The phone**: a finished photo comes back from the card with its rows at the distance a copy of the card's can write (a multiple of 256 bytes). The
 //! three readers of such a picture (the export, the whole JPEG and the cut one) work with rows that have nothing between them. Where the two differ they
 //! walked the wrong rows, and the photo was black or slanted. After a reader's own beginning the distances are set to those of the rows as they
-//! lie; only for a picture whose rows were written here, and only if they are as many as the reader counts. `LARP_PHOTO_LAYOUT=0` leaves that out.
-//! From VODKA 0.8.1 (GPL-3.0-or-later), by way of Blackwall Compatibility's `apps/larp/src/copyback.rs`.
+//! lie; only for a picture whose rows were written here, and only if they are as many as the reader counts. `BWCOMPAT_PHOTO_LAYOUT=0` leaves that out.
+//! From VODKA 0.8.1 (GPL-3.0-or-later), by way of Blackwall Compatibility's `apps/bwcompat/src/copyback.rs`.
 use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::path::PathBuf;
@@ -33,9 +33,9 @@ const READERS: [(usize, [u8; 5]); 3] =
 /// `base` is where the program of this build is mapped.
 pub(crate) unsafe fn install(base: usize) {
     BASE.store(base, Release);
-    let set = std::env::var("LARP_PHOTO_LAYOUT").ok();
+    let set = std::env::var("BWCOMPAT_PHOTO_LAYOUT").ok();
     if !wanted(set.as_deref()) {
-        tracing::info!("photos: the phone's readers keep their own rows (LARP_PHOTO_LAYOUT)");
+        tracing::info!("photos: the phone's readers keep their own rows (BWCOMPAT_PHOTO_LAYOUT)");
         return;
     }
     // SAFETY: inside the program's code, by contract.
@@ -46,7 +46,7 @@ pub(crate) unsafe fn install(base: usize) {
     }
     for (rva, old) in &READERS {
         // SAFETY: a call that was just compared; ours has the signature of what it called, and calls that itself.
-        if let Err(e) = unsafe { larp_loader::call_site(base + rva, old, begin_reader as *const () as usize) } {
+        if let Err(e) = unsafe { bwcompat_loader::call_site(base + rva, old, begin_reader as *const () as usize) } {
             tracing::warn!("photos: a reader of the phone's at +{rva:x} keeps its own rows: {e}");
         }
     }

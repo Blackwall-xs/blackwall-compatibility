@@ -54,7 +54,7 @@ fn stood_still(rva: usize) -> bool {
 
 /// Ours has its say when the game ends without being asked.
 pub(super) fn install() {
-    larp_loader::before_a_crash_ends_it(crashed);
+    bwcompat_loader::before_a_crash_ends_it(crashed);
 }
 
 /// The process is about to end, for the code at `at` crashed. What was handed in to be saved still goes to disk, and nothing goes on shaking.
@@ -67,9 +67,9 @@ fn crashed(at: usize) {
     // (The thread that ends the game only looks at the clock. What the others wait for is what one wants to know.)
     if stood_still(at.wrapping_sub(super::base())) {
         tracing::error!("the game has stood still for half a minute and ends itself; this is where its threads are:");
-        larp_loader::dump_stacks();
+        bwcompat_loader::dump_stacks();
     }
-    crate::render::crashed(&larp_loader::locate(at));
+    crate::render::crashed(&bwcompat_loader::locate(at));
     within(Duration::from_secs(4), last_things);
 }
 
@@ -176,10 +176,10 @@ fn last_things() {
 /// The process ends at once. (In good order the drivers in it would clean up first: that takes seconds, is of no use to anybody, and may fail.)
 pub(crate) fn gone(code: u32) -> ! {
     // TerminateProcess bypasses the profile runtime's normal exit handler.
-    if let Some(result @ (..0 | 1..)) = larp_core::pgo::write_profile() {
+    if let Some(result @ (..0 | 1..)) = bwcompat_core::pgo::write_profile() {
         tracing::warn!(result, "could not flush the LLVM profile before termination");
     }
-    larp_core::logging::written();
+    bwcompat_core::logging::written();
     // SAFETY: this process; nothing runs on after it.
     unsafe { TerminateProcess(GetCurrentProcess(), code) };
     unreachable!("the process has ended")
@@ -208,7 +208,7 @@ extern "system" fn terminate(process: HANDLE, code: u32) -> i32 {
 /// The game or a library of it cannot go on.
 extern "system" fn given_up() -> ! {
     const ABORTED: u32 = 3;
-    larp_loader::log_crash(&format!("the game gave up, at {}", from()));
+    bwcompat_loader::log_crash(&format!("the game gave up, at {}", from()));
     last_things();
     gone(ABORTED)
 }
@@ -217,7 +217,7 @@ extern "system" fn given_up() -> ! {
 /// player (and has the next start note what the card is at).
 pub(crate) fn lost(what: &str, code: u32) -> ! {
     tracing::error!("{}: {what}", crate::session::LOST);
-    larp_loader::log_crash(&format!("larp: host GPU failure: {what}"));
+    bwcompat_loader::log_crash(&format!("bwcompat: host GPU failure: {what}"));
     last_things();
     gone(code)
 }
@@ -227,7 +227,7 @@ fn from() -> String {
     let mut up = [std::ptr::null_mut::<c_void>(); 4];
     // SAFETY: room for as many as asked for.
     let n = unsafe { windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(2, 4, up.as_mut_ptr(), std::ptr::null_mut()) };
-    up[..usize::from(n)].iter().map(|&at| larp_loader::locate(at as usize)).collect::<Vec<_>>().join(" < ")
+    up[..usize::from(n)].iter().map(|&at| bwcompat_loader::locate(at as usize)).collect::<Vec<_>>().join(" < ")
 }
 
 /// The game's own reporter of crashes would send them somewhere: it is kept, and never called. (Ours writes them down.)
@@ -239,7 +239,7 @@ extern "system" fn filter(theirs: usize) -> usize {
 /// What the game tells a debugger is kept for the report of a crash.
 extern "system" fn said(line: *const c_char) {
     if let Some(line) = text(line) {
-        larp_loader::note_title_output(&line);
+        bwcompat_loader::note_title_output(&line);
     }
 }
 
@@ -276,7 +276,7 @@ mod job {
 }
 
 /// Has a process and all it starts end when this is dropped or when this process ends, whichever way that happens: Windows closes the job's only handle
-/// then. (As `apps/larp`'s `native/follow.rs` has it.)
+/// then. (As `apps/bwcompat`'s `native/follow.rs` has it.)
 pub(crate) struct Bound(HANDLE);
 // SAFETY: a number for something of Windows' that any thread may use.
 unsafe impl Send for Bound {}
@@ -314,7 +314,7 @@ impl Drop for Bound {
 /// For the new process: a handle of the one before it, which has to be gone first.
 const AFTER: &str = "BWCOMPAT_AFTER";
 
-/// Handles of the `bwcompat.exe` that started this program and stays until the game is over, and of an event it looks at then (apps/larp/src/native/follow.rs).
+/// Handles of the `bwcompat.exe` that started this program and stays until the game is over, and of an event it looks at then (apps/bwcompat/src/native/follow.rs).
 /// A game begun anew inherits them.
 const STARTER: &str = "BWCOMPAT_STARTER";
 /// For a `bwcompat.exe` started from here: the player wants the classic version.
@@ -348,10 +348,10 @@ fn goes_classic(new: &mut std::process::Command) {
         // SAFETY: an event this process inherited; if it is none, the call says so.
         unsafe { SetEvent(event as HANDLE) };
     }
-    for name in ["LARP_LOG_FILE", "LARP_PC_RENDER_PREPARE", AFTER] {
+    for name in ["BWCOMPAT_LOG_FILE", "BWCOMPAT_PC_RENDER_PREPARE", AFTER] {
         new.env_remove(name);
     }
-    new.env(CLASSIC, "1").env("LARP_ENGINE", "classic");
+    new.env(CLASSIC, "1").env("BWCOMPAT_ENGINE", "classic");
 }
 
 /// The first name after this one's that no log has: `x.log`, `x-again2.log`, `x-again3.log`.
@@ -370,8 +370,8 @@ pub(crate) fn waits_for_us(new: &mut std::process::Command) {
         DuplicateHandle(own, own, own, &mut this, 0, 1, DUPLICATE_SAME_ACCESS) != 0
     };
     // (Its log would be written over this one's, which may be the one that matters.)
-    if let Some(log) = std::env::var_os("LARP_LOG_FILE").and_then(|log| next_log(std::path::Path::new(&log))) {
-        new.env("LARP_LOG_FILE", log);
+    if let Some(log) = std::env::var_os("BWCOMPAT_LOG_FILE").and_then(|log| next_log(std::path::Path::new(&log))) {
+        new.env("BWCOMPAT_LOG_FILE", log);
     }
     let own = std::env::current_exe().is_ok_and(|own| own == std::path::Path::new(new.get_program()));
     if !own {
@@ -379,7 +379,7 @@ pub(crate) fn waits_for_us(new: &mut std::process::Command) {
     }
     if handed {
         // (The classic version has another name for it, and would hand ours on to a process that has no such handle.)
-        new.env_remove(AFTER).env(if own { AFTER } else { "LARP_RELAUNCHED_FROM" }, (this as usize).to_string());
+        new.env_remove(AFTER).env(if own { AFTER } else { "BWCOMPAT_RELAUNCHED_FROM" }, (this as usize).to_string());
     }
 }
 
@@ -514,12 +514,12 @@ mod tests {
         let of = |new: &std::process::Command, name: &str| new.get_envs().find(|(k, _)| *k == name).map(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()));
         let mut classic = std::process::Command::new("bwcompat.exe");
         waits_for_us(&mut classic);
-        assert_eq!((of(&classic, CLASSIC), of(&classic, "LARP_ENGINE")), (Some(Some("1".into())), Some(Some("classic".into()))));
-        assert!(of(&classic, "LARP_RELAUNCHED_FROM").flatten().is_some());
-        assert_eq!((of(&classic, AFTER), of(&classic, "LARP_LOG_FILE")), (Some(None), Some(None)));
+        assert_eq!((of(&classic, CLASSIC), of(&classic, "BWCOMPAT_ENGINE")), (Some(Some("1".into())), Some(Some("classic".into()))));
+        assert!(of(&classic, "BWCOMPAT_RELAUNCHED_FROM").flatten().is_some());
+        assert_eq!((of(&classic, AFTER), of(&classic, "BWCOMPAT_LOG_FILE")), (Some(None), Some(None)));
         let mut own = std::process::Command::new(std::env::current_exe().unwrap());
         waits_for_us(&mut own);
-        assert!(of(&own, AFTER).flatten().is_some() && of(&own, CLASSIC).is_none() && of(&own, "LARP_RELAUNCHED_FROM").is_none());
+        assert!(of(&own, AFTER).flatten().is_some() && of(&own, CLASSIC).is_none() && of(&own, "BWCOMPAT_RELAUNCHED_FROM").is_none());
     }
 
     #[test]

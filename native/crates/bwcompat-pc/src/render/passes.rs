@@ -175,7 +175,7 @@ impl Ring {
     fn shared(device: &ID3D12Device, width: u32) -> Result<Arc<Self>, String> {
         static SHARED: OnceLock<bool> = OnceLock::new();
         static RINGS: Mutex<Vec<Weak<Ring>>> = Mutex::new(Vec::new());
-        if !*SHARED.get_or_init(|| super::dlss_inputs::says("LARP_PC_PASSES_SHARED_HEAP")) {
+        if !*SHARED.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_PASSES_SHARED_HEAP")) {
             return Self::private(device, width);
         }
         let key = device.as_raw() as usize;
@@ -445,7 +445,7 @@ mod tests {
         let format = DXGI_FORMAT_R16G16B16A16_FLOAT;
         let program = include_bytes!("../../shaders/clean.dxil");
         let [mut a, mut b] = [(); 2].map(|_| Pass::shared(device, program, 3, 1, 1).unwrap());
-        let shared = super::super::dlss_inputs::says("LARP_PC_PASSES_SHARED_HEAP");
+        let shared = super::super::dlss_inputs::says("BWCOMPAT_PC_PASSES_SHARED_HEAP");
         assert_eq!(a.ring.heap == b.ring.heap, shared);
         if shared {
             // SAFETY: a query of the heap owned by both passes.

@@ -2,7 +2,7 @@
 //! identify the title. Plugins may subscribe through the game's own XApuEnqueueCommand
 //! import. No plugin is loaded here and no import is written here.
 use super::{PeSizeRestore, mapped_image_size, patch_pe_size_of_image};
-use larp_loader::LoadedImage;
+use bwcompat_loader::LoadedImage;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::sync::{
@@ -54,7 +54,7 @@ fn mod_path(path: &Path) -> bool {
         .flatten()
         .filter_map(|p| p.canonicalize().ok())
         .collect();
-    let extra = std::env::var_os("LARP_MODS_DIR")
+    let extra = std::env::var_os("BWCOMPAT_MODS_DIR")
         .filter(|p| !p.is_empty())
         .map(PathBuf::from);
     let dirs: Vec<_> = super::dirs_of(extra, Some(dir))
@@ -246,10 +246,10 @@ fn audio_slot(image: &LoadedImage) -> Option<&'static AtomicUsize> {
 
 pub(crate) fn start(image: &LoadedImage) {
     if !has_plugins(super::LOADED.get(), super::module_loaded("vise_core.dll"))
-        || larp_modman::env_off()
+        || bwcompat_modman::env_off()
         || !super::compat_enabled()
         || [
-            "LARP_MOD_PE_COMPAT",
+            "BWCOMPAT_MOD_PE_COMPAT",
             "BWCOMPAT_LATE_PLUGINS",
             "BWCOMPAT_SUBTITLES_PLUS",
         ]

@@ -38,7 +38,7 @@ type Set<T> = HashSet<T, BuildHasherDefault<Sum>>;
 
 /// What was drawn with on Blackwall Compatibility's own long drives through the map, by the classic version and this one: names ([`name_of`]) and nothing else, sixteen
 /// bytes each, what was drawn with in the most runs in front. Whoever goes somewhere new, and fast, would wait for the disk at every other street
-/// without it. (Written by the test `what_was_drawn_with_is_written_down_for_others`. The idea is LarpSandwich Native's `often.bin`, by MochaMishu,
+/// without it. (Written by the test `what_was_drawn_with_is_written_down_for_others`. The idea is upstream Native's `often.bin`, by MochaMishu,
 /// GPL-3.0-or-later; the names are our own.)
 pub(super) const OFTEN: &[u8] = include_bytes!("../often.bin");
 
@@ -71,7 +71,7 @@ pub(super) fn often<'a>(names: &[u8], all: impl IntoIterator<Item = &'a Pipeline
 /// Like [`often`], keeping driving-stall and `met.bin` priority entries separate from the general `often.bin`
 /// list so startup queues them before speculative compute programs.
 pub(super) fn often_split<'a>(names: &[u8], all: impl IntoIterator<Item = &'a Pipeline>, drawn: &[Wanted]) -> (Vec<Wanted>, Vec<Wanted>) {
-    frequent_split(names, all, drawn, super::preload::paced(), super::dlss_inputs::says("LARP_PC_STUTTER_GUARD"))
+    frequent_split(names, all, drawn, super::preload::paced(), super::dlss_inputs::says("BWCOMPAT_PC_STUTTER_GUARD"))
 }
 
 #[cfg(test)]
@@ -314,7 +314,7 @@ impl Drawn {
             known: RwLock::new(known),
             to_write: Some(to_write),
             writer: Some(writer),
-            asynchronous: super::dlss_inputs::says("LARP_PC_DRAWN_ASYNC"),
+            asynchronous: super::dlss_inputs::says("BWCOMPAT_PC_DRAWN_ASYNC"),
             skipped,
         };
         Ok((drawn, order.iter().map(|&i| said.met[i].0.clone()).collect()))
@@ -511,7 +511,7 @@ mod tests {
     /// there. The compiled ones are the tests' own, in a folder that stays: a process with another build of Direct3D than the game's would empty the
     /// game's ([`super::super::compiled`]). The first run compiles them, the next has them from disk.
     fn of_a_run(device: &windows::Win32::Graphics::Direct3D12::ID3D12Device) -> (Pipelines, Vec<Wanted>) {
-        let of_run = std::path::PathBuf::from(std::env::var("BWCOMPAT_TEST_KEPT").unwrap_or_else(|_| r"WORK\Larp\cache-h5g\pipelines\pc".into()));
+        let of_run = std::path::PathBuf::from(std::env::var("BWCOMPAT_TEST_KEPT").unwrap_or_else(|_| r"WORK\BwCompat\cache-h5g\pipelines\pc".into()));
         let folder = std::env::temp_dir().join("bwcompat-kept-alive");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::copy(of_run.join(FILE), folder.join(FILE)).expect("the list of a run");
@@ -725,7 +725,7 @@ mod tests {
     #[test]
     #[ignore = "needs the lists a run of the game kept"]
     fn what_is_drawn_with_next_stands_early_in_the_order() {
-        let folder = std::path::PathBuf::from(std::env::var("BWCOMPAT_TEST_KEPT").unwrap_or_else(|_| r"WORK\Larp\cache-h5g\pipelines\pc".into()));
+        let folder = std::path::PathBuf::from(std::env::var("BWCOMPAT_TEST_KEPT").unwrap_or_else(|_| r"WORK\BwCompat\cache-h5g\pipelines\pc".into()));
         let file = std::fs::read(folder.join(FILE)).expect("the list of a run");
         let met: Vec<Wanted> = Said::of(&file).met.into_iter().map(|(of, _)| of).collect();
         let mut all = Vec::new();
@@ -901,7 +901,7 @@ mod tests {
         let keys = |list: &[Wanted]| list.iter().map(|(p, q)| name_of(p, *q)).collect::<HashSet<_>>();
         let early = keys(&priority);
         let late = keys(&others);
-        let guard = super::super::preload::paced() && super::super::dlss_inputs::says("LARP_PC_STUTTER_GUARD");
+        let guard = super::super::preload::paced() && super::super::dlss_inputs::says("BWCOMPAT_PC_STUTTER_GUARD");
         println!("guard={guard}: {} catalog entries, {} priority, {} of {} reported states in priority, {} in general list",
             all.len(), early.len(), states.intersection(&early).count(), states.len(), states.intersection(&late).count());
         assert_eq!(states.intersection(&early).count(), if guard { states.len() } else { 0 });
@@ -934,7 +934,7 @@ mod tests {
         assert!(OFTEN.len().is_multiple_of(16) && own.len() == OFTEN.len() / 16 && own.len() > 3000);
     }
 
-    /// What the classic version calls a pipeline in its lists (`crates/larp-gpu/src/pipeline/make.rs`, `key_of`; `host.rs`, `describe`).
+    /// What the classic version calls a pipeline in its lists (`crates/bwcompat-gpu/src/pipeline/make.rs`, `key_of`; `host.rs`, `describe`).
     /// (Its list has the programs in the engine's order, which is one of two.)
     fn classic(p: &Pipeline, pixel_first: bool) -> String {
         use windows::Win32::Graphics::Direct3D12::*;

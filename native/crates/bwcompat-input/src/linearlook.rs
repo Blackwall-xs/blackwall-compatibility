@@ -24,7 +24,7 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 
 use crate::pad::{LastInput, last_input};
 

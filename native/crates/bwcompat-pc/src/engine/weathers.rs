@@ -6,7 +6,7 @@
 //!
 //! The entry of the cycle becomes `t * 67 % n`, `n` the number of types (181 at the most), and is the type itself; the one before it is the entry of
 //! `t - 1`. Six places read it.
-use larp_game::settings::Target;
+use bwcompat_game::settings::Target;
 
 /// Where, what is there, what goes there: whole instructions of the same length.
 type Site = (usize, &'static str, &'static str);
@@ -36,7 +36,7 @@ fn bytes(hex: &str) -> Vec<u8> {
     (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("this table's")).collect()
 }
 
-/// Whether the player wants it. It goes before `LARP_WEATHER_FIX`, which the launcher sets at every start and so says nothing of a
+/// Whether the player wants it. It goes before `BWCOMPAT_WEATHER_FIX`, which the launcher sets at every start and so says nothing of a
 /// player's wish; [`super::weather`] keeps out then.
 pub(super) fn in_turn() -> bool {
     crate::settings::wanted(Target::WeatherLook) == Some(2.0)

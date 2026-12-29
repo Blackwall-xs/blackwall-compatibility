@@ -402,7 +402,7 @@ fn choices_now(s: &State) -> (bool, bool, Option<usize>, bool) {
 }
 /// Whether the player has Ray Reconstruction on "force on".
 fn rr_forced(s: &State) -> bool {
-    extra::start("ray_reconstruction").is_some_and(|i| extra::STARTS[i].values[extra::current(s, i)].0 == larp_game::settings::RR_FORCE)
+    extra::start("ray_reconstruction").is_some_and(|i| extra::STARTS[i].values[extra::current(s, i)].0 == bwcompat_game::settings::RR_FORCE)
 }
 /// The plan's ray tracing to begin with: what the player runs now (the row's kept value, else
 /// the card's default: off on AMD RX 6000 and 8 GB cards).
@@ -482,7 +482,7 @@ fn chosen(c: &Choices, forced: bool) -> Vec<(String, String)> {
     }
     if let Some(on) = c.rr {
         let value = match on {
-            true if forced => larp_game::settings::RR_FORCE,
+            true if forced => bwcompat_game::settings::RR_FORCE,
             true => "1",
             false => "0",
         };

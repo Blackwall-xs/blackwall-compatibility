@@ -3,7 +3,7 @@
 //! It asks before it makes one, keeps the answer in tables of its own and checks what it loads against them. So the answers are the console's,
 //! with its files' way to lay out a texture, although nothing of one the card draws into ever lies there. Descriptions are
 //! `D3D12_RESOURCE_DESC` as words.
-use larp_formats::texture::{Dimension, Swizzle, Texture, TextureDesc};
+use bwcompat_formats::texture::{Dimension, Swizzle, Texture, TextureDesc};
 
 use super::decode;
 

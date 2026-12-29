@@ -2,9 +2,9 @@
 //!
 //! The 8 GB tier can also run on a Small budget below 75% use. Larger tiers require Normal
 //! pressure. The renderer separately paces uploads (`FINER_A_FRAME` in `render::files_card`).
-//! `LARP_PC_FAST_TEX_UPGRADES=0` restores the previous tiers and thresholds, and
-//! `LARP_PC_ENGINE_TEX_OPT=0` the 8 GB tier's single threshold (no [`GAP`]). A player's value
-//! always wins, and `LARP_TITLE_TEX_UPGRADES=1` keeps the title's own cap.
+//! `BWCOMPAT_PC_FAST_TEX_UPGRADES=0` restores the previous tiers and thresholds, and
+//! `BWCOMPAT_PC_ENGINE_TEX_OPT=0` the 8 GB tier's single threshold (no [`GAP`]). A player's value
+//! always wins, and `BWCOMPAT_TITLE_TEX_UPGRADES=1` keeps the title's own cap.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -43,7 +43,7 @@ struct Card {
     tight: bool,
 }
 
-/// How much of `room`, which is what Windows lets us have, may be in use: Classic's reserve (`larp_gpu::cardmem`).
+/// How much of `room`, which is what Windows lets us have, may be in use: Classic's reserve (`bwcompat_gpu::cardmem`).
 fn target(room: u64) -> u64 {
     room.saturating_sub((room / 32).max(160 << 20))
 }
@@ -88,7 +88,7 @@ fn step(was: u8, card: Card, fast: bool, gap: bool) -> u8 {
 
 fn keeps_title() -> bool {
     static KEEPS: OnceLock<bool> = OnceLock::new();
-    *KEEPS.get_or_init(|| std::env::var("LARP_TITLE_TEX_UPGRADES").is_ok_and(|v| v.trim() == "1"))
+    *KEEPS.get_or_init(|| std::env::var("BWCOMPAT_TITLE_TEX_UPGRADES").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Once a frame: whether the step moved, so that the title has to be given its cap again.
@@ -99,8 +99,8 @@ pub(super) fn turns() -> bool {
         return false;
     }
     let (was, card) = (STEP.load(Ordering::Relaxed), card());
-    let fast = *FAST.get_or_init(|| !super::no("LARP_PC_FAST_TEX_UPGRADES"));
-    let gap = *KEEPS_GAP.get_or_init(|| !super::no("LARP_PC_ENGINE_TEX_OPT"));
+    let fast = *FAST.get_or_init(|| !super::no("BWCOMPAT_PC_FAST_TEX_UPGRADES"));
+    let gap = *KEEPS_GAP.get_or_init(|| !super::no("BWCOMPAT_PC_ENGINE_TEX_OPT"));
     let now = step(was, card, fast, gap);
     if now == was {
         return false;
@@ -109,7 +109,7 @@ pub(super) fn turns() -> bool {
     let what = if now == 0 { "the title's own".to_owned() } else { now.to_string() };
     tracing::info!(
         fast, gap, small = card.small, tight = card.tight, budget_mib = card.budget >> 20,
-        "settings: {KEY} follows the card's memory: {what}, with {} of {} MiB in use{} (LARP_TITLE_TEX_UPGRADES=1 keeps the title's own)",
+        "settings: {KEY} follows the card's memory: {what}, with {} of {} MiB in use{} (BWCOMPAT_TITLE_TEX_UPGRADES=1 keeps the title's own)",
         card.used >> 20,
         if card.dedicated < CALM_VRAM { card.budget } else { target(card.budget) } >> 20,
         if card.short { " and memory short" } else if card.tight { " and memory tight" } else { "" }

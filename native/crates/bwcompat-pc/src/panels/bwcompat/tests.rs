@@ -25,7 +25,7 @@ impl Drop for Theirs {
 }
 
 fn pictures() -> Option<PathBuf> {
-    std::env::var_os("LARP_TEST_PICTURES").map(PathBuf::from)
+    std::env::var_os("BWCOMPAT_TEST_PICTURES").map(PathBuf::from)
 }
 
 /// What the renderer would lay over a picture of this size, as one pane; also as a file if somebody wants to see it.

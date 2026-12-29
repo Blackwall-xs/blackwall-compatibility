@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 use super::{Lane, camera::*, config::*, gpu};
 use std::{
     ffi::OsStr,
@@ -192,18 +192,18 @@ fn values_that_are_not_usable_are_refused() {
 fn every_named_environment_value_reaches_its_parameter() {
     let env = |name: &str| {
         let value = match name {
-            "LARP_PT_MODE" => "split",
-            "LARP_PT_SUN_SPP" => "3",
-            "LARP_PT_GI_SPP" => "5",
-            "LARP_PT_SUN_RADIUS" => "0.5",
-            "LARP_PT_ENABLE_SUN" => "1",
-            "LARP_PT_GI_BOUNCE_STRENGTH" => "0.75",
-            "LARP_PT_GI_BOUNCE_ALBEDO" => "0.125",
-            "LARP_PT_GI_BOUNCE_RADIUS" => "6",
-            "LARP_PT_BOUNCE_SUN" => "0",
-            "LARP_PT_GUIDE_ROUGHNESS" => "0.5",
-            "LARP_PT_GI_STRENGTH" => "0.5",
-            "LARP_PT_CONTACT_MASK" => "88",
+            "BWCOMPAT_PT_MODE" => "split",
+            "BWCOMPAT_PT_SUN_SPP" => "3",
+            "BWCOMPAT_PT_GI_SPP" => "5",
+            "BWCOMPAT_PT_SUN_RADIUS" => "0.5",
+            "BWCOMPAT_PT_ENABLE_SUN" => "1",
+            "BWCOMPAT_PT_GI_BOUNCE_STRENGTH" => "0.75",
+            "BWCOMPAT_PT_GI_BOUNCE_ALBEDO" => "0.125",
+            "BWCOMPAT_PT_GI_BOUNCE_RADIUS" => "6",
+            "BWCOMPAT_PT_BOUNCE_SUN" => "0",
+            "BWCOMPAT_PT_GUIDE_ROUGHNESS" => "0.5",
+            "BWCOMPAT_PT_GI_STRENGTH" => "0.5",
+            "BWCOMPAT_PT_CONTACT_MASK" => "88",
             _ => return None,
         };
         Some(value.to_owned())
@@ -231,10 +231,10 @@ fn the_file_wins_over_the_environment_at_boot_and_after_every_edit() {
     let settings = Settings::new("boot");
     settings.write("mode = split\ngi_radius = 2\nenable_sun = 0", 0);
     let env = |name: &str| match name {
-        "LARP_PT_MODE" => Some("sweep".to_owned()),
-        "LARP_PT_ENABLE_SUN" => Some("1".to_owned()),
-        "LARP_PT_SUN_SPP" => Some("99".to_owned()),
-        "LARP_PT_GI_STRENGTH" => Some("strong".to_owned()),
+        "BWCOMPAT_PT_MODE" => Some("sweep".to_owned()),
+        "BWCOMPAT_PT_ENABLE_SUN" => Some("1".to_owned()),
+        "BWCOMPAT_PT_SUN_SPP" => Some("99".to_owned()),
+        "BWCOMPAT_PT_GI_STRENGTH" => Some("strong".to_owned()),
         _ => None,
     };
     let environment = Params {
@@ -309,8 +309,8 @@ fn an_edit_is_seen_only_at_the_next_poll_and_bad_or_missing_files_keep_the_last_
 fn an_explicit_lever_outranks_the_profile_in_both_modes() {
     let settings = Settings::new("levers");
     let env = |name: &str| match name {
-        "LARP_PT_ENABLE_SUN" => Some("0".to_owned()),
-        "LARP_PT_GI_SPP" => Some("7".to_owned()),
+        "BWCOMPAT_PT_ENABLE_SUN" => Some("0".to_owned()),
+        "BWCOMPAT_PT_GI_SPP" => Some("7".to_owned()),
         _ => None,
     };
     let mut watched = Watched::boot(Some(settings.0.clone()), env, 0);

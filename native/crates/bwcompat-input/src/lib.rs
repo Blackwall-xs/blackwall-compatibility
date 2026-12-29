@@ -59,7 +59,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Once, OnceLock};
 
-use larp_loader::LoadedImage;
+use bwcompat_loader::LoadedImage;
 
 use feedback::Feedback;
 // For a panel that shows and changes the settings in `bindings.ini`, as the rest of [`mnk`]'s public half is.
@@ -125,7 +125,7 @@ static TRUEKEYS: AtomicBool = AtomicBool::new(false);
 pub fn yield_to_truekeys(why: &str) {
     note_external_input_mod("TrueKeys");
     if !TRUEKEYS.swap(true, Ordering::Release) {
-        tracing::info!("input: Blackwall Compatibility's own mouse and keyboard are off, TrueKeys has them ({why}); LARP_TRUEKEYS=0 gives them back");
+        tracing::info!("input: Blackwall Compatibility's own mouse and keyboard are off, TrueKeys has them ({why}); BWCOMPAT_TRUEKEYS=0 gives them back");
     }
     engine::refresh_truekeys_pad_calls();
 }
@@ -415,7 +415,7 @@ mod tests {
     #[test]
     fn truekeys_turns_ours_off() {
         let ini = std::env::temp_dir().join(format!("bwcompat-truekeys-{}.ini", std::process::id()));
-        if !alone(concat!(module_path!(), "::truekeys_turns_ours_off"), &[("LARP_MNK", &"1"), ("LARP_MNK_BINDINGS", &ini)]) {
+        if !alone(concat!(module_path!(), "::truekeys_turns_ours_off"), &[("BWCOMPAT_MNK", &"1"), ("BWCOMPAT_MNK_BINDINGS", &ini)]) {
             assert!(!ini.exists());
             return;
         }

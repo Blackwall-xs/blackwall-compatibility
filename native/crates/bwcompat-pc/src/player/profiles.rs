@@ -7,7 +7,7 @@
 //! `<data>\<title id>\profiles\<id>`, laid out the same way (`saves`, `storage`, a waiting
 //! save import), so everything that works on the data folder works on a profile's.
 //!
-//! `LARP_PROFILE` names the one that plays, else it is the first; the menu starts the game again with another
+//! `BWCOMPAT_PROFILE` names the one that plays, else it is the first; the menu starts the game again with another
 //! ([`super::switch_profile`]). From Darner's `profiles.rs` (GPL-3.0-or-later).
 
 use std::path::{Path, PathBuf};
@@ -15,7 +15,7 @@ use std::sync::Mutex;
 
 /// The first profile's id: the data folder itself.
 pub const MAIN: &str = "main";
-/// Whoever plays the menu's benchmark (`panels/f1/base/optimise.rs`): a folder like any other profile's, in no list. Only `LARP_PROFILE` names it.
+/// Whoever plays the menu's benchmark (`panels/f1/base/optimise.rs`): a folder like any other profile's, in no list. Only `BWCOMPAT_PROFILE` names it.
 pub const BENCHMARK: &str = "benchmark";
 
 pub fn benchmark() -> Profile {
@@ -203,7 +203,7 @@ mod tests {
     use super::*;
 
     fn folder_for(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("larp-profiles-{name}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("bwcompat-profiles-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p

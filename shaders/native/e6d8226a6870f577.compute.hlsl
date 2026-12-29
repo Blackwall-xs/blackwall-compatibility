@@ -1,5 +1,5 @@
 // 2x2 luminance-weighted downsample. The dispatch ID already includes the 8x8 tile offset.
-// LARP_PC_E6D8226A selects this swap independently of the other bloom stages.
+// BWCOMPAT_PC_E6D8226A selects this swap independently of the other bloom stages.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Fo e6d8226a6870f577.compute.dxil shaders/native/e6d8226a6870f577.compute.hlsl
 cbuffer UserData : register(b0) { uint4 ud[2]; }
 ByteAddressBuffer exposure : register(t128, space1);

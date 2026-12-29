@@ -267,14 +267,14 @@ pub(super) fn provider(fsr: &Library, context: &mut *mut c_void) -> String {
     text(if named { provider.name } else { std::ptr::null() })
 }
 
-/// Gets FSR ready if there is a folder with it: the one `LARP_FSR_PATH` names, or `fsr` beside the program.
+/// Gets FSR ready if there is a folder with it: the one `BWCOMPAT_FSR_PATH` names, or `fsr` beside the program.
 pub(super) fn install(device: &ID3D12Device) {
-    let named: Option<PathBuf> = std::env::var_os("LARP_FSR_PATH").filter(|p| !p.is_empty()).map(PathBuf::from);
+    let named: Option<PathBuf> = std::env::var_os("BWCOMPAT_FSR_PATH").filter(|p| !p.is_empty()).map(PathBuf::from);
     let beside = || crate::mods::beside("fsr");
     // (A folder somebody names is taken as it is.)
     let own = OWN.load(Relaxed) && named.is_none();
     let Some(mut folder) = named.or_else(beside).filter(|f| f.join(LIBRARY).is_file()) else {
-        let why = format!("there is no {LIBRARY} in the folder fsr beside the program, or in LARP_FSR_PATH");
+        let why = format!("there is no {LIBRARY} in the folder fsr beside the program, or in BWCOMPAT_FSR_PATH");
         tracing::info!("FSR: not to be had: {why}");
         super::generate::offered_by_amd(Err(why));
         return;
@@ -313,7 +313,7 @@ unsafe extern "C" fn message(kind: u32, text: *const u16) {
 /// The mark that lets the library find the exposure itself.
 const FINDS_EXPOSURE: u32 = 1 << 5;
 
-/// `LARP_FSR_AUTO_EXPOSURE=0`: the library does not find it itself, and has the engine's alone. `LARP_FSR_PRE_EXPOSURE=<number above 0>`: what the picture
+/// `BWCOMPAT_FSR_AUTO_EXPOSURE=0`: the library does not find it itself, and has the engine's alone. `BWCOMPAT_FSR_PRE_EXPOSURE=<number above 0>`: what the picture
 /// was multiplied with before, in the place of what the engine says. (Blackwall Compatibility's switches.)
 struct Exposure {
     found: bool,
@@ -329,7 +329,7 @@ impl Exposure {
     fn asked() -> &'static Exposure {
         static ASKED: OnceLock<Exposure> = OnceLock::new();
         let said = |name: &str| std::env::var(name).ok();
-        ASKED.get_or_init(|| Exposure::of(said("LARP_FSR_AUTO_EXPOSURE").as_deref(), said("LARP_FSR_PRE_EXPOSURE").as_deref()))
+        ASKED.get_or_init(|| Exposure::of(said("BWCOMPAT_FSR_AUTO_EXPOSURE").as_deref(), said("BWCOMPAT_FSR_PRE_EXPOSURE").as_deref()))
     }
 
     /// (A nought, or what is no number, would stay in the library's memory of the pictures before: blobs of black or pink.)

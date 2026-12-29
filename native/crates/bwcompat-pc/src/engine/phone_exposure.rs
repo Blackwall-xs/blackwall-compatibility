@@ -1,5 +1,5 @@
 //! Preserve adaptation while the in-game phone opens and closes.
-//! LMB v0.9.0 apps/larp and larp-game phone_exposure.rs (GPL-3.0-or-later).
+//! LMB v0.9.0 apps/bwcompat and bwcompat-game phone_exposure.rs (GPL-3.0-or-later).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -61,7 +61,7 @@ unsafe extern "system" fn clear() {
 /// # Safety
 /// As for the engine installer. The title is idle and the hash identifies its layout.
 pub(super) unsafe fn install(hash: &str, base: usize) -> Result<(), String> {
-    if hash != image::BUILD || base == 0 || !super::enabled("LARP_PHONE_EXPOSURE") {
+    if hash != image::BUILD || base == 0 || !super::enabled("BWCOMPAT_PHONE_EXPOSURE") {
         return Ok(());
     }
     if let Some(rva) = site::signature_mismatch(|rva, code| image::matches(base, rva, code)) {

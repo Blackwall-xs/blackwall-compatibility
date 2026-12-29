@@ -2,12 +2,12 @@
 //!
 //! The engine sizes it for the console, 6.09 GiB. On a card with room for more it then reads the same textures again on every way back. So on a card with
 //! 14 GiB or more it begins with 8 GiB, and from 19.5 GiB on with 12 (60 hundredths of the card at the most, and of the pool's addresses three quarters),
-//! each kind of thing with its part of that (`LARP_STREAM_POOL_12G=0`: the engine's own; `LARP_STREAM_POOL_16G_CAP=0`: a card of 16 GiB gets its 60
-//! hundredths; `LARP_STREAM_BUDGET_MB`: so much, up to 16 GiB). And while a new scene is refused memory because the old one still holds it, the pool
+//! each kind of thing with its part of that (`BWCOMPAT_STREAM_POOL_12G=0`: the engine's own; `BWCOMPAT_STREAM_POOL_16G_CAP=0`: a card of 16 GiB gets its 60
+//! hundredths; `BWCOMPAT_STREAM_BUDGET_MB`: so much, up to 16 GiB). And while a new scene is refused memory because the old one still holds it, the pool
 //! grows from frame to frame as long as the card has room, and shrinks again when nothing was refused for a while. A card without room makes it shrink
 //! at once, down to the engine's own size.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/pager.rs` and `apps/larp/src/hooks.rs` (GPL-3.0-or-later), there after larp-more-better v0.6.3, LarpCity's #5691
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/pager.rs` and `apps/bwcompat/src/hooks.rs` (GPL-3.0-or-later), there after upstream v0.6.3, upstream's #5691
 //! and VODKA v0.8.1 and v0.9.1. What is told of the card is not: the textures nobody shows, which stay on it only while there is room, do not count.
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::*};
@@ -94,7 +94,7 @@ pub(super) fn begins(own: u64, asked: Option<u64>, addresses: u64, card: u64) ->
     }
     // (NVIDIA's card under Wine counts its memory otherwise: as in Blackwall Compatibility it keeps the engine's size.)
     let wine = crate::panels::f1::base::rig::on_wine() && crate::render::is_nvidia();
-    let size = (on("LARP_STREAM_POOL_12G") && !wine).then(|| begins_with(asked, own, addresses, card, on("LARP_STREAM_POOL_16G_CAP"))).flatten().unwrap_or(own);
+    let size = (on("BWCOMPAT_STREAM_POOL_12G") && !wine).then(|| begins_with(asked, own, addresses, card, on("BWCOMPAT_STREAM_POOL_16G_CAP"))).flatten().unwrap_or(own);
     OWN.store(own, Relaxed);
     MOST.store(addresses.max(own), Relaxed);
     BEGAN.store(size, Release);
@@ -162,7 +162,7 @@ pub(super) unsafe fn install(base: usize) {
         const AT: usize = 0x20C_F700;
         const ENTRY: [u8; 9] = [0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCF];
         // SAFETY: compared with how it begins; ours takes what it takes.
-        match unsafe { larp_loader::detour(base + AT, &ENTRY, &[], job as *const () as usize, &JOB) } {
+        match unsafe { bwcompat_loader::detour(base + AT, &ENTRY, &[], job as *const () as usize, &JOB) } {
             Ok(()) => CAN_GROW.store(true, Release),
             Err(e) => tracing::warn!("streamed memory: the pool keeps the engine's own size, for its job for textures at +{AT:x} is another: {e}"),
         }

@@ -315,7 +315,7 @@ unsafe fn in_session(driver: &Driver, all: Handle, whole: &mut Text, name: Text,
             good(save(all), "NvAPI_DRS_SaveSettings")?;
         }
         // Explicit shader-heap edits must not also change ReBAR.
-        if exactly.is_none() && super::dlss_inputs::says("LARP_PC_REBAR_PROFILE") {
+        if exactly.is_none() && super::dlss_inputs::says("BWCOMPAT_PC_REBAR_PROFILE") {
             apply_rebar(|id, cur| read(all, profile, id, cur), |value| write(all, profile, value), || save(all));
         }
         Ok((before, now))

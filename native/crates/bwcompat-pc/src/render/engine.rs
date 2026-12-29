@@ -380,7 +380,7 @@ pub(crate) unsafe fn three_turns(base: usize) -> Result<(), String> {
         if turns != [1, 3, 3, 3] {
             return Err(format!("{turns:?} are no turns for the frame heaps"));
         }
-        larp_loader::patch(base + rva::TURNS_READ, &reads_turns(rva::TURNS), &reads_turns(rva::MORE_TURNS)).map_err(|e| format!("the turns of the frame heaps: {e}"))?;
+        bwcompat_loader::patch(base + rva::TURNS_READ, &reads_turns(rva::TURNS), &reads_turns(rva::MORE_TURNS)).map_err(|e| format!("the turns of the frame heaps: {e}"))?;
         wanted.write(was + TWO_TURNS);
     }
     Ok(())

@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
@@ -44,18 +44,18 @@ pub fn profile_vars(mode: ProfileMode) -> Option<[(&'static str, &'static str); 
     match mode {
         ProfileMode::Off => None,
         ProfileMode::Lite => Some([
-            ("LARP_PT_LITE", "1"),
-            ("LARP_PT_ENABLE_GI", "1"),
-            ("LARP_PT_ENABLE_GUIDE_FILL", "1"),
-            ("LARP_PT_ENABLE_SUN", "0"),
-            ("LARP_PT_GI_BOUNCE_STRENGTH", "0"),
+            ("BWCOMPAT_PT_LITE", "1"),
+            ("BWCOMPAT_PT_ENABLE_GI", "1"),
+            ("BWCOMPAT_PT_ENABLE_GUIDE_FILL", "1"),
+            ("BWCOMPAT_PT_ENABLE_SUN", "0"),
+            ("BWCOMPAT_PT_GI_BOUNCE_STRENGTH", "0"),
         ]),
         ProfileMode::Full => Some([
-            ("LARP_PT_LITE", "1"),
-            ("LARP_PT_ENABLE_GI", "1"),
-            ("LARP_PT_ENABLE_GUIDE_FILL", "1"),
-            ("LARP_PT_ENABLE_SUN", "1"),
-            ("LARP_PT_GI_BOUNCE_STRENGTH", "0.75"),
+            ("BWCOMPAT_PT_LITE", "1"),
+            ("BWCOMPAT_PT_ENABLE_GI", "1"),
+            ("BWCOMPAT_PT_ENABLE_GUIDE_FILL", "1"),
+            ("BWCOMPAT_PT_ENABLE_SUN", "1"),
+            ("BWCOMPAT_PT_GI_BOUNCE_STRENGTH", "0.75"),
         ]),
     }
 }
@@ -76,10 +76,10 @@ fn explicit_env(name: &str) -> Option<String> {
     (!from_profile).then(|| std::env::var(name).ok()).flatten()
 }
 
-/// What `LARP_PT_LITE` makes of the choice in settings.ini. It knows `1` and the words for off.
+/// What `BWCOMPAT_PT_LITE` makes of the choice in settings.ini. It knows `1` and the words for off.
 /// Anything else leaves the choice alone: it once meant off, whatever the player chose.
 pub fn boot_override() -> Option<ProfileMode> {
-    overrides(&std::env::var_os("LARP_PT_LITE")?).then(boot_profile_mode)
+    overrides(&std::env::var_os("BWCOMPAT_PT_LITE")?).then(boot_profile_mode)
 }
 
 pub(super) fn overrides(value: &OsStr) -> bool {
@@ -87,10 +87,10 @@ pub(super) fn overrides(value: &OsStr) -> bool {
 }
 
 /// The flag of the indirect passes that has successive frames trace one sequence of rays, so that
-/// what adds them up settles sooner. `LARP_PT_STEADY_SAMPLES=0` seeds each frame anew, as before.
+/// what adds them up settles sooner. `BWCOMPAT_PT_STEADY_SAMPLES=0` seeds each frame anew, as before.
 pub(super) fn steady_samples() -> u32 {
     static FLAG: OnceLock<u32> = OnceLock::new();
-    *FLAG.get_or_init(|| steady_flag(std::env::var("LARP_PT_STEADY_SAMPLES").ok().as_deref()))
+    *FLAG.get_or_init(|| steady_flag(std::env::var("BWCOMPAT_PT_STEADY_SAMPLES").ok().as_deref()))
 }
 
 pub(super) fn steady_flag(value: Option<&str>) -> u32 {
@@ -105,8 +105,8 @@ pub fn boot_profile_mode() -> ProfileMode {
     if !enabled() {
         return ProfileMode::Off;
     }
-    let sun = std::env::var("LARP_PT_ENABLE_SUN").ok();
-    let bounce = std::env::var("LARP_PT_GI_BOUNCE_STRENGTH").ok();
+    let sun = std::env::var("BWCOMPAT_PT_ENABLE_SUN").ok();
+    let bounce = std::env::var("BWCOMPAT_PT_GI_BOUNCE_STRENGTH").ok();
     let has_sun = sun.as_deref().is_some_and(|v| switch(v) == Some(true));
     let has_bounce = bounce
         .as_deref()
@@ -122,35 +122,35 @@ pub fn boot_profile_mode() -> ProfileMode {
 pub(super) const POLL_FRAMES: u64 = 30;
 const FILE_NAME: &str = "pt_lite.ini";
 const KEYS: [(&str, &str); 23] = [
-    ("LARP_PT_MODE", "mode"),
-    ("LARP_PT_ENABLE_SUN", "enable_sun"),
-    ("LARP_PT_SUN_SPP", "sun_spp"),
-    ("LARP_PT_SUN_RADIUS", "sun_radius_deg"),
-    ("LARP_PT_SUN_RADIUS_DEG", "sun_radius_deg"),
-    ("LARP_PT_SUN_OVERRIDE", "sun_override"),
-    ("LARP_PT_ENABLE_GI", "enable_gi"),
-    ("LARP_PT_GI_SPP", "gi_spp"),
-    ("LARP_PT_GI_RADIUS", "gi_radius"),
-    ("LARP_PT_GI_STRENGTH", "gi_strength"),
-    ("LARP_PT_GI_OVERRIDE", "gi_override"),
-    ("LARP_PT_CONTACT_MASK", "contact_mask"),
-    ("LARP_PT_GI_BOUNCE_STRENGTH", "gi_bounce_strength"),
-    ("LARP_PT_GI_BOUNCE_ALBEDO", "gi_bounce_albedo"),
-    ("LARP_PT_GI_BOUNCE_RADIUS", "gi_bounce_radius"),
-    ("LARP_PT_BOUNCE_SUN", "bounce_sun"),
-    ("LARP_PT_ENABLE_GUIDE_FILL", "enable_guide_fill"),
-    ("LARP_PT_GUIDE_ROUGHNESS", "guide_roughness"),
-    ("LARP_PT_SPLIT_X", "split_x"),
-    ("LARP_PT_RTAO_RADIUS", "rtao_radius"),
-    ("LARP_PT_RTAO_STRENGTH", "rtao_strength"),
-    ("LARP_PT_AO_RECEIVER_BEGIN", "ao_receiver_begin"),
-    ("LARP_PT_AO_RECEIVER_END", "ao_receiver_end"),
+    ("BWCOMPAT_PT_MODE", "mode"),
+    ("BWCOMPAT_PT_ENABLE_SUN", "enable_sun"),
+    ("BWCOMPAT_PT_SUN_SPP", "sun_spp"),
+    ("BWCOMPAT_PT_SUN_RADIUS", "sun_radius_deg"),
+    ("BWCOMPAT_PT_SUN_RADIUS_DEG", "sun_radius_deg"),
+    ("BWCOMPAT_PT_SUN_OVERRIDE", "sun_override"),
+    ("BWCOMPAT_PT_ENABLE_GI", "enable_gi"),
+    ("BWCOMPAT_PT_GI_SPP", "gi_spp"),
+    ("BWCOMPAT_PT_GI_RADIUS", "gi_radius"),
+    ("BWCOMPAT_PT_GI_STRENGTH", "gi_strength"),
+    ("BWCOMPAT_PT_GI_OVERRIDE", "gi_override"),
+    ("BWCOMPAT_PT_CONTACT_MASK", "contact_mask"),
+    ("BWCOMPAT_PT_GI_BOUNCE_STRENGTH", "gi_bounce_strength"),
+    ("BWCOMPAT_PT_GI_BOUNCE_ALBEDO", "gi_bounce_albedo"),
+    ("BWCOMPAT_PT_GI_BOUNCE_RADIUS", "gi_bounce_radius"),
+    ("BWCOMPAT_PT_BOUNCE_SUN", "bounce_sun"),
+    ("BWCOMPAT_PT_ENABLE_GUIDE_FILL", "enable_guide_fill"),
+    ("BWCOMPAT_PT_GUIDE_ROUGHNESS", "guide_roughness"),
+    ("BWCOMPAT_PT_SPLIT_X", "split_x"),
+    ("BWCOMPAT_PT_RTAO_RADIUS", "rtao_radius"),
+    ("BWCOMPAT_PT_RTAO_STRENGTH", "rtao_strength"),
+    ("BWCOMPAT_PT_AO_RECEIVER_BEGIN", "ao_receiver_begin"),
+    ("BWCOMPAT_PT_AO_RECEIVER_END", "ao_receiver_end"),
 ];
 
 pub(crate) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = opted_in(std::env::var_os("LARP_PT_LITE").as_deref());
+        let on = opted_in(std::env::var_os("BWCOMPAT_PT_LITE").as_deref());
         if on {
             current_for_mode(0, ProfileMode::Lite as u8);
         }
@@ -503,7 +503,7 @@ pub(super) fn current_for_mode(frame: u64, mode: u8) -> Params {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(|| {
-            let path = std::env::var_os("LARP_PT_CONFIG")
+            let path = std::env::var_os("BWCOMPAT_PT_CONFIG")
                 .filter(|p| !p.is_empty())
                 .map(PathBuf::from);
             Watched::boot(path.or_else(beside_runtime), explicit_env, frame)

@@ -1,4 +1,4 @@
-//! Supersampling (F1 > Picture > Supersampling, `LARP_SUPERSAMPLING`): the
+//! Supersampling (F1 > Picture > Supersampling, `BWCOMPAT_SUPERSAMPLING`): the
 //! title renders its output above the window's size and Darner filters it
 //! down to the window.
 //!
@@ -11,7 +11,7 @@
 //! The output keeps the window's 16:9 shape and is capped at what the title
 //! and the card allow: [`TITLE_MAX`] (the title's largest console output),
 //! [`SERIES_S_MAX`] with the Series S profile (the one 8 GB cards get).
-//! `LARP_SUPERSAMPLING_MAX` raises or lowers the cap (a 16:9 size).
+//! `BWCOMPAT_SUPERSAMPLING_MAX` raises or lowers the cap (a 16:9 size).
 //!
 //! This module holds the size maths and the run's choice; the start
 //! (`apps/darner` `run`) makes the choice ([`plan`], [`set`]), the settings
@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 /// The factors F1 offers (Off is none).
 pub const FACTORS: [f32; 3] = [1.25, 1.5, 2.0];
 
-/// The largest factor taken from `LARP_SUPERSAMPLING`.
+/// The largest factor taken from `BWCOMPAT_SUPERSAMPLING`.
 pub const MOST: f32 = 2.0;
 
 /// The title's largest output: its 4K console mode. Larger outputs are
@@ -38,7 +38,7 @@ pub const SERIES_S_MAX: (u32, u32) = (2560, 1440);
 /// factor between them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Supersample {
-    /// The factor asked (F1 or `LARP_SUPERSAMPLING`).
+    /// The factor asked (F1 or `BWCOMPAT_SUPERSAMPLING`).
     pub factor: f32,
     /// The window's and the swap chain's size: the Resolution asked.
     pub window: (u32, u32),
@@ -108,21 +108,21 @@ pub fn output_for(window: (u32, u32), factor: f32, cap: (u32, u32)) -> Option<((
 /// What the start knows when it decides.
 #[derive(Clone, Copy, Debug)]
 pub struct Asked<'a> {
-    /// `LARP_SUPERSAMPLING`'s text, if set (F1's row sets it).
+    /// `BWCOMPAT_SUPERSAMPLING`'s text, if set (F1's row sets it).
     pub factor: Option<&'a str>,
-    /// The Resolution asked (F10/F1 or `LARP_RESOLUTION`), after F1's aspect ratio.
+    /// The Resolution asked (F10/F1 or `BWCOMPAT_RESOLUTION`), after F1's aspect ratio.
     pub window: Option<(u32, u32)>,
     /// The Series S profile runs.
     pub series_s: bool,
-    /// `LARP_SUPERSAMPLING_MAX`'s text, if set.
+    /// `BWCOMPAT_SUPERSAMPLING_MAX`'s text, if set.
     pub max: Option<&'a str>,
-    /// Streamline generates the frames (`LARP_FG_BACKEND=streamline`) and
-    /// `LARP_SUPERSAMPLING_STREAMLINE=0` leaves supersampling out with it.
+    /// Streamline generates the frames (`BWCOMPAT_FG_BACKEND=streamline`) and
+    /// `BWCOMPAT_SUPERSAMPLING_STREAMLINE=0` leaves supersampling out with it.
     pub streamline: bool,
 }
 
 /// The cap for this run: [`TITLE_MAX`], [`SERIES_S_MAX`] on Series S, or
-/// `LARP_SUPERSAMPLING_MAX` (a 16:9 size) in place of either.
+/// `BWCOMPAT_SUPERSAMPLING_MAX` (a 16:9 size) in place of either.
 pub fn cap(series_s: bool, max: Option<&str>) -> (u32, u32) {
     match max.and_then(size_of).filter(|&s| sixteen_by_nine(s)) {
         Some(size) => size,
@@ -148,7 +148,7 @@ pub fn plan(a: Asked) -> Plan {
         };
     };
     let Some(window) = a.window else {
-        return Plan::LeftOut("it needs a Resolution set (F1 > Picture > Resolution or LARP_RESOLUTION): the window keeps that size".to_owned());
+        return Plan::LeftOut("it needs a Resolution set (F1 > Picture > Resolution or BWCOMPAT_RESOLUTION): the window keeps that size".to_owned());
     };
     if !sixteen_by_nine(window) {
         return Plan::LeftOut(format!(
@@ -158,7 +158,7 @@ pub fn plan(a: Asked) -> Plan {
     }
     if a.streamline {
         return Plan::LeftOut(
-            "left out with Streamline's frame generation (LARP_FG_BACKEND=streamline), as LARP_SUPERSAMPLING_STREAMLINE=0 asks"
+            "left out with Streamline's frame generation (BWCOMPAT_FG_BACKEND=streamline), as BWCOMPAT_SUPERSAMPLING_STREAMLINE=0 asks"
                 .to_owned(),
         );
     }
@@ -167,7 +167,7 @@ pub fn plan(a: Asked) -> Plan {
         // The title stops at its start (a breakpoint of its own) with an output between the
         // window and its largest: 3200x1800, 2400x1350 and 2880x1620 all did, 3840x2160 never.
         // Such a factor is left out instead of ending the game at every start, where F1 can
-        // no longer be reached to change it. `LARP_SUPERSAMPLING_MAX` set: as asked.
+        // no longer be reached to change it. `BWCOMPAT_SUPERSAMPLING_MAX` set: as asked.
         Some((output, _)) if output != cap && a.max.is_none() => Plan::LeftOut(format!(
             "{factor}x of {}x{} is {}x{}, a size the title does not start at: only a factor that gives its largest output, {}x{}, runs (here {:.2}x)",
             window.0,

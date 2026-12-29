@@ -1,6 +1,6 @@
 // 5cf00dc39042edaf, compute. Light classification, shadow masks and queue allocation.
 // BINDS: f30d50412d8d8f93
-// SWAP_ENV: LARP_PC_W12_5CF00DC39042EDAF
+// SWAP_ENV: BWCOMPAT_PC_W12_5CF00DC39042EDAF
 // Scalar v numbers track form-0 rounding points and branch merges.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Fo 5cf00dc39042edaf.compute.dxil shaders/native/5cf00dc39042edaf.compute.hlsl
 cbuffer Roots : register(b0) { uint4 roots[2]; }

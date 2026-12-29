@@ -1,5 +1,5 @@
-// AMD compiler guard, from Blackwall Compatibility's crates/larp-gpu/d3d12ma/seh_guard.c
-// (after iceboerg00/larp-amd fdfe2bd via VGLALALA/vodka-rdna bbd26617, GPL-3.0).
+// AMD compiler guard, from Blackwall Compatibility's crates/bwcompat-gpu/d3d12ma/seh_guard.c
+// (after upstream fdfe2bd via VGLALALA/vodka-rdna bbd26617, GPL-3.0).
 // The complete SEH frame stays in C: an exception must never unwind through Rust.
 #define COBJMACROS
 #include <windows.h>

@@ -10,7 +10,7 @@
 //! one for that: so then it is tried alone for a second, and what is wrong is said once and not each time.
 //!
 //! The engine says that every output is worn on the head, and then a receiver with 5.1 loudspeakers gets two channels made for headphones. So what is
-//! passed on, from the first time, is what Windows knows of the output ([`Seen`]), or what `LARP_AUDIO_HEADPHONES` says.
+//! passed on, from the first time, is what Windows knows of the output ([`Seen`]), or what `BWCOMPAT_AUDIO_HEADPHONES` says.
 //!
 //! Its thread begins to ask when Windows reports a change of outputs or when a stream breaks off, and there is neither if none was ever begun, or if
 //! another program had the right output for itself and gives it back. So somebody here tells the engine then ([`watch`]).
@@ -68,7 +68,7 @@ pub unsafe extern "system" fn begin(this: *mut c_void, output: *mut c_void, worn
             // (What is chosen from here on asks for another beginning.)
             lock(&WATCH).anew = None;
             let engines = std::mem::transmute::<usize, Begin>(engines);
-            let asked = asked(std::env::var("LARP_AUDIO_HEADPHONES").ok().as_deref());
+            let asked = asked(std::env::var("BWCOMPAT_AUDIO_HEADPHONES").ok().as_deref());
             if let Some(answer) = guard(None, || on_the_chosen(engines, asked, this, output, worn, changed, settings)) {
                 if yes(answer) {
                     became(this, Now::Plays);
@@ -173,7 +173,7 @@ unsafe fn call(engines: Begin, this: *mut c_void, output: *mut c_void, worn: u32
     unsafe { engines(this, output, worn, changed, settings) }
 }
 
-/// What `LARP_AUDIO_HEADPHONES` asks for: `1` headphones, `0` loudspeakers, and nothing (`auto`) that each output is taken for what it is.
+/// What `BWCOMPAT_AUDIO_HEADPHONES` asks for: `1` headphones, `0` loudspeakers, and nothing (`auto`) that each output is taken for what it is.
 fn asked(value: Option<&str>) -> Option<bool> {
     match value.map(str::trim) {
         Some("1") => Some(true),
@@ -230,7 +230,7 @@ fn say_how(seen: Seen, asked: Option<bool>, worn: bool) {
             _ => "unknown",
         };
         tracing::info!(
-            "sound: the output is {form} (form {:?}, channels {:?}), taken for {} (LARP_AUDIO_HEADPHONES={})",
+            "sound: the output is {form} (form {:?}, channels {:?}), taken for {} (BWCOMPAT_AUDIO_HEADPHONES={})",
             seen.form,
             seen.channels,
             if worn { "headphones" } else { "loudspeakers" },
@@ -661,10 +661,10 @@ fn mix_by(client: &IAudioClient) -> Option<Mix> {
 }
 
 /// For the log, each time the engine has begun on an output, on the thread it began from: which it is, how Windows mixes for it and how often. The
-/// thread that mixes has no part in it. `LARP_AUDIO_DEVICE_LOG=0`: not. (After VK v0.9.2 `spatial_fallback.rs`, GPL-3.0-or-later.)
+/// thread that mixes has no part in it. `BWCOMPAT_AUDIO_DEVICE_LOG=0`: not. (After VK v0.9.2 `spatial_fallback.rs`, GPL-3.0-or-later.)
 fn say_what(device: &IMMDevice) {
     static SAYS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !*SAYS.get_or_init(|| says(std::env::var("LARP_AUDIO_DEVICE_LOG").ok().as_deref())) {
+    if !*SAYS.get_or_init(|| says(std::env::var("BWCOMPAT_AUDIO_DEVICE_LOG").ok().as_deref())) {
         return;
     }
     // SAFETY: Windows' interfaces, and room for the answer. No stream is begun.

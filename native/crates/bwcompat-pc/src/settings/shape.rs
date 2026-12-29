@@ -1,6 +1,6 @@
 //! How large a picture the engine makes, and how large the one is the window is for: `resolution`, `aspect_ratio` and `supersampling` together.
 //! From Darner's `picture.rs` and `supersample.rs` (GPL-3.0-or-later).
-use larp_game::settings::{title_lists, TITLE_SIZES};
+use bwcompat_game::settings::{title_lists, TITLE_SIZES};
 
 type Size = (u32, u32);
 

@@ -7,7 +7,7 @@
 //!
 //! A thread about to sleep there puts itself on a list, and a thread of ours
 //! looks at the list once a second. A sleep of [`NAMED`] looks is named in
-//! the log. If for `LARP_NODE_WAIT_S` looks (15; 0 turns all of this off)
+//! the log. If for `BWCOMPAT_NODE_WAIT_S` looks (15; 0 turns all of this off)
 //! neither the lock nor the frame count has moved, nobody is left to give
 //! the lock back: every thread's stack goes to the log, and one sleeper gets
 //! the lock, who gives it on. The watchdog would end that run anyway.
@@ -20,7 +20,7 @@
 //! The same watcher checks for stranded frame jobs and captures the other
 //! threads before the watchdog fires even if the node list is empty.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hooks/node_wait.rs`).
+//! From Blackwall Compatibility (`apps/bwcompat/src/hooks/node_wait.rs`).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -216,7 +216,7 @@ fn give(lock: &AtomicU64, still: u64, wake: OnLock) -> bool {
 
 fn watch(title: &Title, patience: u32) {
     let heartbeat = blake3::Hash::from_hex(crate::title::BUILD).ok()
-        .and_then(|hash| larp_loader::watchdog_heartbeat(title.base, &hash));
+        .and_then(|hash| bwcompat_loader::watchdog_heartbeat(title.base, &hash));
     let mut frames = super::jobs::FrameWatch::default();
     let mut dumped = None;
     loop {
@@ -231,7 +231,7 @@ fn watch(title: &Title, patience: u32) {
             if let Some(line) = super::command_pages::stalled(title.base) {
                 tracing::warn!(frame, "engine: {line}");
             }
-            larp_loader::dump_stacks();
+            bwcompat_loader::dump_stacks();
         }
         for (found, s) in found {
             let given = found == Found::Lost && {
@@ -251,7 +251,7 @@ fn watch(title: &Title, patience: u32) {
                 network = s.network != 0,
                 lock = format_args!("{:#x}", s.seen.0),
                 frame,
-                "hook: a thread sleeps on the lock of a motion task's node{} (LARP_NODE_WAIT_S)",
+                "hook: a thread sleeps on the lock of a motion task's node{} (BWCOMPAT_NODE_WAIT_S)",
                 match (found, given) {
                     (Found::Long, _) => "",
                     (Found::Gone, _) => ", and the node is gone: left asleep",
@@ -263,7 +263,7 @@ fn watch(title: &Title, patience: u32) {
     }
 }
 
-/// `LARP_NODE_WAIT_S`: 0 is off. Not below 5, or a slow frame would count.
+/// `BWCOMPAT_NODE_WAIT_S`: 0 is off. Not below 5, or a slow frame would count.
 fn patience(value: Option<&str>) -> u32 {
     match value.and_then(|v| v.trim().parse().ok()).unwrap_or(15) {
         0 => 0,
@@ -272,7 +272,7 @@ fn patience(value: Option<&str>) -> u32 {
 }
 
 pub(super) fn install(hash: &str, base: usize) {
-    let patience = patience(std::env::var("LARP_NODE_WAIT_S").ok().as_deref());
+    let patience = patience(std::env::var("BWCOMPAT_NODE_WAIT_S").ok().as_deref());
     if patience == 0 || !crate::title::BUILD.eq_ignore_ascii_case(hash) {
         return;
     }
@@ -287,7 +287,7 @@ pub(super) fn install(hash: &str, base: usize) {
     // SAFETY: the same verified, idle image. Without the shutdown guard
     // the watcher can still collect stacks, but may not borrow the pools.
     unsafe { super::jobs::enable_pool_watch(base) };
-    let watcher = std::thread::Builder::new().name("larp-node-wait".into()).spawn(move || watch(title, patience));
+    let watcher = std::thread::Builder::new().name("bwcompat-node-wait".into()).spawn(move || watch(title, patience));
     if let Err(error) = watcher {
         tracing::warn!(%error, "hook: sleeps on motion tasks' nodes not watched");
         return;
@@ -296,14 +296,14 @@ pub(super) fn install(hash: &str, base: usize) {
     for (rva, bytes) in CALLS {
         // SAFETY: the loader checks the call's bytes; the hook takes what the
         // function it stands in for takes, and no title code runs yet.
-        match unsafe { larp_loader::call_site(base + rva, &bytes, sleeps as *const () as usize) } {
+        match unsafe { bwcompat_loader::call_site(base + rva, &bytes, sleeps as *const () as usize) } {
             Ok(()) => calls += 1,
             Err(error) => {
                 tracing::warn!(rva = format_args!("{rva:#x}"), %error, "hook: a sleep on a motion task's node not watched");
             }
         }
     }
-    tracing::info!(calls, seconds = patience, "hook: sleeps on motion tasks' nodes watched (LARP_NODE_WAIT_S)");
+    tracing::info!(calls, seconds = patience, "hook: sleeps on motion tasks' nodes watched (BWCOMPAT_NODE_WAIT_S)");
 }
 
 #[cfg(test)]

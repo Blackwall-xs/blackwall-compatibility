@@ -515,7 +515,7 @@ fn every_level_of_the_menu_is_taken() {
     let (plain, usual) = (read(&gpu, &picture, size), works(&feature).expect("a picture"));
     println!("as it was: {:.2} from the picture; the same again: {:.2}", far(&plain, &usual), far(&usual, &works(&feature).unwrap()));
     for of in of_levels {
-        let row = larp_game::settings::SETTINGS.iter().find(|s| s.target == larp_game::settings::Target::NrLevel(of)).unwrap();
+        let row = bwcompat_game::settings::SETTINGS.iter().find(|s| s.target == bwcompat_game::settings::Target::NrLevel(of)).unwrap();
         let mut told = Vec::new();
         for choice in row.choices {
             ask_level(of, Some(choice.value as f32));

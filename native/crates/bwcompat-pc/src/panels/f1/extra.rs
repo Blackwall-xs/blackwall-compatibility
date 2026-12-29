@@ -56,7 +56,7 @@ const SHOWN_HIDDEN: &[(&str, &str)] = &[("1", "look.value.shown"), ("0", "look.v
 /// Darner's stages of a renderer switch (F1 > Advanced): 2 first, its default.
 const STAGES: &[(&str, &str)] = &[("2", "2"), ("1", "1"), ("0", "look.advanced.stage_off")];
 
-/// MAP KEY SPEED's values (`LARP_KEY_STICK_MENU`): the default (1, as in Blackwall Compatibility) first.
+/// MAP KEY SPEED's values (`BWCOMPAT_KEY_STICK_MENU`): the default (1, as in Blackwall Compatibility) first.
 pub const MAP_KEY_SPEEDS: &[(&str, &str)] = &[
     ("", "look.map_key_speed.full"),
     ("0.25", "0.25"),
@@ -139,7 +139,7 @@ const MIP_BIASES: &[(&str, &str)] = &[
 
 /// Darner's SCREEN EFFECTS rows: the effect shown (`1`) or left out (`0`,
 /// as Darner's play defaults have each); `darner run` sets the effect's
-/// `LARP_NO_...` switch from it.
+/// `BWCOMPAT_NO_...` switch from it.
 const EFFECT: &[(&str, &str)] = &[("0", "menu.choice.off"), ("1", "menu.choice.on")];
 
 /// The row of the outputs, of which [`values`] says how many there are.
@@ -166,15 +166,15 @@ pub(super) const STARTS: &[Start] = &[
         key: "vehicle_auto_center",
         store: Store::Controls,
         values: &[("1", "menu.choice.on"), ("auto", "menu.choice.auto"), ("0", "menu.choice.off")],
-        first: Some("LARP_VEHICLE_AUTO_CENTER"),
+        first: Some("BWCOMPAT_VEHICLE_AUTO_CENTER"),
     },
     Start {
         key: "sensitivity",
         store: Store::Controls,
         values: &[("1", "1"), ("0.25", "0.25"), ("0.5", "0.5"), ("0.75", "0.75"), ("1.25", "1.25"), ("1.5", "1.5"), ("2", "2"), ("3", "3")],
-        first: Some("LARP_MOUSE_SENS"),
+        first: Some("BWCOMPAT_MOUSE_SENS"),
     },
-    Start { key: "invert_y", store: Store::Controls, values: OFF_ON, first: Some("LARP_MOUSE_INVERT_Y") },
+    Start { key: "invert_y", store: Store::Controls, values: OFF_ON, first: Some("BWCOMPAT_MOUSE_INVERT_Y") },
     // KEY PRESS STRENGTH (live, kept in `controls.ini`): how hard keys press LT and RT.
     Start { key: "lt_strength", store: Store::Controls, values: KEY_STRENGTHS, first: None },
     Start { key: "rt_strength", store: Store::Controls, values: KEY_STRENGTHS, first: None },
@@ -190,14 +190,14 @@ pub(super) const STARTS: &[Start] = &[
     Start { key: "vibration_damage", store: Store::Controls, values: ON_OFF, first: None },
     Start { key: "vibration_crashes", store: Store::Controls, values: ON_OFF, first: None },
     Start { key: "vibration_landings", store: Store::Controls, values: ON_OFF, first: None },
-    Start { key: "wheel_invert", store: Store::Controls, values: OFF_ON, first: Some("LARP_WHEEL_SCROLL_INVERT") },
+    Start { key: "wheel_invert", store: Store::Controls, values: OFF_ON, first: Some("BWCOMPAT_WHEEL_SCROLL_INVERT") },
     // No stick acceleration for mouse (live): `crate::mousehook::linearlook`.
-    Start { key: "mouse_linear_look", store: Store::Controls, values: ON_OFF, first: Some("LARP_MOUSE_LINEAR_LOOK") },
+    Start { key: "mouse_linear_look", store: Store::Controls, values: ON_OFF, first: Some("BWCOMPAT_MOUSE_LINEAR_LOOK") },
     Start {
         key: "lmb_melee",
         store: Store::Controls,
         values: &[("0", "menu.choice.off"), ("b", "B"), ("x", "X"), ("1", "X + RT")],
-        first: Some("LARP_LMB_MELEE"),
+        first: Some("BWCOMPAT_LMB_MELEE"),
     },
     Start {
         key: "controls",
@@ -210,19 +210,19 @@ pub(super) const STARTS: &[Start] = &[
             // beside XInput's and their prompts (`darner run`).
             ("dualsense", "look.controls.dualsense"),
         ],
-        first: Some("LARP_CONTROLS"),
+        first: Some("BWCOMPAT_CONTROLS"),
     },
     Start {
         key: "prompts",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("xbox", "Xbox"), ("playstation", "PlayStation"), ("keys", "look.prompts.keys")],
-        first: Some("LARP_PROMPTS"),
+        first: Some("BWCOMPAT_PROMPTS"),
     },
     Start {
         key: "ds_triggers",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("1", "menu.choice.on"), ("0", "menu.choice.off")],
-        first: Some("LARP_DS_TRIGGERS"),
+        first: Some("BWCOMPAT_DS_TRIGGERS"),
     },
     Start {
         key: "ds_trigger_strength",
@@ -233,7 +233,7 @@ pub(super) const STARTS: &[Start] = &[
             ("weak", "look.intensity.weak"),
             ("off", "menu.choice.off"),
         ],
-        first: Some("LARP_DS_TRIGGER_STRENGTH"),
+        first: Some("BWCOMPAT_DS_TRIGGER_STRENGTH"),
     },
     Start {
         key: "ds_trigger_strength_left",
@@ -245,7 +245,7 @@ pub(super) const STARTS: &[Start] = &[
             ("weak", "look.intensity.weak"),
             ("off", "menu.choice.off"),
         ],
-        first: Some("LARP_DS_TRIGGER_STRENGTH_LEFT"),
+        first: Some("BWCOMPAT_DS_TRIGGER_STRENGTH_LEFT"),
     },
     Start {
         key: "ds_trigger_strength_right",
@@ -257,7 +257,7 @@ pub(super) const STARTS: &[Start] = &[
             ("weak", "look.intensity.weak"),
             ("off", "menu.choice.off"),
         ],
-        first: Some("LARP_DS_TRIGGER_STRENGTH_RIGHT"),
+        first: Some("BWCOMPAT_DS_TRIGGER_STRENGTH_RIGHT"),
     },
     Start {
         key: "ds_lightbar",
@@ -271,13 +271,13 @@ pub(super) const STARTS: &[Start] = &[
             ("magenta", "look.lightbar.magenta"),
             ("white", "look.lightbar.white"),
         ],
-        first: Some("LARP_DS_LIGHTBAR"),
+        first: Some("BWCOMPAT_DS_LIGHTBAR"),
     },
     Start {
         key: "ds_haptics",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("1", "menu.choice.on"), ("0", "menu.choice.off")],
-        first: Some("LARP_DS_HAPTICS"),
+        first: Some("BWCOMPAT_DS_HAPTICS"),
     },
     Start {
         key: "haptics_gain",
@@ -291,7 +291,7 @@ pub(super) const STARTS: &[Start] = &[
             ("12", "+12 dB"),
             ("14", "+14 dB"),
         ],
-        first: Some("LARP_HAPTICS_GAIN_DB"),
+        first: Some("BWCOMPAT_HAPTICS_GAIN_DB"),
     },
     // The controller as GIN TONIC AMERICA / VODKA 0.9.2 play it (bwcompat_input::gin_feel, touchpad, ps5_trigger, frame).
     Start {
@@ -304,13 +304,13 @@ pub(super) const STARTS: &[Start] = &[
             ("high", "look.boost.high"),
             ("max", "look.boost.max"),
         ],
-        first: Some("LARP_HAPTICS_BOOST"),
+        first: Some("BWCOMPAT_HAPTICS_BOOST"),
     },
     Start {
         key: "ds_trigger_boost",
         store: Store::Menu,
         values: &[("0", "10 (PS5)"), ("12", "12"), ("15", "15"), ("18", "18"), ("20", "20 (max)")],
-        first: Some("LARP_DS_TRIGGER_BOOST"),
+        first: Some("BWCOMPAT_DS_TRIGGER_BOOST"),
     },
     Start {
         key: "ds_touchpad",
@@ -321,30 +321,30 @@ pub(super) const STARTS: &[Start] = &[
             ("swipes", "look.touchpad.swipes"),
             ("off", "menu.choice.off"),
         ],
-        first: Some("LARP_DS_TOUCHPAD"),
+        first: Some("BWCOMPAT_DS_TOUCHPAD"),
     },
     Start {
         key: "ds_touch_speed",
         store: Store::Menu,
         values: &[("1", "1x"), ("0.5", "0.5x"), ("0.75", "0.75x"), ("1.5", "1.5x"), ("2", "2x"), ("3", "3x")],
-        first: Some("LARP_DS_TOUCH_SPEED"),
+        first: Some("BWCOMPAT_DS_TOUCH_SPEED"),
     },
-    Start { key: "pad_background", store: Store::Menu, values: OFF_ON, first: Some("LARP_PAD_BACKGROUND") },
-    Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("LARP_MFG_UNLOCKER") },
+    Start { key: "pad_background", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_PAD_BACKGROUND") },
+    Start { key: "mfg_unlocker", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_MFG_UNLOCKER") },
     // Automatic tries Streamline where available. Keep an explicit NGX choice as "bwcompat" (see share).
     Start {
         key: "fg_backend",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("bwcompat", "look.fg_backend.bwcompat"), ("streamline", "Streamline")],
-        first: Some("LARP_FG_BACKEND"),
+        first: Some("BWCOMPAT_FG_BACKEND"),
     },
     Start {
         key: "perf_overlay",
         store: Store::Menu,
         values: &[("0", "menu.choice.off"), ("mini", "look.perf.small"), ("1", "look.perf.medium")],
-        first: Some("LARP_PERF_OVERLAY"),
+        first: Some("BWCOMPAT_PERF_OVERLAY"),
     },
-    Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("LARP_NO_ADVISOR") },
+    Start { key: "advisor", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_NO_ADVISOR") },
     Start {
         key: "panel_shown",
         store: Store::Menu,
@@ -355,7 +355,7 @@ pub(super) const STARTS: &[Start] = &[
         key: "panel_scale",
         store: Store::Menu,
         values: &[("75", "75%"), ("100", "100%"), ("125", "125%"), ("150", "150%"), ("200", "200%")],
-        first: Some("LARP_PANEL_SCALE"),
+        first: Some("BWCOMPAT_PANEL_SCALE"),
     },
     Start {
         key: "panel_corner",
@@ -366,79 +366,79 @@ pub(super) const STARTS: &[Start] = &[
             ("bottom-left", "look.corner.bottom_left"),
             ("bottom-right", "look.corner.bottom_right"),
         ],
-        first: Some("LARP_PANEL_CORNER"),
+        first: Some("BWCOMPAT_PANEL_CORNER"),
     },
     Start {
         key: "panel_opacity",
         store: Store::Menu,
         values: &[("80", "80%"), ("30", "30%"), ("50", "50%"), ("65", "65%"), ("90", "90%"), ("100", "100%")],
-        first: Some("LARP_PANEL_OPACITY"),
+        first: Some("BWCOMPAT_PANEL_OPACITY"),
     },
     Start {
         key: "panel_color",
         store: Store::Menu,
         values: &[("black", "look.color.black"), ("plum", "look.color.plum"), ("graphite", "look.color.graphite"), ("navy", "look.color.navy"), ("petrol", "look.color.petrol"), ("forest", "look.color.forest"), ("wine", "look.color.wine"), ("violet", "look.color.violet"), ("brown", "look.color.brown"), ("midnight", "look.color.midnight")],
-        first: Some("LARP_PANEL_COLOR"),
+        first: Some("BWCOMPAT_PANEL_COLOR"),
     },
-    Start { key: "panel_small_detail", store: Store::Menu, values: ON_OFF, first: Some("LARP_PANEL_SMALL_DETAIL") },
+    Start { key: "panel_small_detail", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_PANEL_SMALL_DETAIL") },
     Start {
         key: "display_mode",
         store: Store::Menu,
         values: &[("windowed", "look.display.windowed"), ("borderless", "look.display.borderless")],
-        first: Some("LARP_DISPLAY_MODE"),
+        first: Some("BWCOMPAT_DISPLAY_MODE"),
     },
-    Start { key: "stretch", store: Store::Menu, values: OFF_ON, first: Some("LARP_STRETCH") },
+    Start { key: "stretch", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_STRETCH") },
     // F1 > Display and info > Output: the black bars beside the pause menu and map on a wide
     // output (`crate::panels::f1::base::gpu::planes`), at once.
-    Start { key: "pause_bars", store: Store::Menu, values: ON_OFF, first: Some("LARP_PAUSE_BARS") },
+    Start { key: "pause_bars", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_PAUSE_BARS") },
     // The title's own bars above and below cutscenes (`crate::mousehook::cutscene_bars_tick`).
-    Start { key: "cutscene_bars", store: Store::Menu, values: ON_OFF, first: Some("LARP_CUTSCENE_BARS") },
+    Start { key: "cutscene_bars", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_CUTSCENE_BARS") },
     // Darner F1 rows whose code the base already has.
     Start {
         key: "dlss_preset",
         store: Store::Menu,
         values: &[("default", "look.dlss_preset.default"), ("k", "K"), ("j", "J"), ("m", "M"), ("l", "L")],
-        first: Some("LARP_DLSS_PRESET"),
+        first: Some("BWCOMPAT_DLSS_PRESET"),
     },
-    Start { key: "hdr", store: Store::Menu, values: &[("0", "menu.choice.off"), ("1", "HDR10"), ("2", "RenoDX HDR")], first: Some("LARP_HDR") },
+    Start { key: "hdr", store: Store::Menu, values: &[("0", "menu.choice.off"), ("1", "HDR10"), ("2", "RenoDX HDR")], first: Some("BWCOMPAT_HDR") },
     // F1 > Display and info > Output: HDR's paper white (menus and HUD) and peak brightness,
-    // `LARP_HDR_PAPER_WHITE` (at once, a setting of settings.ini) / `LARP_HDR_MAX_NITS` (from the next start).
+    // `BWCOMPAT_HDR_PAPER_WHITE` (at once, a setting of settings.ini) / `BWCOMPAT_HDR_MAX_NITS` (from the next start).
     Start {
         key: "hdr_paper_white",
         store: Store::Menu,
         values: &[("150", "look.nits.150"), ("80", "look.nits.80"), ("100", "look.nits.100"), ("203", "203"), ("250", "look.nits.250"), ("300", "look.nits.300"), ("400", "look.nits.400"), ("500", "look.nits.500")],
-        first: Some("LARP_HDR_PAPER_WHITE"),
+        first: Some("BWCOMPAT_HDR_PAPER_WHITE"),
     },
     Start {
         key: "hdr_max_nits",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("400", "look.nits.400"), ("600", "look.nits.600"), ("800", "look.nits.800"), ("1000", "look.nits.1000"), ("1500", "look.nits.1500"), ("2000", "look.nits.2000"), ("4000", "look.nits.4000")],
-        first: Some("LARP_HDR_MAX_NITS"),
+        first: Some("BWCOMPAT_HDR_MAX_NITS"),
     },
     // ReBAR: card memory the CPU writes straight into (`GPU_UPLOAD` heaps or
     // NVAPI CPU-visible memory). On by default (owner 2026-12-16).
-    Start { key: "rebar", store: Store::Menu, values: ON_OFF, first: Some("LARP_GPU_UPLOAD") },
+    Start { key: "rebar", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_GPU_UPLOAD") },
     // Reverse ReBAR: past a line under the budget, memory goes to the PC's (`crate::panels::f1::base::gpu::rrb`). Off by
     // default; for cards well under 8 GB, holding the card under its budget (owner 2026-12-21).
-    Start { key: "rrb", store: Store::Menu, values: OFF_ON, first: Some("LARP_RRB") },
+    Start { key: "rrb", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_RRB") },
     Start {
         key: "skip_intro",
         store: Store::Menu,
         values: &[("0", "menu.choice.off"), ("1", "look.skip_intro.once"), ("all", "look.skip_intro.all")],
-        first: Some("LARP_SKIP_BINK"),
+        first: Some("BWCOMPAT_SKIP_BINK"),
     },
     Start {
         key: "dark_title",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("1", "menu.choice.on"), ("0", "menu.choice.off")],
-        first: Some("LARP_DARK_TITLE"),
+        first: Some("BWCOMPAT_DARK_TITLE"),
     },
-    Start { key: "map_drag_invert", store: Store::Menu, values: OFF_ON, first: Some("LARP_MAP_DRAG_INVERT") },
+    Start { key: "map_drag_invert", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_MAP_DRAG_INVERT") },
     Start {
         key: "dualsense",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("1", "menu.choice.on"), ("0", "menu.choice.off")],
-        first: Some("LARP_DUALSENSE"),
+        first: Some("BWCOMPAT_DUALSENSE"),
     },
     Start {
         key: "stream_budget",
@@ -464,20 +464,20 @@ pub(super) const STARTS: &[Start] = &[
     // Darner's F1 > Memory rows (CARRY.md row 2 and the Memory tab). Each
     // keeps Darner's variable and default; `apps/darner` `run::menu_choices`
     // hands a kept value on. Rows in [`NOT_IN_BUILD`] are shown dimmed.
-    Start { key: "wc_no_back", store: Store::Menu, values: ON_OFF, first: Some("LARP_WC_NO_BACK") },
+    Start { key: "wc_no_back", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_WC_NO_BACK") },
     Start {
         key: "inplace_view",
         store: Store::Menu,
         values: &[("0", "look.inplace_view.off"), ("1", "look.inplace_view.part"), ("2", "look.inplace_view.buffers")],
-        first: Some("LARP_INPLACE_VIEW"),
+        first: Some("BWCOMPAT_INPLACE_VIEW"),
     },
-    Start { key: "soft_views", store: Store::Menu, values: ON_OFF, first: Some("LARP_SOFT_VIEWS") },
-    Start { key: "texture_no_wait", store: Store::Menu, values: ON_OFF, first: Some("LARP_TEXTURE_NO_WAIT") },
+    Start { key: "soft_views", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_SOFT_VIEWS") },
+    Start { key: "texture_no_wait", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_TEXTURE_NO_WAIT") },
     Start {
         key: "texture_pass_budget",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("8", "8 ms"), ("16", "16 ms")],
-        first: Some("LARP_TEXSPK_PASS_MS"),
+        first: Some("BWCOMPAT_TEXSPK_PASS_MS"),
     },
     Start {
         key: "ram_trim",
@@ -488,141 +488,141 @@ pub(super) const STARTS: &[Start] = &[
             ("whole", "look.ram_trim.whole"),
             ("off", "menu.choice.off"),
         ],
-        first: Some("LARP_RAM_TRIM"),
+        first: Some("BWCOMPAT_RAM_TRIM"),
     },
-    Start { key: "pipeline_release", store: Store::Menu, values: ON_OFF, first: Some("LARP_PIPELINE_RELEASE") },
-    Start { key: "audio_heap_lock", store: Store::Menu, values: OFF_ON, first: Some("LARP_AUDIO_HEAP_LOCK") },
+    Start { key: "pipeline_release", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_PIPELINE_RELEASE") },
+    Start { key: "audio_heap_lock", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_AUDIO_HEAP_LOCK") },
     // Darner's PRECOMPILE WORKERS (Tools): the workers of the next shader preload
-    // (`darner preload`, `LARP_PRELOAD_JOBS`); auto is each step's own default.
+    // (`darner preload`, `BWCOMPAT_PRELOAD_JOBS`); auto is each step's own default.
     // Which program the game is at the next start: this one, or the console's in Darner. `darner` reads it before anything else.
     Start {
         key: "engine",
         store: Store::Menu,
         values: &[("native", "look.start.engine.native"), ("classic", "look.start.engine.classic")],
-        first: Some("LARP_ENGINE"),
+        first: Some("BWCOMPAT_ENGINE"),
     },
-    Start { key: "preload_workers", store: Store::Menu, values: PRELOAD_WORKERS, first: Some("LARP_PRELOAD_JOBS") },
+    Start { key: "preload_workers", store: Store::Menu, values: PRELOAD_WORKERS, first: Some("BWCOMPAT_PRELOAD_JOBS") },
     // Darner's F1 Lighting rows and its ray tracing rows (`super::lighting`).
-    Start { key: "light_estimate", store: Store::Menu, values: super::lighting::LIGHT_ESTIMATE, first: Some("LARP_AMBIENT") },
-    Start { key: "shadow_lift", store: Store::Menu, values: super::lighting::SHADOW_LIFT, first: Some("LARP_SHADOW_LIFT") },
-    Start { key: "neutral_probe", store: Store::Menu, values: super::lighting::NEUTRAL_PROBE, first: Some("LARP_PROBE_NEUTRAL") },
-    Start { key: "reflection_estimate", store: Store::Menu, values: OFF_ON, first: Some("LARP_AMBIENT_SPECULAR") },
-    Start { key: "fog_cap", store: Store::Menu, values: super::lighting::FOG_CAP, first: Some("LARP_AMBIENT_AIR") },
-    Start { key: "water_light", store: Store::Menu, values: ON_OFF, first: Some("LARP_WATER_LIGHT") },
-    Start { key: "leave_out", store: Store::Menu, values: super::lighting::LEAVE_OUT, first: Some("LARP_LEAVE_OUT") },
-    Start { key: "distant_rt_shadows", store: Store::Menu, values: ON_OFF, first: Some("LARP_DISTANT_RT_SHADOWS") },
+    Start { key: "light_estimate", store: Store::Menu, values: super::lighting::LIGHT_ESTIMATE, first: Some("BWCOMPAT_AMBIENT") },
+    Start { key: "shadow_lift", store: Store::Menu, values: super::lighting::SHADOW_LIFT, first: Some("BWCOMPAT_SHADOW_LIFT") },
+    Start { key: "neutral_probe", store: Store::Menu, values: super::lighting::NEUTRAL_PROBE, first: Some("BWCOMPAT_PROBE_NEUTRAL") },
+    Start { key: "reflection_estimate", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_AMBIENT_SPECULAR") },
+    Start { key: "fog_cap", store: Store::Menu, values: super::lighting::FOG_CAP, first: Some("BWCOMPAT_AMBIENT_AIR") },
+    Start { key: "water_light", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_WATER_LIGHT") },
+    Start { key: "leave_out", store: Store::Menu, values: super::lighting::LEAVE_OUT, first: Some("BWCOMPAT_LEAVE_OUT") },
+    Start { key: "distant_rt_shadows", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_DISTANT_RT_SHADOWS") },
     Start { key: "repainted_textures", store: Store::Menu, values: super::lighting::REPAINTED, first: None },
-    Start { key: "chroma_scrub", store: Store::Menu, values: OFF_ON, first: Some("LARP_AMBIENT_CHROMA_SCRUB") },
-    Start { key: "mirror_light", store: Store::Menu, values: super::lighting::MIRROR_LIGHT, first: Some("LARP_MIRROR_AMBIENT") },
-    Start { key: "ray_tracing", store: Store::Menu, values: super::lighting::RAY_TRACING, first: Some("LARP_MENU_RT") },
+    Start { key: "chroma_scrub", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_AMBIENT_CHROMA_SCRUB") },
+    Start { key: "mirror_light", store: Store::Menu, values: super::lighting::MIRROR_LIGHT, first: Some("BWCOMPAT_MIRROR_AMBIENT") },
+    Start { key: "ray_tracing", store: Store::Menu, values: super::lighting::RAY_TRACING, first: Some("BWCOMPAT_MENU_RT") },
     Start { key: "hw_rt_host", store: Store::Menu, values: super::lighting::HW_RT_HOST, first: None },
     Start { key: "hw_rt_positions", store: Store::Menu, values: super::lighting::HW_RT_POSITIONS, first: None },
     Start { key: "hw_rt_compact", store: Store::Menu, values: super::lighting::HW_RT_COMPACT, first: None },
     // Darner's F1 > Frame generation and Display and info rows the base had not
     // (`darner run` sets their variables: `apps/darner/src/display_rows.rs`).
-    Start { key: "fsr4_int8", store: Store::Menu, values: OFF_ON, first: Some("LARP_FSR4_INT8") },
-    Start { key: "movie_gate", store: Store::Menu, values: OFF_ON, first: Some("LARP_MOVIE_GATE") },
-    Start { key: "cutscene_gate", store: Store::Menu, values: OFF_ON, first: Some("LARP_CUTSCENE_GATE") },
-    Start { key: "force_mfg_rtx40", store: Store::Menu, values: OFF_ON, first: Some("LARP_FORCE_MFG_RTX40") },
-    Start { key: "what_limits_fps", store: Store::Menu, values: OFF_ON, first: Some("LARP_ADVISOR") },
-    Start { key: "fps_line", store: Store::Menu, values: OFF_ON, first: Some("LARP_FPS_LINE") },
-    // Darner's Stats rows: what the panel (F3) shows, at once (`LARP_PANEL_*`).
+    Start { key: "fsr4_int8", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_FSR4_INT8") },
+    Start { key: "movie_gate", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_MOVIE_GATE") },
+    Start { key: "cutscene_gate", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_CUTSCENE_GATE") },
+    Start { key: "force_mfg_rtx40", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_FORCE_MFG_RTX40") },
+    Start { key: "what_limits_fps", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_ADVISOR") },
+    Start { key: "fps_line", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_FPS_LINE") },
+    // Darner's Stats rows: what the panel (F3) shows, at once (`BWCOMPAT_PANEL_*`).
     Start {
         key: "stats_see",
         store: Store::Menu,
         values: &[("", "look.stats_see.default"), ("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%")],
-        first: Some("LARP_PANEL_SEE"),
+        first: Some("BWCOMPAT_PANEL_SEE"),
     },
-    Start { key: "stats_fps", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_FPS") },
-    Start { key: "stats_game", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_GAME") },
-    Start { key: "stats_picture", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_PICTURE") },
-    Start { key: "stats_gpu", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_GPU") },
-    Start { key: "stats_gpu_temp", store: Store::Menu, values: OFF_ON, first: Some("LARP_PANEL_GPU_TEMP") },
-    Start { key: "stats_memory", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_MEMORY") },
-    Start { key: "stats_cpu", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_CPU") },
-    Start { key: "stats_specs", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_SPECS") },
-    Start { key: "stats_graphs", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("LARP_PANEL_GRAPHS") },
-    Start { key: "stats_cost", store: Store::Menu, values: OFF_ON, first: Some("LARP_PANEL_COST") },
-    Start { key: "tearing", store: Store::Menu, values: ON_OFF, first: Some("LARP_TEARING") },
+    Start { key: "stats_fps", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_FPS") },
+    Start { key: "stats_game", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_GAME") },
+    Start { key: "stats_picture", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_PICTURE") },
+    Start { key: "stats_gpu", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_GPU") },
+    Start { key: "stats_gpu_temp", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_PANEL_GPU_TEMP") },
+    Start { key: "stats_memory", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_MEMORY") },
+    Start { key: "stats_cpu", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_CPU") },
+    Start { key: "stats_specs", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_SPECS") },
+    Start { key: "stats_graphs", store: Store::Menu, values: SHOWN_HIDDEN, first: Some("BWCOMPAT_PANEL_GRAPHS") },
+    Start { key: "stats_cost", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_PANEL_COST") },
+    Start { key: "tearing", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_TEARING") },
     Start {
         key: "pace",
         store: Store::Menu,
         values: &[("0", "menu.choice.off"), ("auto", "menu.choice.auto"), ("1", "look.pace.1"), ("2", "look.pace.2"), ("4", "look.pace.4")],
-        first: Some("LARP_PACE"),
+        first: Some("BWCOMPAT_PACE"),
     },
-    Start { key: "keep_awake", store: Store::Menu, values: ON_OFF, first: Some("LARP_KEEP_AWAKE") },
+    Start { key: "keep_awake", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_KEEP_AWAKE") },
     // F1 > Display and info > Power: the render and recording threads held at highest
     // priority (`crate::panels::f1::base::modules::recordside`); off by default (it can starve the sound threads).
-    Start { key: "record_side", store: Store::Menu, values: OFF_ON, first: Some("LARP_RECORD_SIDE") },
+    Start { key: "record_side", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_RECORD_SIDE") },
     // F1 > Display and info > Achievements: off, none are kept or shown
     // (`crate::panels::f1::base::achievements::enabled`), from the next start.
-    Start { key: "achievements", store: Store::Menu, values: OFF_ON, first: Some("LARP_ACHIEVEMENTS") },
+    Start { key: "achievements", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_ACHIEVEMENTS") },
     // F1 > Display and info > Screenshots: where the screenshot key saves
     // (`crate::panels::f1::base::modules::display`, read at each shot).
     Start {
         key: "screenshot_folder",
         store: Store::Menu,
         values: &[("bwcompat", "look.shot_folder.bwcompat"), ("pictures", "look.shot_folder.pictures"), ("captures", "look.shot_folder.captures")],
-        first: Some("LARP_SCREENSHOT_DIR"),
+        first: Some("BWCOMPAT_SCREENSHOT_DIR"),
     },
     Start {
         key: "pause_idle",
         store: Store::Menu,
         values: &[("0", "menu.choice.off"), ("60", "look.pause_idle.60"), ("300", "look.pause_idle.300")],
-        first: Some("LARP_PAUSE_IDLE_SECS"),
+        first: Some("BWCOMPAT_PAUSE_IDLE_SECS"),
     },
-    Start { key: "skip_start", store: Store::Menu, values: OFF_ON, first: Some("LARP_SKIP_START") },
+    Start { key: "skip_start", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_SKIP_START") },
     Start {
         key: "dsp_gain",
         store: Store::Menu,
         values: &[("1", "look.dsp_gain.default"), ("1.5", "1.5"), ("2", "2"), ("3", "3"), ("4", "4")],
-        first: Some("LARP_DSP_GAIN"),
+        first: Some("BWCOMPAT_DSP_GAIN"),
     },
     // The Sound page of COROQ 1.5.1 (rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U, GPL-3.0-or-later). The outputs are those the PC has: `values`.
-    Start { key: OUTPUTS, store: Store::Menu, values: AUDIO_DEVICES, first: Some("LARP_AUDIO_DEVICE") },
-    Start { key: "audio_volume", store: Store::Menu, values: VOLUMES, first: Some("LARP_AUDIO_VOLUME") },
-    Start { key: "audio_mute_background", store: Store::Menu, values: OFF_ON, first: Some("LARP_AUDIO_MUTE_BACKGROUND") },
+    Start { key: OUTPUTS, store: Store::Menu, values: AUDIO_DEVICES, first: Some("BWCOMPAT_AUDIO_DEVICE") },
+    Start { key: "audio_volume", store: Store::Menu, values: VOLUMES, first: Some("BWCOMPAT_AUDIO_VOLUME") },
+    Start { key: "audio_mute_background", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_AUDIO_MUTE_BACKGROUND") },
     Start {
         key: "audio_speakers",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("stereo", "look.audio.stereo"), ("5.1", "5.1"), ("7.1", "7.1")],
-        first: Some("LARP_AUDIO_SPEAKERS"),
+        first: Some("BWCOMPAT_AUDIO_SPEAKERS"),
     },
     Start {
         key: "audio_latency",
         store: Store::Menu,
         values: &[("auto", "menu.choice.auto"), ("low", "look.audio.latency.low"), ("safe", "look.audio.latency.safe")],
-        first: Some("LARP_AUDIO_LATENCY"),
+        first: Some("BWCOMPAT_AUDIO_LATENCY"),
     },
     Start {
         key: "audio_cores",
         store: Store::Menu,
         values: &[("fast", "look.audio.cores.fast"), ("primary", "look.audio.cores.primary"), ("all", "look.audio.cores.all")],
-        first: Some("LARP_AUDIO_CORES"),
+        first: Some("BWCOMPAT_AUDIO_CORES"),
     },
-    Start { key: "audio_realtime", store: Store::Menu, values: OFF_ON, first: Some("LARP_AUDIO_REALTIME") },
+    Start { key: "audio_realtime", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_AUDIO_REALTIME") },
     // Darner's Controls rows (its F1 menu): MOUSE CAPTURE, DIRECT MOUSE AIM,
     // MAP KEY SPEED (live), ENGLISH KEYBOARD, OTHER CONTROLLERS and STADIA
     // CONTROLLER. `darner run` hands each to the next start as its variable.
-    Start { key: "mouse_capture", store: Store::Menu, values: ON_OFF, first: Some("LARP_MOUSE_CAPTURE") },
-    Start { key: "menu_mouse", store: Store::Menu, values: ON_OFF, first: Some("LARP_MENU_MOUSE") },
+    Start { key: "mouse_capture", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_MOUSE_CAPTURE") },
+    Start { key: "menu_mouse", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_MENU_MOUSE") },
     // F1 as a box in the middle, or a column down the left edge (anth_iv, 12-17).
-    Start { key: "menu_layout", store: Store::Menu, values: &[("middle", "look.menu_layout.middle"), ("left", "look.menu_layout.left"), ("right", "look.menu_layout.right")], first: Some("LARP_MENU_LAYOUT") },
-    Start { key: "menu_graphs", store: Store::Menu, values: ON_OFF, first: Some("LARP_MENU_GRAPHS") },
-    Start { key: "bindings_only", store: Store::Menu, values: OFF_ON, first: Some("LARP_BINDINGS_ONLY") },
-    Start { key: "wheel_hold", store: Store::Menu, values: OFF_ON, first: Some("LARP_WHEEL_HOLD") },
+    Start { key: "menu_layout", store: Store::Menu, values: &[("middle", "look.menu_layout.middle"), ("left", "look.menu_layout.left"), ("right", "look.menu_layout.right")], first: Some("BWCOMPAT_MENU_LAYOUT") },
+    Start { key: "menu_graphs", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_MENU_GRAPHS") },
+    Start { key: "bindings_only", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_BINDINGS_ONLY") },
+    Start { key: "wheel_hold", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_WHEEL_HOLD") },
     Start { key: "wheel_sensitivity", store: Store::Menu,
         values: &[("0.008", "0.008"), ("0.004", "0.004"), ("0.012", "0.012"), ("0.016", "0.016"), ("0.024", "0.024")],
-        first: Some("LARP_WHEEL_SENS") },
+        first: Some("BWCOMPAT_WHEEL_SENS") },
     Start { key: "map_drag_sensitivity", store: Store::Menu,
         values: &[("2.5", "2.5"), ("0.5", "0.5"), ("1", "1"), ("5", "5"), ("10", "10")],
-        first: Some("LARP_MAP_DRAG_SENS") },
-    Start { key: "native_mouse", store: Store::Menu, values: ON_OFF, first: Some("LARP_NATIVE_MOUSE") },
-    Start { key: "map_key_speed", store: Store::Menu, values: MAP_KEY_SPEEDS, first: Some("LARP_KEY_STICK_MENU") },
-    Start { key: "english_keyboard", store: Store::Menu, values: OFF_ON, first: Some("LARP_IME_ENGLISH") },
-    Start { key: "game_keyboard", store: Store::Menu, values: ON_OFF, first: Some("LARP_GAME_KEYBOARD") },
-    Start { key: "generic_pads", store: Store::Menu, values: ON_OFF, first: Some("LARP_GENERIC_PADS") },
-    Start { key: "hid_pads", store: Store::Menu, values: ON_OFF, first: Some("LARP_HID_PADS") },
+        first: Some("BWCOMPAT_MAP_DRAG_SENS") },
+    Start { key: "native_mouse", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_NATIVE_MOUSE") },
+    Start { key: "map_key_speed", store: Store::Menu, values: MAP_KEY_SPEEDS, first: Some("BWCOMPAT_KEY_STICK_MENU") },
+    Start { key: "english_keyboard", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_IME_ENGLISH") },
+    Start { key: "game_keyboard", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_GAME_KEYBOARD") },
+    Start { key: "generic_pads", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_GENERIC_PADS") },
+    Start { key: "hid_pads", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_HID_PADS") },
     // Darner's Picture rows (`super::picture`).
     Start { key: "picture_preset", store: Store::Menu, values: PICTURE_PRESETS, first: None },
     Start {
@@ -635,7 +635,7 @@ pub(super) const STARTS: &[Start] = &[
             ("32:9", "32:9 (5120 × 1440)"),
             ("4:3", "4:3 (1920 × 1440)"),
         ],
-        first: Some("LARP_ASPECT"),
+        first: Some("BWCOMPAT_ASPECT"),
     },
     // Supersampling (`crate::panels::f1::base::core::supersample`): the title's output at the Resolution times the
     // factor, filtered down to the window at the present.
@@ -643,7 +643,7 @@ pub(super) const STARTS: &[Start] = &[
         key: "supersampling",
         store: Store::Menu,
         values: &[("0", "menu.choice.off"), ("1.25", "1.25x"), ("1.5", "1.5x"), ("2", "2x")],
-        first: Some("LARP_SUPERSAMPLING"),
+        first: Some("BWCOMPAT_SUPERSAMPLING"),
     },
     Start {
         key: "adapter",
@@ -655,33 +655,33 @@ pub(super) const STARTS: &[Start] = &[
             ("#3", "look.start.adapter.card3"),
             ("#4", "look.start.adapter.card4"),
         ],
-        first: Some("LARP_ADAPTER"),
+        first: Some("BWCOMPAT_ADAPTER"),
     },
     Start {
         key: "sharpener",
         store: Store::Menu,
         values: &[("rcas", "RCAS"), ("cas", "CAS")],
-        first: Some("LARP_SHARPENER"),
+        first: Some("BWCOMPAT_SHARPENER"),
     },
-    Start { key: "mip_bias", store: Store::Menu, values: MIP_BIASES, first: Some("LARP_MIP_BIAS") },
+    Start { key: "mip_bias", store: Store::Menu, values: MIP_BIASES, first: Some("BWCOMPAT_MIP_BIAS") },
     Start {
         key: "aniso",
         store: Store::Menu,
         // (The first is what this renderer does by itself.)
         values: &[("16", "16x"), ("8", "8x"), ("4", "4x"), ("2", "2x"), ("0", "menu.choice.off")],
-        first: Some("LARP_ANISO"),
+        first: Some("BWCOMPAT_ANISO"),
     },
     // Darner's Screen effects rows (`darner_loader::title_patch`, `darner_loader::weather`,
     // `darner_shader::emit` postfx).
-    Start { key: "vignette", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_VIGNETTE") },
-    Start { key: "aim_vignette", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_AIM_VIGNETTE") },
+    Start { key: "vignette", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_VIGNETTE") },
+    Start { key: "aim_vignette", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_AIM_VIGNETTE") },
     Start {
         key: "darkening_strength",
         store: Store::Menu,
         // Follow the exact percentage saved by the F10 slider while retaining the translated reset label.
         values: &const {
-            let choices = larp_game::settings::DARKENING;
-            let mut values = [("custom", "look.start.darkening_strength.custom"); larp_game::settings::DARKENING.len()];
+            let choices = bwcompat_game::settings::DARKENING;
+            let mut values = [("custom", "look.start.darkening_strength.custom"); bwcompat_game::settings::DARKENING.len()];
             let mut i = 1;
             while i < choices.len() {
                 values[i] = (choices[i].text, choices[i].text);
@@ -689,37 +689,37 @@ pub(super) const STARTS: &[Start] = &[
             }
             values
         },
-        first: Some("LARP_DARKENING_STRENGTH"),
+        first: Some("BWCOMPAT_DARKENING_STRENGTH"),
     },
-    Start { key: "screen_gradient", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_SCREEN_GRADIENT") },
-    Start { key: "screen_overlay", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_SCREEN_OVERLAY") },
-    Start { key: "lens_flare", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_LENS_FLARE") },
-    Start { key: "depth_of_field", store: Store::Menu, values: EFFECT, first: Some("LARP_NO_DOF") },
-    // Shown by default, unlike the rows above: off (`LARP_NO_HEAT_HAZE=1`) leaves out the
+    Start { key: "screen_gradient", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_SCREEN_GRADIENT") },
+    Start { key: "screen_overlay", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_SCREEN_OVERLAY") },
+    Start { key: "lens_flare", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_LENS_FLARE") },
+    Start { key: "depth_of_field", store: Store::Menu, values: EFFECT, first: Some("BWCOMPAT_NO_DOF") },
+    // Shown by default, unlike the rows above: off (`BWCOMPAT_NO_HEAT_HAZE=1`) leaves out the
     // shimmer alone, where the Lighting tab's `leave_out` also skips the heap defrag.
-    Start { key: "heat_haze", store: Store::Menu, values: ON_OFF, first: Some("LARP_NO_HEAT_HAZE") },
-    Start { key: "fog_filter", store: Store::Menu, values: OFF_ON, first: Some("LARP_FOG_FILTER") },
-    Start { key: "path_tracing", store: Store::Menu, values: &[("off", "menu.choice.off"), ("lite", "Lite"), ("full", "Full")], first: Some("LARP_PT_LITE") },
-    Start { key: "standalone_rtao", store: Store::Menu, values: OFF_ON, first: Some("LARP_STANDALONE_RTAO") },
-    // DLSS Ray Reconstruction (`LARP_RR=1`): off by default. Forced, it also stays where memory is short.
+    Start { key: "heat_haze", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_NO_HEAT_HAZE") },
+    Start { key: "fog_filter", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_FOG_FILTER") },
+    Start { key: "path_tracing", store: Store::Menu, values: &[("off", "menu.choice.off"), ("lite", "Lite"), ("full", "Full")], first: Some("BWCOMPAT_PT_LITE") },
+    Start { key: "standalone_rtao", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_STANDALONE_RTAO") },
+    // DLSS Ray Reconstruction (`BWCOMPAT_RR=1`): off by default. Forced, it also stays where memory is short.
     Start {
         key: "ray_reconstruction",
         store: Store::Menu,
-        values: &[("0", "menu.choice.off"), ("1", "menu.choice.on"), (larp_game::settings::RR_FORCE, "look.start.ray_reconstruction.force")],
-        first: Some("LARP_RR"),
+        values: &[("0", "menu.choice.off"), ("1", "menu.choice.on"), (bwcompat_game::settings::RR_FORCE, "look.start.ray_reconstruction.force")],
+        first: Some("BWCOMPAT_RR"),
     },
-    // Native accepts the Classic LARP_RR_PRESET when its own override is absent.
+    // Native accepts the Classic BWCOMPAT_RR_PRESET when its own override is absent.
     Start {
         key: "rr_preset",
         store: Store::Menu,
         values: &[("auto", "Auto (E · Perf: F)"), ("f", "F"), ("e", "E"), ("d", "D")],
-        first: Some("LARP_DLSS_RR_PRESET"),
+        first: Some("BWCOMPAT_DLSS_RR_PRESET"),
     },
     Start {
         key: "weather",
         store: Store::Menu,
         values: &[("game", "look.start.weather.game"), ("rain", "look.start.weather.rain"), ("classic", "look.start.weather.varied")],
-        first: Some("LARP_WEATHER"),
+        first: Some("BWCOMPAT_WEATHER"),
     },
     Start {
         key: "graphics_preset",
@@ -733,35 +733,35 @@ pub(super) const STARTS: &[Start] = &[
     // Darner's F1 > Advanced (for tests), in its order; `super::advanced` says
     // which work in this build and which wait for their feature (dimmed).
     // The add-ons the player owns on their console (`xstore`): off by default.
-    Start { key: "dlc_owned", store: Store::Menu, values: OFF_ON, first: Some("LARP_DLC_OWNED") },
-    Start { key: "early_depth", store: Store::Menu, values: ON_OFF, first: Some("LARP_EARLY_DEPTH") },
-    Start { key: "relay", store: Store::Menu, values: STAGES, first: Some("LARP_RELAY") },
-    Start { key: "card_steps", store: Store::Menu, values: STAGES, first: Some("LARP_CARD_STEPS") },
-    Start { key: "placed_fills", store: Store::Menu, values: OFF_ON, first: Some("LARP_PLACED_FILLS") },
-    Start { key: "narrow_barriers", store: Store::Menu, values: OFF_ON, first: Some("LARP_NARROW_BARRIERS") },
-    Start { key: "indirect_batch", store: Store::Menu, values: STAGES, first: Some("LARP_INDIRECT_BATCH") },
+    Start { key: "dlc_owned", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_DLC_OWNED") },
+    Start { key: "early_depth", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_EARLY_DEPTH") },
+    Start { key: "relay", store: Store::Menu, values: STAGES, first: Some("BWCOMPAT_RELAY") },
+    Start { key: "card_steps", store: Store::Menu, values: STAGES, first: Some("BWCOMPAT_CARD_STEPS") },
+    Start { key: "placed_fills", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_PLACED_FILLS") },
+    Start { key: "narrow_barriers", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_NARROW_BARRIERS") },
+    Start { key: "indirect_batch", store: Store::Menu, values: STAGES, first: Some("BWCOMPAT_INDIRECT_BATCH") },
     // The base's card copies start at 1 MiB: its default stays (Darner's launcher sets 64).
-    Start { key: "card_buffers_min_kb", store: Store::Menu, values: &[("1024", "1024"), ("64", "64")], first: Some("LARP_CARD_BUFFERS_MIN_KB") },
+    Start { key: "card_buffers_min_kb", store: Store::Menu, values: &[("1024", "1024"), ("64", "64")], first: Some("BWCOMPAT_CARD_BUFFERS_MIN_KB") },
     Start {
         key: "port_constants",
         store: Store::Menu,
         values: &[("", "menu.choice.auto"), ("0", "menu.choice.off"), ("1", "menu.choice.on")],
-        first: Some("LARP_PORT_CONSTANTS"),
+        first: Some("BWCOMPAT_PORT_CONSTANTS"),
     },
-    Start { key: "thin", store: Store::Menu, values: ON_OFF, first: Some("LARP_THIN") },
-    Start { key: "join_parts", store: Store::Menu, values: &[("8", "8"), ("1", "look.advanced.join_parts_off")], first: Some("LARP_JOIN_PARTS") },
-    Start { key: "async_submit", store: Store::Menu, values: OFF_ON, first: Some("LARP_ASYNC_SUBMIT") },
+    Start { key: "thin", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_THIN") },
+    Start { key: "join_parts", store: Store::Menu, values: &[("8", "8"), ("1", "look.advanced.join_parts_off")], first: Some("BWCOMPAT_JOIN_PARTS") },
+    Start { key: "async_submit", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_ASYNC_SUBMIT") },
     // The base's added recording threads: its default (the most the build allows) stays.
     Start {
         key: "recording_threads",
         store: Store::Menu,
         values: &[("", "look.advanced.threads_most"), ("title", "look.advanced.threads_title"), ("6", "6"), ("7", "7"), ("8", "8")],
-        first: Some("LARP_RECORDING_THREADS"),
+        first: Some("BWCOMPAT_RECORDING_THREADS"),
     },
-    Start { key: "bake_flush_narrow", store: Store::Menu, values: ON_OFF, first: Some("LARP_BAKE_FLUSH_NARROW") },
-    Start { key: "rain_range", store: Store::Menu, values: ON_OFF, first: Some("LARP_RAIN_RANGE") },
-    Start { key: "record_guard", store: Store::Menu, values: ON_OFF, first: Some("LARP_RECORD_GUARD") },
-    Start { key: "skip_title_asserts", store: Store::Menu, values: OFF_ON, first: Some("LARP_SKIP_TITLE_ASSERTS") },
+    Start { key: "bake_flush_narrow", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_BAKE_FLUSH_NARROW") },
+    Start { key: "rain_range", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_RAIN_RANGE") },
+    Start { key: "record_guard", store: Store::Menu, values: ON_OFF, first: Some("BWCOMPAT_RECORD_GUARD") },
+    Start { key: "skip_title_asserts", store: Store::Menu, values: OFF_ON, first: Some("BWCOMPAT_SKIP_TITLE_ASSERTS") },
 ];
 
 /// Darner's rows whose feature this build does not have yet: shown dimmed,
@@ -928,7 +928,7 @@ pub(super) fn fixed(i: usize) -> bool {
 
 /// The index of the value row `i` shows: while its variable fixes it
 /// ([`fixed`]), the variable's value when the row offers it, so that a
-/// launcher's `LARP_RR=1` reads On whatever the menu's file keeps (it
+/// launcher's `BWCOMPAT_RR=1` reads On whatever the menu's file keeps (it
 /// read Off, the file's value, dimmed); else the kept value
 /// (`super::picture::current`).
 pub(super) fn shown(s: &State, i: usize) -> usize {
@@ -953,11 +953,11 @@ fn shown_of(o: &Start, value: Option<&str>, kept: usize) -> usize {
 #[test]
 fn rr_row_shows_explicit_f_and_distinguishes_it_from_auto() {
     let row = &STARTS[start("rr_preset").unwrap()];
-    assert_eq!(row.first, Some("LARP_DLSS_RR_PRESET"));
+    assert_eq!(row.first, Some("BWCOMPAT_DLSS_RR_PRESET"));
     for (value, token) in [("0", "auto"), ("D", "d"), ("5", "e"), (" F ", "f"), ("6", "f")] {
         assert_eq!(row.values[shown_of(row, Some(value), usize::MAX)].0, token);
         // The Classic name for it means the same.
-        let classic = Start { first: Some("LARP_RR_PRESET"), ..*row };
+        let classic = Start { first: Some("BWCOMPAT_RR_PRESET"), ..*row };
         assert_eq!(row.values[shown_of(&classic, Some(value), usize::MAX)].0, token);
     }
     assert_eq!(row.values.iter().map(|v| v.0).collect::<Vec<_>>(), ["auto", "f", "e", "d"]);
@@ -966,20 +966,20 @@ fn rr_row_shows_explicit_f_and_distinguishes_it_from_auto() {
 /// The row token a launcher's `value` for the row's variable means.
 ///
 /// Why not compare the text: several variables are read in ways the row's
-/// tokens do not spell. The screen effect switches are `LARP_NO_...`, so
+/// tokens do not spell. The screen effect switches are `BWCOMPAT_NO_...`, so
 /// `1` leaves the effect out (the row's Off) and the readers (`darner_shader`
 /// postfx, `darner` picture) take nothing else as `1`, not even ` 1 `. The
 /// others go through their own readers, so a spelling the run takes shows
 /// the choice the run makes. `None` when it means no row the menu offers.
 fn token_of(o: &Start, value: &str) -> Option<String> {
     const NO_SWITCHES: &[&str] = &[
-        "LARP_NO_VIGNETTE",
-        "LARP_NO_AIM_VIGNETTE",
-        "LARP_NO_SCREEN_GRADIENT",
-        "LARP_NO_SCREEN_OVERLAY",
-        "LARP_NO_LENS_FLARE",
-        "LARP_NO_DOF",
-        "LARP_NO_HEAT_HAZE",
+        "BWCOMPAT_NO_VIGNETTE",
+        "BWCOMPAT_NO_AIM_VIGNETTE",
+        "BWCOMPAT_NO_SCREEN_GRADIENT",
+        "BWCOMPAT_NO_SCREEN_OVERLAY",
+        "BWCOMPAT_NO_LENS_FLARE",
+        "BWCOMPAT_NO_DOF",
+        "BWCOMPAT_NO_HEAT_HAZE",
     ];
     let var = o.first?;
     if NO_SWITCHES.contains(&var) {
@@ -987,9 +987,9 @@ fn token_of(o: &Start, value: &str) -> Option<String> {
     }
     let v = value.trim();
     match var {
-        "LARP_DLSS_PRESET" => Some(crate::panels::f1::base::gpu::dlss::preset_label(v).to_ascii_lowercase()),
+        "BWCOMPAT_DLSS_PRESET" => Some(crate::panels::f1::base::gpu::dlss::preset_label(v).to_ascii_lowercase()),
         // NGX's default (0) is the row's Auto; an unknown preset also asks the default.
-        "LARP_DLSS_RR_PRESET" | "LARP_RR_PRESET" => match crate::panels::f1::base::gpu::dlss::rr_preset_of(Some(v)).unwrap_or(0) {
+        "BWCOMPAT_DLSS_RR_PRESET" | "BWCOMPAT_RR_PRESET" => match crate::panels::f1::base::gpu::dlss::rr_preset_of(Some(v)).unwrap_or(0) {
             0 => Some("auto".to_owned()),
             4 => Some("d".to_owned()),
             5 => Some("e".to_owned()),
@@ -997,13 +997,13 @@ fn token_of(o: &Start, value: &str) -> Option<String> {
             _ => None,
         },
         // The variable's words (`crate::panels::f1::base::gpu::slfg`) as the row's.
-        "LARP_FG_BACKEND" => match v.to_ascii_lowercase().as_str() {
+        "BWCOMPAT_FG_BACKEND" => match v.to_ascii_lowercase().as_str() {
             "ngx" | "bwcompat" => Some("bwcompat".to_owned()),
             "streamline" | "sl" => Some("streamline".to_owned()),
             _ => None,
         },
-        "LARP_ADAPTER" => adapter_token(crate::panels::f1::base::gpu::adapter::cards(), v, crate::panels::f1::base::gpu::adapter::active_name()),
-        "LARP_SUPERSAMPLING" => {
+        "BWCOMPAT_ADAPTER" => adapter_token(crate::panels::f1::base::gpu::adapter::cards(), v, crate::panels::f1::base::gpu::adapter::active_name()),
+        "BWCOMPAT_SUPERSAMPLING" => {
             if crate::panels::f1::base::core::supersample::is_off(v) {
                 return Some("0".to_owned());
             }
@@ -1025,7 +1025,7 @@ fn adapter_token(cards: &[String], requested: &str, active: Option<&str>) -> Opt
 }
 
 /// Whether a start option's variable, of the value `value`, chooses for it:
-/// set and not blank (cmd keeps the space of `set LARP_CONTROLS= && ...`).
+/// set and not blank (cmd keeps the space of `set BWCOMPAT_CONTROLS= && ...`).
 // (Darner's start asks it; `base::begin` looks for itself here.)
 #[allow(dead_code)]
 pub fn env_chooses(value: Option<&std::ffi::OsStr>) -> bool {
@@ -1238,7 +1238,7 @@ pub(super) fn set(s: &mut State, i: usize, to: usize) {
         return;
     }
     if let Some(var) = o.key.strip_prefix("stats_").and_then(|_| o.first) {
-        // At once, as in Darner: the panel reads its `LARP_PANEL_*` switches
+        // At once, as in Darner: the panel reads its `BWCOMPAT_PANEL_*` switches
         // each time it is drawn.
         // SAFETY: the panel reads them through `std::env`, which holds the same
         // lock as this write; nothing outside Rust reads these variables.
@@ -1521,7 +1521,7 @@ fn restart_then(switch: Option<&str>) -> bool {
 }
 
 /// F1's benchmark (`crate::panels::f1::base::optimise`): ends this run and starts darner again as profile `id`
-/// (`LARP_PROFILE`), the Benchmark profile or the player's own to go back to. False if the
+/// (`BWCOMPAT_PROFILE`), the Benchmark profile or the player's own to go back to. False if the
 /// new run could not be started.
 pub(super) fn restart_as_profile(id: &str) -> bool {
     restart_full(None, None, Some(id))
@@ -1542,7 +1542,7 @@ fn restart_full(switch: Option<&str>, forget: Option<&str>, profile: Option<&str
         cmd.env_remove(forget);
     }
     // (The card this run was told to take: the menu may have another one now.)
-    cmd.env_remove("LARP_PC_ADAPTER_LUID");
+    cmd.env_remove("BWCOMPAT_PC_ADAPTER_LUID");
     for var in SET_BY_MENU.lock().unwrap_or_else(|e| e.into_inner()).iter() {
         cmd.env_remove(var);
     }
@@ -1552,7 +1552,7 @@ fn restart_full(switch: Option<&str>, forget: Option<&str>, profile: Option<&str
         cmd.env_remove(var);
     }
     if let Some(profile) = profile {
-        cmd.env("LARP_PROFILE", profile);
+        cmd.env("BWCOMPAT_PROFILE", profile);
     }
     if let Some(switch) = switch {
         cmd.env(crate::render::ANEW, switch);

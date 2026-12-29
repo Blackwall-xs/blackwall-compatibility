@@ -1,5 +1,5 @@
 //! The order of the title's render-side water disturbers against their
-//! per-frame rotation, build 1.0.2.1 only: `LARP_WATER_DISTURBER_ORDER`
+//! per-frame rotation, build 1.0.2.1 only: `BWCOMPAT_WATER_DISTURBER_ORDER`
 //! (on unless `0`, `probe` counts, read once at start). With it on, foam and ripples on
 //! small water bodies stop dropping out and doubling from frame to frame.
 //! Any other build, or any checked byte that differs, places nothing.
@@ -40,7 +40,7 @@
 //! get that count. Outside the pass, or before its locked read, the title's
 //! own count is returned.
 //!
-//! `LARP_WATER_DISTURBER_ORDER=probe` changes nothing: it places the same
+//! `BWCOMPAT_WATER_DISTURBER_ORDER=probe` changes nothing: it places the same
 //! hooks, lets every record and count take the title's path, and counts how
 //! passes fall around rotations (generations closed with no pass or more
 //! than one) and how often the unlocked count reads differ from the locked
@@ -62,7 +62,7 @@
 //!
 //! Host-side ordering of the title's own code: no GDK counterpart.
 //!
-//! From larp-more-better v0.8.1 (`crates/larp-hle/src/water_order.rs`, GPL-3.0-or-later), where
+//! From upstream v0.8.1 (`crates/bwcompat-hle/src/water_order.rs`, GPL-3.0-or-later), where
 //! it is on by default. Here from Blackwall Compatibility (the same path), where it is off by default; on here.
 
 use std::cell::Cell;
@@ -76,7 +76,7 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 // Build 1.0.2.1, the only one the offsets below describe, and its image's size.
 use super::image::{BUILD as RETAIL_BUILD, BYTES as IMAGE_BYTES};
 
-const SWITCH: &str = "LARP_WATER_DISTURBER_ORDER";
+const SWITCH: &str = "BWCOMPAT_WATER_DISTURBER_ORDER";
 /// The switch's words: the usual on and off words, and `probe`.
 const WORDS: [&str; 9] = ["1", "on", "true", "yes", "0", "off", "false", "no", "probe"];
 
@@ -1632,7 +1632,7 @@ unsafe fn image_bytes<'a>(base: usize, size: usize, at: usize, len: usize) -> Op
 /// # Safety
 /// `size` bytes are mapped and readable at `base`.
 unsafe fn checks(base: usize, size: usize) -> Result<(), String> {
-    let tls_redirected = larp_loader::title_tls_index().is_some_and(|i| i != 0);
+    let tls_redirected = bwcompat_loader::title_tls_index().is_some_and(|i| i != 0);
     // SAFETY: the caller's image.
     checks_with(size, tls_redirected, |at, len| unsafe { image_bytes(base, size, at, len) })
 }
@@ -1670,15 +1670,15 @@ fn checks_with<'a>(
 /// Takes over `site` (a call or a tail jump, by its opcode) for `hook`.
 ///
 /// # Safety
-/// As `larp_loader::call_site` and `larp_loader::jmp_site`; `hook` has the
+/// As `bwcompat_loader::call_site` and `bwcompat_loader::jmp_site`; `hook` has the
 /// signature of `site.to`.
-unsafe fn take_over(base: usize, site: Site, hook: usize) -> Result<(), larp_loader::DetourError> {
+unsafe fn take_over(base: usize, site: Site, hook: usize) -> Result<(), bwcompat_loader::DetourError> {
     // SAFETY: the caller's promise.
     unsafe {
         if site.bytes[0] == 0xe9 {
-            larp_loader::jmp_site(base + site.at, &site.bytes, hook)
+            bwcompat_loader::jmp_site(base + site.at, &site.bytes, hook)
         } else {
-            larp_loader::call_site(base + site.at, &site.bytes, hook)
+            bwcompat_loader::call_site(base + site.at, &site.bytes, hook)
         }
     }
 }
@@ -1687,11 +1687,11 @@ unsafe fn take_over(base: usize, site: Site, hook: usize) -> Result<(), larp_loa
 ///
 /// # Safety
 /// `base` is the image `checks` passed; no title thread runs yet.
-unsafe fn place(base: usize) -> Result<(), larp_loader::DetourError> {
+unsafe fn place(base: usize) -> Result<(), bwcompat_loader::DetourError> {
     // SAFETY: verified sites of the image (`checks`), each replacement with
     // the replaced callee's signature; no title thread runs yet.
     unsafe {
-        larp_loader::detour(
+        bwcompat_loader::detour(
             base + WATER_PASS_OUTER_FN,
             &WATER_PASS_DISPLACED,
             &[],
@@ -1713,7 +1713,7 @@ unsafe fn place(base: usize) -> Result<(), larp_loader::DetourError> {
 }
 
 /// Hooks the water disturbers' writers and readers of the image (BLAKE3
-/// `blake3_hex`, at `base`) unless `LARP_WATER_DISTURBER_ORDER=0`, when
+/// `blake3_hex`, at `base`) unless `BWCOMPAT_WATER_DISTURBER_ORDER=0`, when
 /// the image is build 1.0.2.1 with every checked byte as expected. One line
 /// in the log either way; on another build nothing is read or written.
 ///

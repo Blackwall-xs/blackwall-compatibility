@@ -94,7 +94,7 @@ pub(super) unsafe fn replace(
     // SAFETY: verified by apply before the loader writes the replacements.
     unsafe {
         apply(base, what, sites, |i, at, old| {
-            larp_loader::replace(at, old, hooks[i]).map_err(|e| e.to_string())
+            bwcompat_loader::replace(at, old, hooks[i]).map_err(|e| e.to_string())
         })
     }
 }

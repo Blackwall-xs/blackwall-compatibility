@@ -4,7 +4,7 @@
 //! views of itself for that, for making and ending one stops every thread that changes the process's memory. They lie above every address the engine
 //! asks for.
 //!
-//! From Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage/prefetch.rs` (GPL-3.0-or-later). `LARP_DSTORAGE_PREFETCH=0` turns it off.
+//! From Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage/prefetch.rs` (GPL-3.0-or-later). `BWCOMPAT_DSTORAGE_PREFETCH=0` turns it off.
 
 use std::collections::VecDeque;
 use std::ffi::c_void;
@@ -157,7 +157,7 @@ impl Ahead {
         // Avoid a wave of MapViewOfFile3/UnmapViewOfFile pairs for the same cold file.
         // The view cache stays available to hits during both the mapping and the hint.
         static SINGLE: OnceLock<bool> = OnceLock::new();
-        let _mapping = if *SINGLE.get_or_init(|| super::reads::enabled("LARP_PC_PREFETCH_VIEWS")) {
+        let _mapping = if *SINGLE.get_or_init(|| super::reads::enabled("BWCOMPAT_PC_PREFETCH_VIEWS")) {
             let guard = self.mapping.try_lock().ok()?;
             if let Some(view) = self.known(from) {
                 return Some(view);
@@ -189,7 +189,7 @@ impl Ahead {
 /// Whether it is on.
 pub(super) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_DSTORAGE_PREFETCH").is_ok_and(|v| ["0", "off", "false"].iter().any(|w| v.trim().eq_ignore_ascii_case(w))))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_DSTORAGE_PREFETCH").is_ok_and(|v| ["0", "off", "false"].iter().any(|w| v.trim().eq_ignore_ascii_case(w))))
 }
 
 #[cfg(test)]

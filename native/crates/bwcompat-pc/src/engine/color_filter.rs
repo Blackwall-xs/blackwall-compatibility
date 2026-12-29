@@ -1,4 +1,4 @@
-//! The game's warm yellow-green tint, as strong as asked (`yellow_filter` in the settings, `LARP_YELLOW_FILTER`): 1 is
+//! The game's warm yellow-green tint, as strong as asked (`yellow_filter` in the settings, `BWCOMPAT_YELLOW_FILTER`): 1 is
 //! the game's own look, 0 has none of it.
 //!
 //! Every frame the title mixes the weather's and the place's values into one array of floats. One function takes the
@@ -147,7 +147,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
     BASE.store(base, Release);
     let (rva, bytes) = READ_CALL;
     // SAFETY: by contract; the bytes are compared, and ours goes on to the function the call named.
-    match unsafe { larp_loader::call_site(base + rva, &bytes, before_reader as *const () as usize) } {
+    match unsafe { bwcompat_loader::call_site(base + rva, &bytes, before_reader as *const () as usize) } {
         Ok(()) => HOOK.store(HOOKED, Release),
         Err(e) => tracing::warn!("color filter: title+{rva:#x} not changed ({e}), the tint stays as it is"),
     }

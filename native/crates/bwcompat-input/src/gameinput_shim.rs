@@ -5,7 +5,7 @@
 //! mods such as `jf-pc-native-controls` can obtain a working `IGameInput`
 //! interface and chain or replace the IAT slot at `GAME_INPUT_SLOT`.
 //!
-//! Vtable layouts match `crates/larp-hle/src/modules/gameinput.rs`:
+//! Vtable layouts match `crates/bwcompat-hle/src/modules/gameinput.rs`:
 //! - `IGameInput`: `GetCurrentTimestamp` (+0x18), `GetCurrentReading` (+0x20).
 //! - `IGameInputDevice`: `GetDeviceInfo` (+0x18), `GetDeviceStatus` (+0x20),
 //!   `SetRumbleState` (+0x50).
@@ -106,7 +106,7 @@ pub struct Device {
 impl Device {
     fn new(index: usize) -> Self {
         let mut id = [0u8; 32];
-        id[..4].copy_from_slice(b"larp");
+        id[..4].copy_from_slice(b"bwcompat");
         id[31] = index as u8 + 1;
         let info = DeviceInfo {
             size: size_of::<DeviceInfo>() as u32,
@@ -747,7 +747,7 @@ mod tests {
         assert!(!dev.is_null());
         assert_eq!(device_status(dev), STATUS_CONNECTED);
         let info = unsafe { &*device_info(dev) };
-        assert_eq!(&info.id[..4], b"larp");
+        assert_eq!(&info.id[..4], b"bwcompat");
         let mut got_pad = GameInputGamepadState::default();
         assert!(reading_gamepad_state(pad_reading, &mut got_pad));
         assert_eq!(got_pad, pad_to_gameinput(pad));

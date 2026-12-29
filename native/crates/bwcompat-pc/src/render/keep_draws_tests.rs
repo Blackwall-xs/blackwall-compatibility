@@ -35,7 +35,7 @@ fn everything_a_mesh_program_reads_is_kept() {
     // (Entry 2 has nothing in it, entry 9 is past the table; number 500 is a view nobody made.)
     std::fs::write(&asks, "0000000000000061 0.0 0.1 0.2 0.3 0.9\nfollow 0000000000000061 0.0 16 4 8 2\n").unwrap();
     // SAFETY: the tests of this package run one after the other, and nothing else asks for it.
-    unsafe { std::env::set_var("LARP_PC_RENDER_KEEP_DRAWS", &asks) };
+    unsafe { std::env::set_var("BWCOMPAT_PC_RENDER_KEEP_DRAWS", &asks) };
 
     let pipeline = d.m.take(0x40);
     put(pipeline + 0x1d, 0x80u8);

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering::{
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError, Weak};
 use std::time::{Duration, Instant};
 
-use larp_formats::texture::Layout;
+use bwcompat_formats::texture::Layout;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -43,7 +43,7 @@ const KEPT_PLENTY: Duration = Duration::from_secs(20);
 const BURST_QUIET: Duration = Duration::from_millis(500);
 /// Textures that move at a time, and their bytes; the same when the card is short of memory.
 const MOVES: [(usize, u64); 2] = [(48, 8 << 20), (256, 48 << 20)];
-/// The same for a whole frame, however often the worker wakes in it (`LARP_PC_DEFRAG_PACE_OPT`). A heap of small textures still empties long before
+/// The same for a whole frame, however often the worker wakes in it (`BWCOMPAT_PC_DEFRAG_PACE_OPT`). A heap of small textures still empties long before
 /// [`STUBBORN`]. While no frames go by, as when the game loads, [`MOVES`] alone counts.
 const MOVES_A_FRAME: [(usize, u64); 2] = [(48, 8 << 20), (64, 16 << 20)];
 /// A new heap so soon after compaction gave one back: the moves gained nothing. For a while only the ordinary amount of holes starts another.
@@ -77,7 +77,7 @@ const AT_ONCE: u64 = 64 << 20;
 /// after about 1.6 ms of creation work at RC3's mean of 25 us per texture.
 const UPLOADS_PER_LIST: usize = 64;
 /// Bytes of rows the card gets in one frame for textures that are shown already and become finer: what Classic lets go (`PACE_BUDGET_MB` in
-/// `larp_gpu::mips`). However many of them the engine asks for in a frame (`max_tex_upgrades_per_frame`), they do not all come in one.
+/// `bwcompat_gpu::mips`). However many of them the engine asks for in a frame (`max_tex_upgrades_per_frame`), they do not all come in one.
 const FINER_A_FRAME: u64 = 48 << 20;
 /// When none begins for so long, as while the game loads, the next frame is taken to have begun.
 const FRAME_MOST: Duration = Duration::from_millis(250);
@@ -96,7 +96,7 @@ const GIVEN: usize = 32;
 type HashSet<T> = std::collections::HashSet<T, BuildHasherDefault<Sum>>;
 
 struct Options {
-    /// Rollback `LARP_PC_FILES_OPT2`: less work under the locks that upload threads and frames share.
+    /// Rollback `BWCOMPAT_PC_FILES_OPT2`: less work under the locks that upload threads and frames share.
     opt2: bool,
     stutter_guard: bool,
     stream: bool,
@@ -107,7 +107,7 @@ struct Options {
     casts: bool,
     allocation_size: bool,
     trim: bool,
-    /// Rollback `LARP_PC_DEFRAG_PACE_OPT`: moves share a frame's budget, and compaction does not chase heaps that come straight back.
+    /// Rollback `BWCOMPAT_PC_DEFRAG_PACE_OPT`: moves share a frame's budget, and compaction does not chase heaps that come straight back.
     pace: bool,
 }
 
@@ -116,16 +116,16 @@ impl Options {
         let on = |name| !std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
         Self {
             opt2: super::files::files_opt2(),
-            stutter_guard: on("LARP_PC_STUTTER_GUARD"),
+            stutter_guard: on("BWCOMPAT_PC_STUTTER_GUARD"),
             stream: super::files::stream_opt(),
-            skip_empty: on("LARP_PC_FILES_CARD_SKIP_EMPTY"),
-            batch: on("LARP_PC_FILES_CARD_BATCH"),
-            queue: on("LARP_PC_FILES_CARD_QUEUE"),
-            heap_search: on("LARP_PC_FILES_CARD_HEAP_SEARCH"),
-            casts: on("LARP_PC_FILES_CARD_CASTS"),
-            allocation_size: on("LARP_PC_FILES_CARD_ALLOCATION_SIZE"),
-            trim: on("LARP_PC_FILES_CARD_TRIM"),
-            pace: on("LARP_PC_DEFRAG_PACE_OPT"),
+            skip_empty: on("BWCOMPAT_PC_FILES_CARD_SKIP_EMPTY"),
+            batch: on("BWCOMPAT_PC_FILES_CARD_BATCH"),
+            queue: on("BWCOMPAT_PC_FILES_CARD_QUEUE"),
+            heap_search: on("BWCOMPAT_PC_FILES_CARD_HEAP_SEARCH"),
+            casts: on("BWCOMPAT_PC_FILES_CARD_CASTS"),
+            allocation_size: on("BWCOMPAT_PC_FILES_CARD_ALLOCATION_SIZE"),
+            trim: on("BWCOMPAT_PC_FILES_CARD_TRIM"),
+            pace: on("BWCOMPAT_PC_DEFRAG_PACE_OPT"),
         }
     }
 }
@@ -2537,7 +2537,7 @@ mod tests {
         }
     }
 
-    /// Streaming under pressure, frame by frame, with and without `LARP_PC_DEFRAG_PACE_OPT`. Run alone: `-- --ignored --nocapture`.
+    /// Streaming under pressure, frame by frame, with and without `BWCOMPAT_PC_DEFRAG_PACE_OPT`. Run alone: `-- --ignored --nocapture`.
     #[test]
     #[ignore = "a measurement"]
     fn measure_churn_under_pressure() {

@@ -127,7 +127,7 @@ fn a_word_says_what_a_piece_is() {
 fn the_engine_reads_a_word_the_same_way() {
     use windows::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc};
     let program = std::fs::read(std::env::var("BWCOMPAT_TEST_PROGRAM").unwrap()).unwrap();
-    let info = larp_pe::ImageInfo::parse(&program).unwrap();
+    let info = bwcompat_pe::ImageInfo::parse(&program).unwrap();
     let at = info.rva_to_file_offset(0x550_DB40).unwrap() as usize;
     // SAFETY: a page of the test's, with the function in it.
     let engine: extern "system" fn(u64, u8, *mut [u32; 5]) = unsafe {

@@ -5,7 +5,7 @@ use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_R
 
 /// A program laid out in memory, for good (what is put into it stays reachable).
 pub(crate) struct Laid {
-    pub(super) info: larp_pe::ImageInfo,
+    pub(super) info: bwcompat_pe::ImageInfo,
     pub base: usize,
 }
 
@@ -16,7 +16,7 @@ pub(crate) fn lay_out() -> Laid {
 }
 
 pub(super) fn laid_out(file: &[u8]) -> Laid {
-    let info = larp_pe::ImageInfo::parse(file).unwrap();
+    let info = bwcompat_pe::ImageInfo::parse(file).unwrap();
     let bytes = info.size_of_image as usize;
     // SAFETY: memory of the test's own, as large as the program says.
     let base = unsafe { VirtualAlloc(std::ptr::null(), bytes, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) } as usize;
@@ -34,7 +34,7 @@ pub(super) fn laid_out(file: &[u8]) -> Laid {
 }
 
 /// The program's own addresses, for where it lies now.
-fn relocate(file: &[u8], info: &larp_pe::ImageInfo, base: usize) {
+fn relocate(file: &[u8], info: &bwcompat_pe::ImageInfo, base: usize) {
     const PREFERRED: u64 = 0x1_4000_0000;
     let table = info.sections.iter().find(|s| s.name.starts_with(".reloc")).expect("it can be moved");
     let blocks = &file[table.file_offset as usize..][..table.file_size.min(table.virtual_size) as usize];
@@ -136,7 +136,7 @@ fn every_change_of_the_engine_fits_the_program_and_the_others() {
     let laid = lay_out();
     // SAFETY: the program of this build, of which nothing ever runs.
     unsafe {
-        larp_loader::taken_for_own_program();
+        bwcompat_loader::taken_for_own_program();
         super::threads::recording_threads(laid.base);
         // Match startup order. The audio queue must coexist with the decoder hooks.
         bwcompat_sound::install(laid.base, bwcompat_sound::Host::default()).unwrap();
@@ -148,11 +148,11 @@ fn every_change_of_the_engine_fits_the_program_and_the_others() {
         let same: Vec<_> = CHANGED.iter().filter(|(rva, _)| at(laid.base, *rva) == at(own.base, *rva)).collect();
         assert!(same.is_empty(), "not changed: {same:x?}");
         for (option, sites) in [
-            ("LARP_AUDIO_RING_8", &[0x5CC_ABB0, 0x3A_80B0, 0x3E_1500, 0x4DC_BC10, 0x43A_6B40, 0x43A_F57B][..]),
-            ("LARP_PHONE_EXPOSURE", &[0x3C2_3680, 0x3C3_5F40]),
-            ("LARP_BUFFER_DEADLINE", &[0x142_0E90, 0x259_67D0]),
+            ("BWCOMPAT_AUDIO_RING_8", &[0x5CC_ABB0, 0x3A_80B0, 0x3E_1500, 0x4DC_BC10, 0x43A_6B40, 0x43A_F57B][..]),
+            ("BWCOMPAT_PHONE_EXPOSURE", &[0x3C2_3680, 0x3C3_5F40]),
+            ("BWCOMPAT_BUFFER_DEADLINE", &[0x142_0E90, 0x259_67D0]),
         ] {
-            let enabled = if option == "LARP_AUDIO_RING_8" { super::audio_cmd_ring::is_wanted() } else { super::enabled(option) };
+            let enabled = if option == "BWCOMPAT_AUDIO_RING_8" { super::audio_cmd_ring::is_wanted() } else { super::enabled(option) };
             for &rva in sites {
                 assert_eq!(at(laid.base, rva) != at(own.base, rva), enabled, "{option} at title+{rva:#x}");
             }

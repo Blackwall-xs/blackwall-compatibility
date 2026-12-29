@@ -155,17 +155,17 @@ struct State {
 }
 
 /// So many threads make things ahead while somebody plays.
-// Ememas07/bwcompat (GPL-3.0-or-later). LARP_IN_PLAY_WORKERS still overrides this cap.
+// Ememas07/bwcompat (GPL-3.0-or-later). BWCOMPAT_IN_PLAY_WORKERS still overrides this cap.
 const AHEAD_BESIDE: usize = 2;
 
 fn worker_priority(ahead: bool) -> windows::Win32::System::Threading::THREAD_PRIORITY {
     if ahead { THREAD_PRIORITY_BELOW_NORMAL } else { THREAD_PRIORITY_ABOVE_NORMAL }
 }
 
-/// How many threads the player wants to make pipelines, on a processor of so many (`LARP_PIPELINE_WORKERS`, or by its older names: low, medium, high,
-/// max or a number to 32). From Blackwall Compatibility's `crates/larp-gpu/src/pipeline/make.rs` (GPL-3.0-or-later).
+/// How many threads the player wants to make pipelines, on a processor of so many (`BWCOMPAT_PIPELINE_WORKERS`, or by its older names: low, medium, high,
+/// max or a number to 32). From Blackwall Compatibility's `crates/bwcompat-gpu/src/pipeline/make.rs` (GPL-3.0-or-later).
 pub(super) fn threads_asked(processors: usize) -> Option<usize> {
-    let names = ["LARP_PIPELINE_WORKERS", "LARP_PRELOAD_THREADS", "LARP_PRELOAD_CPU"];
+    let names = ["BWCOMPAT_PIPELINE_WORKERS", "BWCOMPAT_PRELOAD_THREADS", "BWCOMPAT_PRELOAD_CPU"];
     threads_by(&names.iter().find_map(|name| std::env::var(name).ok())?, processors)
 }
 
@@ -180,7 +180,7 @@ fn threads_by(value: &str, processors: usize) -> Option<usize> {
 }
 
 /// How many of those threads make things ahead, while somebody plays and else. One is always left for what a draw waits for.
-/// `LARP_IN_PLAY_WORKERS` or `LARP_IN_WORLD_PIPELINE_WORKERS`: so many while somebody plays.
+/// `BWCOMPAT_IN_PLAY_WORKERS` or `BWCOMPAT_IN_WORLD_PIPELINE_WORKERS`: so many while somebody plays.
 fn most_ahead(threads: usize, asked: Option<usize>, pace: bool) -> [usize; 2] {
     if pace && threads != 0 {
         let available = threads.saturating_sub(1).max(1);
@@ -194,7 +194,7 @@ fn most_ahead(threads: usize, asked: Option<usize>, pace: bool) -> [usize; 2] {
 
 pub(super) fn ahead_asked() -> Option<usize> {
     let of = |name| std::env::var(name).ok()?.trim().parse::<usize>().ok().filter(|&n| n != 0);
-    of("LARP_IN_PLAY_WORKERS").or_else(|| of("LARP_IN_WORLD_PIPELINE_WORKERS"))
+    of("BWCOMPAT_IN_PLAY_WORKERS").or_else(|| of("BWCOMPAT_IN_WORLD_PIPELINE_WORKERS"))
 }
 
 /// During loading, leave a worker for draws and two logical processors for the rest of startup.
@@ -331,7 +331,7 @@ pub(crate) const STAYS: u32 = 60;
 /// One switch for the recorder's program cache and re-requests of known PSOs.
 pub(super) fn cache_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_PSO_CACHE_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_PSO_CACHE_OPT"))
 }
 
 impl Made {
@@ -687,22 +687,22 @@ impl Options {
     fn new(threads: usize, asked: Option<usize>) -> Self {
         let on = super::dlss_inputs::says;
         Self {
-            layouts: on("LARP_PC_PIPELINES_LAYOUTS"),
-            signatures: on("LARP_PC_PIPELINES_SIGNATURES"),
-            keys: on("LARP_PC_PIPELINES_KEYS"),
-            shared_lookup: on("LARP_PC_PIPELINES_LOOKUP"),
-            stream: on("LARP_PC_PIPELINES_STREAM"),
-            trim: on("LARP_PC_PIPELINES_TRIM_CHECK"),
-            schedule: on("LARP_PC_PIPELINES_SCHEDULE"),
+            layouts: on("BWCOMPAT_PC_PIPELINES_LAYOUTS"),
+            signatures: on("BWCOMPAT_PC_PIPELINES_SIGNATURES"),
+            keys: on("BWCOMPAT_PC_PIPELINES_KEYS"),
+            shared_lookup: on("BWCOMPAT_PC_PIPELINES_LOOKUP"),
+            stream: on("BWCOMPAT_PC_PIPELINES_STREAM"),
+            trim: on("BWCOMPAT_PC_PIPELINES_TRIM_CHECK"),
+            schedule: on("BWCOMPAT_PC_PIPELINES_SCHEDULE"),
             pace: super::preload::paced(),
             // Extra background work can compete with recording. Measure it separately and respect an explicit in-play cap.
-            burst: super::screen::on("LARP_PC_PIPELINES_BURST") && asked.is_none(),
-            load_processors: if threads != 0 && asked.is_none() && on("LARP_PC_AHEAD_LOAD_BOOST") {
+            burst: super::screen::on("BWCOMPAT_PC_PIPELINES_BURST") && asked.is_none(),
+            load_processors: if threads != 0 && asked.is_none() && on("BWCOMPAT_PC_AHEAD_LOAD_BOOST") {
                 std::thread::available_parallelism().map_or(0, |n| n.get())
             } else {
                 0
             },
-            timing: on("LARP_PC_PIPELINES_TIMING"),
+            timing: on("BWCOMPAT_PC_PIPELINES_TIMING"),
         }
     }
 }
@@ -804,7 +804,7 @@ impl Pipelines {
         };
         let threads = (0..threads).map(start).collect::<Result<Vec<_>, _>>()?;
         // The standalone compiler never installs a state in the live set.
-        let drops = if !threads.is_empty() && super::dlss_inputs::says("LARP_PC_PSO_ASYNC_DROP") { PsoDrops::new(4) } else { None };
+        let drops = if !threads.is_empty() && super::dlss_inputs::says("BWCOMPAT_PC_PSO_ASYNC_DROP") { PsoDrops::new(4) } else { None };
         Ok(Self { drops, shared, threads, drawn: false, most: KEPT })
     }
 
@@ -812,7 +812,7 @@ impl Pipelines {
     pub(super) fn finishing(mut self, finished: Option<Finished>) -> Self {
         // One burst from the maximum guarded worker pool. Never block a
         // compiler on the queue, or share capacity with fenced game states.
-        if self.threads.is_empty() && self.drops.is_none() && super::dlss_inputs::says("LARP_PC_PSO_ASYNC_DROP") {
+        if self.threads.is_empty() && self.drops.is_none() && super::dlss_inputs::says("BWCOMPAT_PC_PSO_ASYNC_DROP") {
             self.drops = PsoDrops::new(64);
         }
         if let Some(finished) = finished {
@@ -853,7 +853,7 @@ impl Pipelines {
     }
 
     /// Whether a state a draw ever wanted is taken away. A PC with memory enough keeps those: one that comes back is made from disk, but a draw waits for
-    /// it. (Blackwall Compatibility lets none go by itself either: `LARP_COLD_PSO_EVICT`.)
+    /// it. (Blackwall Compatibility lets none go by itself either: `BWCOMPAT_COLD_PSO_EVICT`.)
     pub(crate) fn drawn_stay(mut self, on: bool) -> Self {
         self.drawn = on;
         self
@@ -1354,7 +1354,7 @@ impl Shared {
         while let Some((made, ahead)) = self.next(super::frames::world_drawn) {
             if behind != Some(ahead) {
                 behind = Some(ahead);
-                // The game's own threads go before work nobody waits for. What a frame stands still for goes before them. (As in LarpSandwich Native.)
+                // The game's own threads go before work nobody waits for. What a frame stands still for goes before them. (As in upstream Native.)
                 // SAFETY: this thread's own priority.
                 let _ = unsafe { SetThreadPriority(GetCurrentThread(), worker_priority(ahead)) };
             }
@@ -2458,7 +2458,7 @@ pub(crate) mod tests {
         }
         // Without our own programs in the place of the pack's: what another version of this program compiled.
         // SAFETY: a test on its own, before the next pack reads it.
-        unsafe { std::env::set_var("LARP_PC_NATIVE_SHADERS", "0") };
+        unsafe { std::env::set_var("BWCOMPAT_PC_NATIVE_SHADERS", "0") };
         pipelines = Pipelines::new(&gpu.device, Arc::new(Pack::open(&real()).unwrap()), 0).unwrap();
         let of_pack: HashSet<Name> = names(&pipelines, &wanted).into_iter().flatten().collect();
         let before = rest.len();
@@ -3080,9 +3080,9 @@ pub(crate) mod tests {
             for mode in ["default", "0"] {
                 let mut run = std::process::Command::new(std::env::current_exe().unwrap());
                 run.args(["--exact", "render::pipelines::tests::turn_releases_only_completed_states_and_joins_the_bounded_worker", "--nocapture"])
-                    .env(CHILD, mode).env_remove("LARP_PC_PSO_ASYNC_DROP");
+                    .env(CHILD, mode).env_remove("BWCOMPAT_PC_PSO_ASYNC_DROP");
                 if mode == "0" {
-                    run.env("LARP_PC_PSO_ASYNC_DROP", mode);
+                    run.env("BWCOMPAT_PC_PSO_ASYNC_DROP", mode);
                 }
                 let child = run.output().unwrap();
                 let output = String::from_utf8_lossy(&child.stdout);
@@ -3388,7 +3388,7 @@ pub(crate) mod tests {
         let first = &*pair.first;
         let pixel = pair.pixel.as_deref().unwrap();
         let reference = meshtrim::trim(first, pixel);
-        if std::env::var_os("LARP_MESH_TRIM").is_none() && super::super::card::get().is_none_or(|card| card.vendor == 0x10de) {
+        if std::env::var_os("BWCOMPAT_MESH_TRIM").is_none() && super::super::card::get().is_none_or(|card| card.vendor == 0x10de) {
             assert!(pair.trims && reference.is_some(), "fixture must exercise a real mesh rewrite");
         }
         let expected = reference.as_deref().map_or((first, Some(pixel)), |[m, p]| (m, Some(p)));
@@ -4273,8 +4273,8 @@ pub(crate) mod tests {
         assert!(!these.is_empty());
     }
 
-    /// The title's own programs that `LARP_SHADER_REPLACE=0` puts in the place of ours, on the card: the compute ones by their form, and the pipelines of
-    /// the pixel ones (`LARP_SHADER_REPLACE=0` for this test).
+    /// The title's own programs that `BWCOMPAT_SHADER_REPLACE=0` puts in the place of ours, on the card: the compute ones by their form, and the pipelines of
+    /// the pixel ones (`BWCOMPAT_SHADER_REPLACE=0` for this test).
     #[test]
     #[ignore = "needs the pack (`BWCOMPAT_TEST_PACK`) and the list of the game's pipelines beside it"]
     fn the_titles_own_programs_are_made() {

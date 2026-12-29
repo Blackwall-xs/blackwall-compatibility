@@ -1,7 +1,7 @@
 //! BwCompat's own panels: F9 (off, the thin strip, full), F10 (the settings), the alerts F11 dismisses and the pipelines' progress. They are painted by
 //! `bwcompat-overlay`, out of the sources of the other way to run the game, so that both look and behave the same.
 //!
-//! `LARP_F1_MENU=1` brings the imported menu instead, with its pages for the trainer and more (`docs/F1_MENU.md`).
+//! `BWCOMPAT_F1_MENU=1` brings the imported menu instead, with its pages for the trainer and more (`docs/F1_MENU.md`).
 mod controls;
 mod menu;
 #[cfg(test)]
@@ -27,12 +27,12 @@ pub(super) fn others() -> bool {
         return true;
     }
     static OTHERS: OnceLock<bool> = OnceLock::new();
-    *OTHERS.get_or_init(|| std::env::var("LARP_F1_MENU").is_ok_and(|v| v.trim() == "1"))
+    *OTHERS.get_or_init(|| std::env::var("BWCOMPAT_F1_MENU").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// The settings that are the panels' own, whenever one of them changes.
-pub(crate) fn settings_are(which: larp_game::settings::Target, value: Option<f64>) {
-    use larp_game::settings::Target;
+pub(crate) fn settings_are(which: bwcompat_game::settings::Target, value: Option<f64>) {
+    use bwcompat_game::settings::Target;
     match which {
         Target::PanelScale => overlay::ask_panel_scale((value.unwrap_or(1.0) * 100.0).round() as u32),
         Target::PanelOpacity => overlay::ask_panel_opacity((value.unwrap_or(0.8) * 100.0).round() as u32),
@@ -173,7 +173,7 @@ impl BwCompat {
     fn refresh(&mut self, now: Instant, menu_opened: bool) {
         static SKIP: OnceLock<bool> = OnceLock::new();
         let toggles = if TOGGLES.load(Relaxed) != 0 { TOGGLES.swap(0, Relaxed) } else { 0 };
-        let skip = *SKIP.get_or_init(|| !std::env::var("LARP_PC_OVERLAY_IDLE_SKIP").is_ok_and(|v| v.trim() == "0"));
+        let skip = *SKIP.get_or_init(|| !std::env::var("BWCOMPAT_PC_OVERLAY_IDLE_SKIP").is_ok_and(|v| v.trim() == "0"));
         let world = render::frames::world_drawn();
         let due = self.due(now, skip, world, overlay::any_visible(), advisor::mode(), menu_opened || toggles != 0);
         if due {
@@ -255,7 +255,7 @@ impl Starts {
     }
 }
 
-/// How far it is (`crates/larp-gpu/src/pipeline/make.rs`, `progress_panel`).
+/// How far it is (`crates/bwcompat-gpu/src/pipeline/make.rs`, `progress_panel`).
 fn progress(made: u64, of: u64) -> Panel {
     const COLUMNS: u16 = 40;
     let count = format!("{made} / {of}");

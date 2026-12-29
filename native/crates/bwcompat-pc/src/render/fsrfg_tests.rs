@@ -49,13 +49,13 @@ fn what_cannot_be_made_is_tried_as_fsr_3() {
     assert_eq!(tried(&offered[..1]), [None]);
 }
 
-/// Alone in its process, with `LARP_FSR_PATH` for the folder with AMD's files: the library is the process's.
+/// Alone in its process, with `BWCOMPAT_FSR_PATH` for the folder with AMD's files: the library is the process's.
 #[test]
 #[ignore = "needs a card and AMD's files"]
 fn the_library_makes_a_picture_half_way() {
     let gpu = Gpu::get().expect("a card");
     fsr::install(&gpu.device);
-    assert!(fsr::library().is_some(), "no library in LARP_FSR_PATH");
+    assert!(fsr::library().is_some(), "no library in BWCOMPAT_FSR_PATH");
     let (size, render) = ([1280, 720], [1280, 720]);
     let format = DXGI_FORMAT_R8G8B8A8_UNORM;
     let of = |size, format| texture(&gpu.device, size, format).unwrap();

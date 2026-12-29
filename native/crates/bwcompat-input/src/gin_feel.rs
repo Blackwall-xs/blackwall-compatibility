@@ -3,8 +3,8 @@
 //! GPL-3.0-or-later; the filter, the gain and the split are ported there from
 //! Chris346logo/dualsense-ps5-parity 1.3, GPL-3.0-or-later).
 //!
-//! Opt-in: on with `LARP_DS_GIN_FEEL=1`, or when the game starts with a Haptics
-//! Boost above `off`; `LARP_DS_GIN_FEEL=0` keeps Blackwall Compatibility's own chain either way.
+//! Opt-in: on with `BWCOMPAT_DS_GIN_FEEL=1`, or when the game starts with a Haptics
+//! Boost above `off`; `BWCOMPAT_DS_GIN_FEEL=0` keeps Blackwall Compatibility's own chain either way.
 //!
 //! - The DualSense takes every 16th sample of the 48 kHz stream unfiltered:
 //!   each channel is low-passed below 1.3 kHz first ([`FILTER`]).
@@ -18,7 +18,7 @@
 //! - The title's motor effects (hits, shots, the scripts' pad shakes) play in
 //!   the same stream as low waves ([`Rumble`]), since a DualSense in haptics
 //!   mode does not feel its report's motor bytes.
-//! - `LARP_HAPTICS_BOOST` (VODKA's Haptics Boost): `off` (default, a PS5's),
+//! - `BWCOMPAT_HAPTICS_BOOST` (VODKA's Haptics Boost): `off` (default, a PS5's),
 //!   `low`, `medium`, `high`, `max` (about an Xbox pad's) or a factor 1-10;
 //!   quiet effects grow by it, full stays full ([`level`]).
 
@@ -27,10 +27,10 @@ use std::sync::LazyLock;
 /// The mixer's and the controller's rate.
 pub(crate) const RATE: u32 = 48_000;
 
-/// Whether the GIN TONIC chain plays the haptics: `LARP_DS_GIN_FEEL` if set,
+/// Whether the GIN TONIC chain plays the haptics: `BWCOMPAT_DS_GIN_FEEL` if set,
 /// otherwise only when a Haptics Boost is chosen. Read once, when the haptics start.
 pub(crate) fn enabled() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| parse_enabled(std::env::var("LARP_DS_GIN_FEEL").ok().as_deref(), boost()));
+    static ON: LazyLock<bool> = LazyLock::new(|| parse_enabled(std::env::var("BWCOMPAT_DS_GIN_FEEL").ok().as_deref(), boost()));
     *ON
 }
 
@@ -42,7 +42,7 @@ fn parse_enabled(raw: Option<&str>, boost: f32) -> bool {
     }
 }
 
-/// VODKA's Haptics Boost from `LARP_HAPTICS_BOOST`: 1 (off) to 10 (max).
+/// VODKA's Haptics Boost from `BWCOMPAT_HAPTICS_BOOST`: 1 (off) to 10 (max).
 pub(crate) fn parse_boost(raw: Option<&str>) -> f32 {
     let Some(val) = raw.map(str::trim).filter(|v| !v.is_empty()) else {
         return 1.0;
@@ -57,14 +57,14 @@ pub(crate) fn parse_boost(raw: Option<&str>) -> f32 {
     }
 }
 
-/// The boost now, as f32 bits; 0 until first read from `LARP_HAPTICS_BOOST`.
+/// The boost now, as f32 bits; 0 until first read from `BWCOMPAT_HAPTICS_BOOST`.
 static BOOST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 pub(crate) fn boost() -> f32 {
     use std::sync::atomic::Ordering::Relaxed;
     match BOOST.load(Relaxed) {
         0 => {
-            let b = parse_boost(std::env::var("LARP_HAPTICS_BOOST").ok().as_deref());
+            let b = parse_boost(std::env::var("BWCOMPAT_HAPTICS_BOOST").ok().as_deref());
             BOOST.store(b.to_bits(), Relaxed);
             b
         }

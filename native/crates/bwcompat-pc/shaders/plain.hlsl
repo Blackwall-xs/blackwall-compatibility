@@ -1,5 +1,5 @@
 // A picture made large evenly, for the few that Ray Reconstruction has no surfaces for.
-// From Blackwall Compatibility's crates/larp-gpu/src/dlss/menu.rs, after VODKA #4251 (GPL-3.0-or-later).
+// From Blackwall Compatibility's crates/bwcompat-gpu/src/dlss/menu.rs, after VODKA #4251 (GPL-3.0-or-later).
 //
 //   dxc -T cs_6_0 -E main -Fo plain.dxil plain.hlsl
 cbuffer Params : register(b0) {

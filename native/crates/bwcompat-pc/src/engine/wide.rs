@@ -2,12 +2,12 @@
 //! the picture is wider, and the interface, the menus and the map of the pause menu are laid out for the whole of it.
 //!
 //! The patches are VI-Ultrawide v0.1.9 by outcome (<https://github.com/outcome/VI-Ultrawide>, commit 2368fc4, with the pause map's fix b97f616), as
-//! Blackwall Compatibility's `crates/larp-ultrawide` has them; that crate stands beside a program for the console and looks for the game in memory. Here the game is
-//! ours: they go in once, in the order of the start, and all of them or none. That form is `engine/wide.rs` of LarpSandwich Native by MochaMishu
+//! Blackwall Compatibility's `crates/bwcompat-ultrawide` has them; that crate stands beside a program for the console and looks for the game in memory. Here the game is
+//! ours: they go in once, in the order of the start, and all of them or none. That form is `engine/wide.rs` of upstream Native by MochaMishu
 //! (GPL-3.0-or-later), which also leaves out what is for other programs' changes and has the camera's angle right at 32:9.
 //!
-//! As in the classic version: a `resolution` the engine does not list gets them whatever else is said, and `LARP_ULTRAWIDE=1` takes the size and more
-//! from `ultrawide\uw-options.ini` ([`options`]). `LARP_ULTRAWIDE=0`: none of them, and the interface keeps 16:9 in the middle ([`super::shapes`]).
+//! As in the classic version: a `resolution` the engine does not list gets them whatever else is said, and `BWCOMPAT_ULTRAWIDE=1` takes the size and more
+//! from `ultrawide\uw-options.ini` ([`options`]). `BWCOMPAT_ULTRAWIDE=0`: none of them, and the interface keeps 16:9 in the middle ([`super::shapes`]).
 #![allow(clippy::all)]
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -30,9 +30,9 @@ fn from_file() -> Option<&'static Options> {
     FILE.get_or_init(|| said().filter(|on| *on).map(|_| options::read())).as_ref()
 }
 
-/// What `LARP_ULTRAWIDE` says.
+/// What `BWCOMPAT_ULTRAWIDE` says.
 fn said() -> Option<bool> {
-    match std::env::var("LARP_ULTRAWIDE").ok()?.trim() {
+    match std::env::var("BWCOMPAT_ULTRAWIDE").ok()?.trim() {
         "1" => Some(true),
         "0" => Some(false),
         _ => None,
@@ -53,7 +53,7 @@ pub fn plane() -> Option<(u32, u32)> {
 
 /// What is to be done for a picture of this size, if anything.
 fn wanted(width: u32, height: u32, said: Option<bool>, file: Option<&Options>) -> Option<Options> {
-    let listed = larp_game::settings::title_lists(width, height);
+    let listed = bwcompat_game::settings::title_lists(width, height);
     let takes = (640..=7680).contains(&width) && (360..=4320).contains(&height);
     let here = Some((width, height));
     match file.filter(|o| o.res == here) {
@@ -98,7 +98,7 @@ unsafe fn put(base: usize, mut o: Options) -> Result<(u32, u32), String> {
     }
     for (at, old, new) in &all {
         // SAFETY: by contract; the bytes were compared, and are again.
-        unsafe { larp_loader::patch(base.wrapping_add(*at), old, new) }.map_err(|e| format!("a picture of another shape: +{at:#x}: {e}"))?;
+        unsafe { bwcompat_loader::patch(base.wrapping_add(*at), old, new) }.map_err(|e| format!("a picture of another shape: +{at:#x}: {e}"))?;
     }
     tracing::info!("the engine: {width}x{height} is made one of its sizes ({} changes); its interface is laid out for {}x{}", all.len(), ui.0, ui.1);
     Ok(ui)
@@ -798,7 +798,7 @@ mod tests {
     #[test]
     fn the_interface_is_as_large_as_there_is_memory_for() {
         for (w, h) in SIZES {
-            assert_eq!(ui_size(&of(w, h)), Some(larp_game::settings::ui_plane(w, h)), "{w}x{h}");
+            assert_eq!(ui_size(&of(w, h)), Some(bwcompat_game::settings::ui_plane(w, h)), "{w}x{h}");
         }
     }
 

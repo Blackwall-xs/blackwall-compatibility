@@ -24,9 +24,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use larp_core::patience::Patience;
-use larp_game::hooks::SettingsManager;
-use larp_game::settings::{BLOCK_SIZE, Kind, Light, Ours, SETTINGS, ScreenEffect, Setting, Target, When, anothers_key, anothers_value, size, size_of, title_lists};
+use bwcompat_core::patience::Patience;
+use bwcompat_game::hooks::SettingsManager;
+use bwcompat_game::settings::{BLOCK_SIZE, Kind, Light, Ours, SETTINGS, ScreenEffect, Setting, Target, When, anothers_key, anothers_value, size, size_of, title_lists};
 
 use crate::engine;
 
@@ -35,7 +35,7 @@ struct Opt {
     def: &'static Setting,
     /// Which of its choices stands in the file; none: as the engine has it, or we.
     pick: Option<usize>,
-    /// The choice given to this run, as in larp-hle's settings. A later apply must not see a pending restart choice.
+    /// The choice given to this run, as in bwcompat-hle's settings. A later apply must not see a pending restart choice.
     running: Option<usize>,
     /// What an environment variable says.
     env: Option<f64>,
@@ -62,7 +62,7 @@ impl Opt {
         if sound::is(self.def) {
             return (v as usize).checked_sub(1).and_then(sound::label).map_or_else(|| "default".into(), |(name, _)| name);
         }
-        if self.def.target == Target::MipBias && v == larp_game::settings::MIP_ZERO {
+        if self.def.target == Target::MipBias && v == bwcompat_game::settings::MIP_ZERO {
             return "0".into();
         }
         match (self.def.choices.iter().find(|c| (c.value - v).abs() < 1e-4), self.def.target) {
@@ -110,7 +110,7 @@ fn state() -> MutexGuard<'static, Option<State>> {
 
 // ---- The file and the environment ---------------------------------------------------------------------------------------------------------
 
-/// The value of `hdr` that a word means, in the file and in `LARP_HDR` alike.
+/// The value of `hdr` that a word means, in the file and in `BWCOMPAT_HDR` alike.
 fn hdr_mode(text: &str) -> Option<f64> {
     match text.trim().to_ascii_lowercase().as_str() {
         "0" | "off" | "false" | "no" => Some(0.0),
@@ -168,17 +168,17 @@ fn meant(of: &Setting, text: &str) -> Option<f64> {
             "0" | "off" | "false" | "no" => Some(0.0),
             "1" | "on" | "true" | "yes" => Some(1.0),
             _ => {
-                tracing::warn!("LARP_AIM_VIGNETTE={text:?} is not a switch word, treating it as on");
+                tracing::warn!("BWCOMPAT_AIM_VIGNETTE={text:?} is not a switch word, treating it as on");
                 Some(1.0)
             }
         },
         Target::Ours(Ours::PadFirstPerson) => bwcompat_input::pad_camera::Bind::parse(text).map(|bind| f64::from(bind.choice())),
-        // larp-gpu's mip_bias::configured: the launcher can send offsets between menu steps.
+        // bwcompat-gpu's mip_bias::configured: the launcher can send offsets between menu steps.
         Target::MipBias => match word.as_str() {
             "" => None,
             "auto" | "auto-soft" | "stable" => of.choices.iter().find(|c| c.text == word).map(|c| c.value),
             _ => Some(match text.parse::<f32>() {
-                Ok(0.0) => larp_game::settings::MIP_ZERO,
+                Ok(0.0) => bwcompat_game::settings::MIP_ZERO,
                 Ok(n) if n.is_finite() => f64::from(n.clamp(-16.0, 16.0)),
                 _ => 0.0,
             }),
@@ -225,9 +225,9 @@ fn meant(of: &Setting, text: &str) -> Option<f64> {
         // (Any whole percent, also without the sign.)
         Target::Ours(Ours::AudioVolume) => text.trim_end_matches('%').trim_end().parse::<u8>().ok().filter(|&v| v <= 100).map(f64::from),
         Target::Ours(Ours::AudioCores) if word == "auto" => Some(0.0),
-        // larp-gpu's framewarp::parse_reach_env, shared by the panel and renderer.
+        // bwcompat-gpu's framewarp::parse_reach_env, shared by the panel and renderer.
         Target::FrameWarpReach => text.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| f64::from(v.clamp(0.5, 15.0))),
-        // Blackwall Compatibility's larp-hle::settings::env_value: these names are not boolean switches.
+        // Blackwall Compatibility's bwcompat-hle::settings::env_value: these names are not boolean switches.
         Target::FrameGenerator | Target::Upscaler | Target::FrameGeneration | Target::Reflex => match (of.target, text) {
             (Target::FrameGeneration, "0") | (Target::Upscaler, "0") => Some(0.0),
             (Target::FrameGeneration, "1" | "2") => Some(1.0),
@@ -238,7 +238,7 @@ fn meant(of: &Setting, text: &str) -> Option<f64> {
         },
         // (A letter or its number, also of models the menu does not have; 0: the library's own choice.)
         Target::DlssPreset | Target::RrPreset => match (text.parse::<u32>(), word.as_bytes()) {
-            // larp-gpu/src/dlss.rs::parse_preset accepts any u32 for SR. RR has its own range.
+            // bwcompat-gpu/src/dlss.rs::parse_preset accepts any u32 for SR. RR has its own range.
             (Ok(n), _) if of.target == Target::DlssPreset || n <= 15 => Some(f64::from(n)),
             (_, b"auto") if of.target == Target::RrPreset => Some(0.0),
             (_, [letter @ b'a'..=b'o']) => Some(f64::from(letter - b'a' + 1)),
@@ -272,8 +272,8 @@ fn meant(of: &Setting, text: &str) -> Option<f64> {
 /// Use the same environment name at startup and when F1 shows what fixed a row.
 fn variable_for(name: &'static str, set: impl Fn(&str) -> bool) -> &'static str {
     let fallback = match name {
-        "LARP_DLSS_RR_PRESET" => "LARP_RR_PRESET",
-        "LARP_FOG_FILTER" => "DARNER_FOG_FILTER",
+        "BWCOMPAT_DLSS_RR_PRESET" => "BWCOMPAT_RR_PRESET",
+        "BWCOMPAT_FOG_FILTER" => "DARNER_FOG_FILTER",
         _ => return name,
     };
     if !set(name) && set(fallback) { fallback } else { name }
@@ -327,7 +327,7 @@ fn options_with(path: &Path, file: &file::File, legacy: bool) -> Vec<Opt> {
             } else if let Some(line) = foreign::line(e.key, e.value) {
                 match line {
                     foreign::Line::Ours(key, value) if legacy && !file.entries().any(|e| e.key == key) => {
-                        tracing::info!("settings: {at}: {} = {} counts as {key} = {value} (LARP_LEGACY_SETTINGS=0: not)", e.key, e.value);
+                        tracing::info!("settings: {at}: {} = {} counts as {key} = {value} (BWCOMPAT_LEGACY_SETTINGS=0: not)", e.key, e.value);
                         if let Some(o) = opts.iter_mut().find(|o| o.def.key == key) {
                             o.pick = choice(o.def, value).flatten();
                         }
@@ -381,7 +381,7 @@ fn once_chosen(of: &Setting) -> bool {
 const PATIENCE: Duration = Duration::from_secs(3);
 
 fn read(path: &Path) -> std::io::Result<Option<String>> {
-    match Patience::of(PATIENCE).with(|| larp_core::text::read(path)) {
+    match Patience::of(PATIENCE).with(|| bwcompat_core::text::read(path)) {
         Ok(text) if text.contains('\0') => Err(std::io::Error::other("it has bytes that are no text")),
         Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -498,8 +498,8 @@ pub fn load(path: PathBuf) {
     *state() = Some(State { path, unread, turned_off, opts, output: None, changed: Vec::new() });
 }
 
-/// The player's own folder: where the settings are, and beside them the saves. (Blackwall Compatibility has no other one: `LARP_DATA_DIR`, which its launcher names,
-/// else a folder `data` beside the program, else `%LOCALAPPDATA%\larp\data`; `larp-core` finds it.)
+/// The player's own folder: where the settings are, and beside them the saves. (Blackwall Compatibility has no other one: `BWCOMPAT_DATA_DIR`, which its launcher names,
+/// else a folder `data` beside the program, else `%LOCALAPPDATA%\bwcompat\data`; `bwcompat-core` finds it.)
 pub(crate) fn home() -> Option<PathBuf> {
     state().as_ref().and_then(|s| Some(s.path.parent()?.to_owned()))
 }
@@ -663,7 +663,7 @@ fn tell(o: &Opt) {
     }
 }
 
-/// Rain that falls: by the row `weather`, else by `rain_fix`, else as the launcher says, which has it on unless `LARP_RAIN_FIX` is off, as Blackwall Compatibility
+/// Rain that falls: by the row `weather`, else by `rain_fix`, else as the launcher says, which has it on unless `BWCOMPAT_RAIN_FIX` is off, as Blackwall Compatibility
 /// does. (Every weather in turn is a change of the engine's code: `engine::weathers`.)
 fn tell_rain(of: Target, value: Option<f64>) {
     static SAID: Mutex<[Option<f64>; 2]> = Mutex::new([None; 2]);
@@ -672,7 +672,7 @@ fn tell_rain(of: Target, value: Option<f64>) {
         said[usize::from(of == Target::RainFix)] = value;
         *said
     };
-    let usual = || !std::env::var("LARP_RAIN_FIX").is_ok_and(|v| ["0", "off", "false"].contains(&v.trim().to_ascii_lowercase().as_str()));
+    let usual = || !std::env::var("BWCOMPAT_RAIN_FIX").is_ok_and(|v| ["0", "off", "false"].contains(&v.trim().to_ascii_lowercase().as_str()));
     engine::rain::set(Some(weather.is_some_and(|v| v > 0.0) || rain.map_or_else(usual, |v| v != 0.0)));
 }
 
@@ -703,7 +703,7 @@ fn tell_ours(what: Ours, value: Option<f64>) {
     }
 }
 
-/// Which folder pictures of the screen go to, as the file names it: `bwcompat`, `pictures` or `captures`. (`LARP_SCREENSHOT_DIR` comes before it, and may
+/// Which folder pictures of the screen go to, as the file names it: `bwcompat`, `pictures` or `captures`. (`BWCOMPAT_SCREENSHOT_DIR` comes before it, and may
 /// name any folder.)
 pub fn screenshot_folder() -> &'static str {
     match wanted(Target::Ours(Ours::ScreenshotFolder)) {
@@ -744,14 +744,14 @@ pub fn output() -> Option<(u32, u32)> {
 
 /// What `resolution` comes to with `aspect_ratio` and `supersampling`, and what of it cannot be.
 fn chosen(opts: &[Opt]) -> Option<(shape::Shape, Option<String>)> {
-    // (A size the engine lists gives way to the one in `uw-options.ini`: `LARP_ULTRAWIDE=1`.)
+    // (A size the engine lists gives way to the one in `uw-options.ini`: `BWCOMPAT_ULTRAWIDE=1`.)
     let given = opts.iter().find(|o| o.def.at_launch())?.value();
     if let Some(output) = engine::wide::asked().filter(|_| given.is_none_or(|v| title_lists(size_of(v).0, size_of(v).1))) {
         return Some((shape::Shape { output, smaller: None }, None));
     }
     let given = given?;
     let ours = |what| opts.iter().find(|o| o.def.target == Target::Ours(what)).and_then(Opt::value).unwrap_or(0.0);
-    let small = std::env::var("LARP_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
+    let small = std::env::var("BWCOMPAT_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
     Some(shape::shape(size_of(given), ours(Ours::AspectRatio) as usize, ours(Ours::Supersampling), small))
 }
 
@@ -932,7 +932,7 @@ pub(crate) fn first_person_session() {
 
 fn f7_pick(o: &mut Opt, on: bool) -> Result<(), &'static str> {
     if o.env.is_some() {
-        return Err("Set by LARP_FIRST_PERSON");
+        return Err("Set by BWCOMPAT_FIRST_PERSON");
     }
     o.select(choice(o.def, if on { "on" } else { "off" }).flatten());
     Ok(())
@@ -1176,7 +1176,7 @@ unsafe fn applying(s: &mut State, block: Block) -> Option<String> {
             picture_note = Some(format!("the picture is {w}x{h}"));
         }
         for o in &mut s.opts {
-            // (Settled above. The bare `resolution` here would undo `aspect_ratio`, `supersampling` and `LARP_ULTRAWIDE=1`.)
+            // (Settled above. The bare `resolution` here would undo `aspect_ratio`, `supersampling` and `BWCOMPAT_ULTRAWIDE=1`.)
             if o.def.at_launch() {
                 continue;
             }
@@ -1456,7 +1456,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         }
         let ours = [(f, apply as *const () as usize, &ORIGINAL), (&manager.needs_update, asked as *const () as usize, &ASKED)];
         for (f, ours, original) in ours {
-            larp_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original).map_err(|e| format!("settings: the engine's at +{:#x}: {e}", f.rva))?;
+            bwcompat_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original).map_err(|e| format!("settings: the engine's at +{:#x}: {e}", f.rva))?;
         }
     }
     engine::cutscene_bars::show(wanted(Target::Ours(Ours::CutsceneBars)) != Some(0.0));
@@ -1465,7 +1465,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use larp_game::settings::BLOCK_SIZE;
+    use bwcompat_game::settings::BLOCK_SIZE;
 
     use super::*;
     use std::os::windows::fs::OpenOptionsExt as _;
@@ -1503,9 +1503,9 @@ mod tests {
             assert_eq!(opt(&mut all, "standalone_rtao").value(), Some(1.0));
             if let Some(vars) = profile_vars(mode) {
                 let full = mode == ProfileMode::Full;
-                assert!(vars.contains(&("LARP_PT_LITE", "1")));
-                assert!(vars.contains(&("LARP_PT_ENABLE_SUN", if full { "1" } else { "0" })));
-                assert!(vars.contains(&("LARP_PT_GI_BOUNCE_STRENGTH", if full { "0.75" } else { "0" })));
+                assert!(vars.contains(&("BWCOMPAT_PT_LITE", "1")));
+                assert!(vars.contains(&("BWCOMPAT_PT_ENABLE_SUN", if full { "1" } else { "0" })));
+                assert!(vars.contains(&("BWCOMPAT_PT_GI_BOUNCE_STRENGTH", if full { "0.75" } else { "0" })));
             }
         }
         assert!(named("path_tracing", "ultra").is_err());
@@ -1604,8 +1604,8 @@ mod tests {
         let bias = |text| meant(setting("mip_bias"), text);
         assert_eq!(["-99", " -0.125 ", "1.75", "99"].map(bias), [-16.0, -0.125, 1.75, 16.0].map(Some));
         assert_eq!(["off", "NaN", "inf", "junk"].map(bias), [Some(0.0); 4]);
-        assert_eq!(bias("0"), Some(larp_game::settings::MIP_ZERO));
-        assert_eq!(bias(" STABLE "), Some(larp_game::settings::MIP_STABLE));
+        assert_eq!(bias("0"), Some(bwcompat_game::settings::MIP_ZERO));
+        assert_eq!(bias(" STABLE "), Some(bwcompat_game::settings::MIP_STABLE));
         assert_eq!(bias(" "), None);
     }
 
@@ -1732,7 +1732,7 @@ mod tests {
             let mut all = opts(&format!("full_reflections = {text}\n"));
             assert_eq!(opt(&mut all, "full_reflections").value(), Some(value));
         }
-        // (The words Classic takes in `LARP_FULL_REFLECTIONS`.)
+        // (The words Classic takes in `BWCOMPAT_FULL_REFLECTIONS`.)
         let of = |s| meant(setting("full_reflections"), s);
         for (words, value) in [(["1", " ON ", "true", "yes"], Some(1.0)), (["0", "Off", "FALSE", "no"], Some(0.0)), (["", "2", "full", "?"], None)] {
             for word in words {
@@ -1758,7 +1758,7 @@ mod tests {
     #[test]
     fn pad_camera_legacy_numbers_are_distinct_from_menu_indices() {
         let def = setting("pad_first_person");
-        assert_eq!(def.env, Some("LARP_PAD_FIRST_PERSON"));
+        assert_eq!(def.env, Some("BWCOMPAT_PAD_FIRST_PERSON"));
         assert_eq!(when_of(def), When::Now);
         for (text, index) in [("off", 0), ("x_dpad_down", 1), ("3", 1), ("1", 2), ("2", 3), ("steam_grip", 3)] {
             assert_eq!(choice(def, text), Some(Some(index)));
@@ -1951,7 +1951,7 @@ mod tests {
     }
 
     /// The launcher's presets, from its own source: every line of them is known here, does something, and gives the engine the value it gives in the
-    /// other way to run the game (whose table `larp-game` holds against ours).
+    /// other way to run the game (whose table `bwcompat-game` holds against ours).
     #[test]
     fn the_launchers_presets_count_in_full() {
         let source = include_str!("../../../../../launcher/src-tauri/src/settings.rs");
@@ -2027,7 +2027,7 @@ mod tests {
         let file = file::File::parse(&text);
         let keys: Vec<_> = file.entries().map(|e| (e.key, e.value)).collect();
         let of = |page| SETTINGS.iter().filter(move |s| s.page == page && !s.at_launch() && !once_chosen(s)).map(|s| (s.key, "default"));
-        assert_eq!(keys, of(larp_game::settings::Page::Picture).chain(of(larp_game::settings::Page::Untested)).collect::<Vec<_>>());
+        assert_eq!(keys, of(bwcompat_game::settings::Page::Picture).chain(of(bwcompat_game::settings::Page::Untested)).collect::<Vec<_>>());
         assert!(opts(&text).iter().all(|o| o.value().is_none()));
     }
 
@@ -2126,7 +2126,7 @@ mod tests {
         };
         assert_eq!(of("resolution = 3440x1440\n"), Some(((3440, 1440), None)));
         assert_eq!(of("\naspect_ratio = 21:9\n"), None);
-        if std::env::var_os("LARP_CONSOLE").is_none() {
+        if std::env::var_os("BWCOMPAT_CONSOLE").is_none() {
             assert_eq!(of("resolution = 2560x1440\naspect_ratio = 21:9\n"), Some(((3440, 1440), None)));
             assert_eq!(of("resolution = 2560x1440\nsupersampling = 1.5\n"), Some(((3840, 2160), Some((2560, 1440)))));
         }
@@ -2160,17 +2160,17 @@ mod tests {
     #[test]
     fn the_settled_size_is_not_undone_by_the_bare_resolution() {
         assert_eq!(applied("", None).0, (2560, 1440));
-        if std::env::var_os("LARP_CONSOLE").is_none() {
+        if std::env::var_os("BWCOMPAT_CONSOLE").is_none() {
             assert_eq!(applied("aspect_ratio = 21:9\n", None).0, (3440, 1440));
             assert_eq!(applied("supersampling = 1.5\n", None).0, (3840, 2160));
         }
-        // As `LARP_ULTRAWIDE=1` settles it: a size that `resolution` does not name.
+        // As `BWCOMPAT_ULTRAWIDE=1` settles it: a size that `resolution` does not name.
         assert_eq!(applied("", Some((3440, 1440))).0, (3440, 1440));
     }
 
     #[test]
     fn the_lens_flares_are_held_by_the_size_of_the_first_apply() {
-        if std::env::var_os("LARP_LENS_FLARES_ABOVE_RETAIL").is_none() {
+        if std::env::var_os("BWCOMPAT_LENS_FLARES_ABOVE_RETAIL").is_none() {
             // (3840x2160 is held at 3 even without an external upscaler; 2560x1440 without one stays at 2.)
             assert_eq!(applied("upscaler = off\n", Some((3840, 2160))).1, 3.0);
             assert_eq!(applied("upscaler = off\n", None).1, 2.0);
@@ -2264,7 +2264,7 @@ mod tests {
         let saved = camera.pick;
         for forced in [1.0, 0.0] {
             camera.env = Some(forced);
-            assert_eq!(f7_pick(camera, forced == 0.0), Err("Set by LARP_FIRST_PERSON"));
+            assert_eq!(f7_pick(camera, forced == 0.0), Err("Set by BWCOMPAT_FIRST_PERSON"));
             assert_eq!((camera.pick, camera.running, camera.value()), (saved, saved, Some(forced)));
         }
         camera.env = None;
@@ -2291,7 +2291,7 @@ mod tests {
 
     #[test]
     fn native_fog_filter_takes_precedence_over_darner() {
-        let native = "LARP_FOG_FILTER";
+        let native = "BWCOMPAT_FOG_FILTER";
         let darner = "DARNER_FOG_FILTER";
         assert_eq!(variable_for(native, |_| false), native);
         assert_eq!(variable_for(native, |key| key == darner), darner);
@@ -2301,10 +2301,10 @@ mod tests {
     #[test]
     fn native_rr_override_takes_precedence_over_classic() {
         let native = setting("rr_preset").env.unwrap();
-        let classic = "LARP_RR_PRESET";
-        assert_eq!(variable_for(native, |_| true), "LARP_DLSS_RR_PRESET");
+        let classic = "BWCOMPAT_RR_PRESET";
+        assert_eq!(variable_for(native, |_| true), "BWCOMPAT_DLSS_RR_PRESET");
         assert_eq!(variable_for(native, |name| name == classic), classic);
-        assert_eq!(variable_for("LARP_DLSS_PRESET", |name| name == classic), "LARP_DLSS_PRESET");
+        assert_eq!(variable_for("BWCOMPAT_DLSS_PRESET", |name| name == classic), "BWCOMPAT_DLSS_PRESET");
     }
 
     #[test]

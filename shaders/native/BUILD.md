@@ -40,7 +40,7 @@ applies the same edits in a temporary copy before running Windows SDK 10.0.26100
 
 Both `d4f7cbbbf181e452` entries use `road_normals.hlsli` to compute fine gradients before the layer branches
 and compensate for up to two levels of negative sampler bias on the four normal maps. Set
-`LARP_PC_ROAD_NORMALS=0` before launch to use the pack's road shaders.
+`BWCOMPAT_PC_ROAD_NORMALS=0` before launch to use the pack's road shaders.
 
 ## Known gaps
 

@@ -560,10 +560,10 @@ fn said(what: std::fmt::Arguments) {
     }
 }
 
-/// With `LARP_PC_FILES=1` the log says which files are opened, and which would be.
+/// With `BWCOMPAT_PC_FILES=1` the log says which files are opened, and which would be.
 fn listed(what: std::fmt::Arguments) {
     static WANTED: OnceLock<bool> = OnceLock::new();
-    if *WANTED.get_or_init(|| std::env::var("LARP_PC_FILES").is_ok_and(|value| value == "1")) {
+    if *WANTED.get_or_init(|| std::env::var("BWCOMPAT_PC_FILES").is_ok_and(|value| value == "1")) {
         tracing::info!("files: {what}");
     }
 }
@@ -612,7 +612,7 @@ macro_rules! of_c {
     ($name:literal: $kind:ty) => {{
         static AT: OnceLock<usize> = OnceLock::new();
         let at = *AT.get_or_init(|| {
-            let symbol = larp_pe::ImportSymbol::Name { hint: 0, name: $name.into() };
+            let symbol = bwcompat_pe::ImportSymbol::Name { hint: 0, name: $name.into() };
             super::program::of_windows("ucrtbase.dll", &symbol).expect(concat!("Windows' library for C has ", $name))
         });
         // SAFETY: the function of that name.
@@ -769,7 +769,7 @@ pub(super) unsafe fn install(base: usize, folder: &Path, temporary: &Path, stora
     }
     let replace = |what: &str, rva: usize, entry: &[u8], ours: usize| {
         // SAFETY: a function of the build's, compared with how it begins, and ours takes what it takes.
-        unsafe { larp_loader::replace(base + rva, entry, ours) }.map_err(|e| format!("the game's files, {what} at +{rva:x}: {e}"))
+        unsafe { bwcompat_loader::replace(base + rva, entry, ours) }.map_err(|e| format!("the game's files, {what} at +{rva:x}: {e}"))
     };
     const MANY: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54];
     replace("paths", 0x113_48F0, &[0x56, 0x57, 0x48, 0x81, 0xEC, 0x38, 0x01, 0x00, 0x00], path as *const () as usize)?;

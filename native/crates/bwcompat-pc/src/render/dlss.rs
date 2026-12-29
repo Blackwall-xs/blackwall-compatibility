@@ -134,7 +134,7 @@ fn publish_api(table: &FrameTable, addresses: [usize; 6]) -> bool {
 
 fn publish_frame_api(ngx: &Ngx, able: GetParams) -> Option<&'static FrameTable> {
     use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
-    if larp_modman::env_off() || !crate::mods::compat_enabled() {
+    if bwcompat_modman::env_off() || !crate::mods::compat_enabled() {
         return None;
     }
     // SAFETY: this program is mapped for the process lifetime. Its data export
@@ -399,7 +399,7 @@ struct Rebuilt {
 }
 
 impl Rebuilt {
-    /// `LARP_RR_HOLD_FRAMES`: when Ray Reconstruction's surfaces are missing for a moment, its last picture stays, for so many pictures (`missed`: which
+    /// `BWCOMPAT_RR_HOLD_FRAMES`: when Ray Reconstruction's surfaces are missing for a moment, its last picture stays, for so many pictures (`missed`: which
     /// one it is) and no more than two that are shown: a loading screen can show hundreds without one that is made large. (From Blackwall Compatibility's `dlss.rs`,
     /// GPL-3.0-or-later.)
     fn stays(self, most: u32, missed: u32, texture: u32, shown: u64) -> bool {
@@ -409,7 +409,7 @@ impl Rebuilt {
     fn most() -> u32 {
         static SAID: OnceLock<u32> = OnceLock::new();
         // Smart returns draw the current frame even when there is no warm SR.
-        *SAID.get_or_init(|| std::env::var("LARP_RR_HOLD_FRAMES").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(if smart_sr() { 0 } else { 8 }).min(60))
+        *SAID.get_or_init(|| std::env::var("BWCOMPAT_RR_HOLD_FRAMES").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(if smart_sr() { 0 } else { 8 }).min(60))
     }
 }
 
@@ -421,10 +421,10 @@ pub(super) fn has_dlss() -> bool {
     there() && DLSS_CONTEXTS.load(Acquire) != 0
 }
 
-/// LARP_PC_DLSS_PIPE_OPT=0 restores separate raw distance, XeSS barriers and neural recording.
+/// BWCOMPAT_PC_DLSS_PIPE_OPT=0 restores separate raw distance, XeSS barriers and neural recording.
 pub(super) fn pipe_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_DLSS_PIPE_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_DLSS_PIPE_OPT"))
 }
 
 /// Features nobody records with any more, which lists on their way may still use.
@@ -449,10 +449,10 @@ pub(super) fn retired(since: Instant) -> bool {
     since.elapsed() >= GONE && LISTS.get().is_none_or(|lists| lists.through(since))
 }
 
-/// `LARP_XESS_JITTER=negate`: to look for a slip of the sign.
+/// `BWCOMPAT_XESS_JITTER=negate`: to look for a slip of the sign.
 fn xess_negates() -> bool {
     static NEGATES: OnceLock<bool> = OnceLock::new();
-    *NEGATES.get_or_init(|| std::env::var("LARP_XESS_JITTER").as_deref() == Ok("negate"))
+    *NEGATES.get_or_init(|| std::env::var("BWCOMPAT_XESS_JITTER").as_deref() == Ok("negate"))
 }
 
 fn held_here<T>(lock: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -873,15 +873,15 @@ const KEEPS_BOTH: u64 = 10 << 30;
 
 /// By default prewarm only the requested model. A warm fallback needs 1.5 GiB
 /// free on a large card, rising to 3 GiB after 600 consecutive RR pictures.
-/// LARP_PC_DLSS_SMART_SR=0 restores dual prewarm, the 10 GiB policy and synchronous returns.
+/// BWCOMPAT_PC_DLSS_SMART_SR=0 restores dual prewarm, the 10 GiB policy and synchronous returns.
 fn smart_sr() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_DLSS_SMART_SR"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_DLSS_SMART_SR"))
 }
 
 fn keep_override() -> Option<bool> {
     static SAID: OnceLock<Option<bool>> = OnceLock::new();
-    *SAID.get_or_init(|| match std::env::var("LARP_DLSS_KEEP_SR").ok()?.trim().to_ascii_lowercase().as_str() {
+    *SAID.get_or_init(|| match std::env::var("BWCOMPAT_DLSS_KEEP_SR").ok()?.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "on" | "yes" => Some(true),
         "0" | "false" | "off" | "no" => Some(false),
         _ => None,
@@ -997,9 +997,9 @@ pub(super) fn has_context() -> bool {
 }
 
 /// Makes what the first picture would wait for, a fifth of a second and more, on a thread of its own: the engine begins with its upscaler long before
-/// the world is there, and seconds before the next picture after a change of size. `LARP_UPSCALER_AHEAD=0` leaves it to that picture.
+/// the world is there, and seconds before the next picture after a change of size. `BWCOMPAT_UPSCALER_AHEAD=0` leaves it to that picture.
 fn make_ahead(asked: &Asked, output: [u32; 2]) {
-    let Some(card) = super::card::get().filter(|_| says("LARP_UPSCALER_AHEAD")) else { return };
+    let Some(card) = super::card::get().filter(|_| says("BWCOMPAT_UPSCALER_AHEAD")) else { return };
     if asked.most.contains(&0) || output.contains(&0) {
         return;
     }
@@ -1022,7 +1022,7 @@ fn make_ahead(asked: &Asked, output: [u32; 2]) {
         if rays && !gone() && free() >= ROOM {
             made.rays = keep(feature_alone(&card.device, request, true));
         }
-        let prewarm = prewarm_sr(rays, smart_sr(), keep_override(), std::env::var("LARP_RR_PREWARM_SR").ok().as_deref())
+        let prewarm = prewarm_sr(rays, smart_sr(), keep_override(), std::env::var("BWCOMPAT_RR_PREWARM_SR").ok().as_deref())
             && !(rr::enabled() && !rays && menu_open());
         if !gone() && prewarm && if rays { made.rays.is_some() && keeps_both(0) && free() >= ROOM_FOR_BOTH } else { free() >= ROOM } {
             made.feature = keep(feature_alone(&card.device, request, false));
@@ -1074,15 +1074,15 @@ pub(super) fn on_a_list_of_ours<T>(device: &ID3D12Device, record: impl FnOnce(&I
     }
 }
 
-/// `LARP_RR_BRIEF_MISS`: so many pictures in a row are only made large, evenly, when Ray Reconstruction's surfaces are missing and DLSS's own feature
+/// `BWCOMPAT_RR_BRIEF_MISS`: so many pictures in a row are only made large, evenly, when Ray Reconstruction's surfaces are missing and DLSS's own feature
 /// is not there: the first after the pause menu or a cut has none yet, and the next one has. To make that feature for them held the game for a third of
-/// a second. LARP_RR_MENU_PLAIN=0 disables menu detection, including when
+/// a second. BWCOMPAT_RR_MENU_PLAIN=0 disables menu detection, including when
 /// the older PC-specific switch is set. A warm SR can still do the work.
 fn plain_ones() -> (u32, bool) {
     static SAID: OnceLock<(u32, bool)> = OnceLock::new();
     *SAID.get_or_init(|| {
-        let brief = std::env::var("LARP_RR_BRIEF_MISS").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(3).min(60);
-        let menus = says("LARP_RR_MENU_PLAIN") && says("LARP_PC_RR_MENU_PLAIN");
+        let brief = std::env::var("BWCOMPAT_RR_BRIEF_MISS").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(3).min(60);
+        let menus = says("BWCOMPAT_RR_MENU_PLAIN") && says("BWCOMPAT_PC_RR_MENU_PLAIN");
         (brief, menus)
     })
 }
@@ -1265,7 +1265,7 @@ fn xess_reads<T: Copy>([color, depth, vectors, exposure, light, through]: [Optio
 
 /// Builds the unique enhanced-barrier transitions for XeSS's inputs and output.
 /// Engine textures rest at `Is::Home`, while private sanitized copies rest at `sanitize_home`
-/// (`Is::Input` when `LARP_PC_DLSS_SANITIZE_BATCH` is enabled).
+/// (`Is::Input` when `BWCOMPAT_PC_DLSS_SANITIZE_BATCH` is enabled).
 fn xess_barriers<T: PartialEq + Copy>(
     out: T,
     engine: impl IntoIterator<Item = T>,
@@ -1370,7 +1370,7 @@ unsafe fn evaluate(r: &mut Recorder, name: usize, desc: *const u8) -> Result<(),
     }
     asked.unwanted = if rr::on() { 0 } else { asked.unwanted.saturating_add(1) };
     static RELEASE: OnceLock<bool> = OnceLock::new();
-    let idle = release_rr(asked.unwanted, super::card::short(), *RELEASE.get_or_init(|| says("LARP_PC_RR_RELEASE_ON_SHORT")));
+    let idle = release_rr(asked.unwanted, super::card::short(), *RELEASE.get_or_init(|| says("BWCOMPAT_PC_RR_RELEASE_ON_SHORT")));
     if idle || !asked.rays.as_ref().is_some_and(|f| fits(f, Some(rr::model()))) {
         leave(asked.rays.take());
         asked.last = asked.last.filter(|rays| !*rays);

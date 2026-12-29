@@ -306,7 +306,7 @@ const fn untested(
 /// fields (the layer's swap chain is not an HDR one).
 ///
 /// The rows and their choices stay as Darner has them, those this program has nothing for too: [`SETTINGS`], which the menu shows, takes the
-/// choices of `larp_game::settings` over them.
+/// choices of `bwcompat_game::settings` over them.
 pub(crate) const DARNERS: &[Setting] = &[
     Setting {
         key: "language",
@@ -330,7 +330,7 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("vi", 12.0),
         ],
         when: When::Now,
-        env: Some("LARP_LANGUAGE"),
+        env: Some("BWCOMPAT_LANGUAGE"),
     },
     Setting {
         key: "resolution",
@@ -355,7 +355,7 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("1280x720", size(1280, 720)),
         ],
         when: When::Start("the title makes its window and back buffers at this size once, at start"),
-        env: Some("LARP_RESOLUTION"),
+        env: Some("BWCOMPAT_RESOLUTION"),
     },
     Setting {
         key: "frame_rate",
@@ -382,17 +382,17 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("unlimited", 1000.0),
         ],
         when: When::Now,
-        env: Some("LARP_FRAME_RATE"),
+        env: Some("BWCOMPAT_FRAME_RATE"),
     },
     Setting {
         key: "upscaler",
         page: Page::Picture,
         label: "Upscaler",
-        about: "What upscales the picture: NVIDIA DLSS, AMD FSR (FSR 4 on the AMD cards that have it, else FSR 3.1) or DittoSR (its folder dittosr beside bwcompat.exe, or LARP_DITTOSR_PATH). Off: nothing upscales; on Series X the scene is drawn at the full output size up to 3840x2160 with the title's own anti-aliasing (LARP_NATIVE_1440P=0 keeps the title's two thirds, LARP_RENDER_1080P=1 renders 1080 lines at a 1440-line output); on Series S the title's two thirds.",
+        about: "What upscales the picture: NVIDIA DLSS, AMD FSR (FSR 4 on the AMD cards that have it, else FSR 3.1) or DittoSR (its folder dittosr beside bwcompat.exe, or BWCOMPAT_DITTOSR_PATH). Off: nothing upscales; on Series X the scene is drawn at the full output size up to 3840x2160 with the title's own anti-aliasing (BWCOMPAT_NATIVE_1440P=0 keeps the title's two thirds, BWCOMPAT_RENDER_1080P=1 renders 1080 lines at a 1440-line output); on Series S the title's two thirds.",
         target: Target::Upscaler,
         choices: &[c("off", 0.0), c("dlss", 1.0), c("fsr", 2.0), c("dittosr", 3.0)],
         when: When::Reset,
-        env: Some("LARP_UPSCALER"),
+        env: Some("BWCOMPAT_UPSCALER"),
     },
     Setting {
         key: "upscaler_mode",
@@ -409,7 +409,7 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("ultra performance", 1.0 / 3.0),
         ],
         when: When::Reset,
-        env: Some("LARP_UPSCALER_SCALE"),
+        env: Some("BWCOMPAT_UPSCALER_SCALE"),
     },
     Setting {
         key: "upscaler_sharpening",
@@ -431,7 +431,7 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("1", 1.0),
         ],
         when: When::Now,
-        env: Some("LARP_SHARPENING"),
+        env: Some("BWCOMPAT_SHARPENING"),
     },
     Setting {
         key: "hud_placement",
@@ -441,7 +441,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::HudPlacement,
         choices: &[c("centered", 0.0), c("screen edges", 1.0)],
         when: When::Now,
-        env: Some("LARP_HUD_PLACEMENT"),
+        env: Some("BWCOMPAT_HUD_PLACEMENT"),
     },
     Setting {
         key: "hud_scale",
@@ -451,7 +451,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::HudScale,
         choices: &[c("50%", 0.5), c("75%", 0.75), c("100%", 1.0), c("125%", 1.25), c("150%", 1.5)],
         when: When::Now,
-        env: Some("LARP_HUD_SCALE"),
+        env: Some("BWCOMPAT_HUD_SCALE"),
     },
     Setting {
         key: "exposure",
@@ -475,7 +475,7 @@ pub(crate) const DARNERS: &[Setting] = &[
             c("+2.0", 2.0),
         ],
         when: When::Now,
-        env: Some("LARP_EXPOSURE"),
+        env: Some("BWCOMPAT_EXPOSURE"),
     },
     Setting {
         key: "frame_generation",
@@ -485,7 +485,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::FrameGeneration,
         choices: &[c("off", 0.0), c("2x", 1.0), c("3x", 2.0), c("4x", 3.0), c("5x", 4.0), c("6x", 5.0)],
         when: When::Now,
-        env: Some("LARP_FRAME_GENERATION"),
+        env: Some("BWCOMPAT_FRAME_GENERATION"),
     },
     Setting {
         key: "frame_generator",
@@ -495,7 +495,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::FrameGenerator,
         choices: &[c("dlss", 1.0), c("fsr", 2.0), c("mvfg", 3.0), c("ditto", 4.0)],
         when: When::Now,
-        env: Some("LARP_FRAME_GENERATOR"),
+        env: Some("BWCOMPAT_FRAME_GENERATOR"),
     },
     Setting {
         key: "reflex",
@@ -505,17 +505,17 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::Reflex,
         choices: &[c("off", 0.0), c("on", 1.0), c("boost", 2.0)],
         when: When::Now,
-        env: Some("LARP_REFLEX"),
+        env: Some("BWCOMPAT_REFLEX"),
     },
     Setting {
         key: "frame_warp",
         page: Page::Picture,
         label: "NVIDIA Frame Warp",
-        about: "Just before each frame is shown, it is turned a little to where the mouse or the stick will aim by then, so a turn shows a frame sooner. Blackwall Compatibility's warp works on any card. LARP_FRAME_WARP_BACKEND=ngx requests NVIDIA's nvngx_latewarp.dll on RTX with DLSS. With DLSS frame generation the title's frame is turned and the frames between are made to match. Warp pauses with FSR or XeSS frame generation. The edges a turn brings in show a mirror of the picture's edge.",
+        about: "Just before each frame is shown, it is turned a little to where the mouse or the stick will aim by then, so a turn shows a frame sooner. Blackwall Compatibility's warp works on any card. BWCOMPAT_FRAME_WARP_BACKEND=ngx requests NVIDIA's nvngx_latewarp.dll on RTX with DLSS. With DLSS frame generation the title's frame is turned and the frames between are made to match. Warp pauses with FSR or XeSS frame generation. The edges a turn brings in show a mirror of the picture's edge.",
         target: Target::FrameWarp,
         choices: SWITCH,
         when: When::Now,
-        env: Some("LARP_FRAME_WARP"),
+        env: Some("BWCOMPAT_FRAME_WARP"),
     },
     Setting {
         key: "frame_warp_reach",
@@ -525,7 +525,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::FrameWarpReach,
         choices: &[c("1.0°", 1.0), c("1.5°", 1.5), c("1.9°", 1.9), c("2.5°", 2.5), c("3.0°", 3.0), c("4.0°", 4.0)],
         when: When::Now,
-        env: Some("LARP_FRAME_WARP_MAX_DEG"),
+        env: Some("BWCOMPAT_FRAME_WARP_MAX_DEG"),
     },
     Setting {
         key: "texture_detail",
@@ -535,7 +535,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::TextureDetail,
         choices: &[c("full", 0.0), c("1 level down", 1.0), c("2 levels down", 2.0)],
         when: When::Now,
-        env: Some("LARP_TEXTURE_DETAIL"),
+        env: Some("BWCOMPAT_TEXTURE_DETAIL"),
     },
     Setting {
         key: "nvapi_cvv",
@@ -545,7 +545,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::NvapiCvv,
         choices: &[c("off", 0.0), c("on", 1.0)],
         when: When::Start("host GPU upload buffers are chosen once at device startup"),
-        env: Some("LARP_CVV"),
+        env: Some("BWCOMPAT_CVV"),
     },
     Setting {
         key: "first_person",
@@ -555,7 +555,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::FirstPerson,
         choices: SWITCH,
         when: When::Now,
-        env: Some("LARP_FIRST_PERSON"),
+        env: Some("BWCOMPAT_FIRST_PERSON"),
     },
     Setting {
         key: "crowd_density",
@@ -565,7 +565,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::CrowdDensity,
         choices: DENSITY,
         when: When::Now,
-        env: Some("LARP_CROWD_DENSITY"),
+        env: Some("BWCOMPAT_CROWD_DENSITY"),
     },
     Setting {
         key: "traffic_density",
@@ -575,7 +575,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::TrafficDensity,
         choices: DENSITY,
         when: When::Now,
-        env: Some("LARP_TRAFFIC_DENSITY"),
+        env: Some("BWCOMPAT_TRAFFIC_DENSITY"),
     },
     Setting {
         key: "draw_scale",
@@ -585,7 +585,7 @@ pub(crate) const DARNERS: &[Setting] = &[
         target: Target::DrawDistance,
         choices: DRAW_DISTANCE,
         when: When::Now,
-        env: Some("LARP_DRAW_DISTANCE"),
+        env: Some("BWCOMPAT_DRAW_DISTANCE"),
     },
     Setting {
         key: "scaling_mode",
@@ -770,7 +770,7 @@ pub(crate) const DARNERS: &[Setting] = &[
 /// Every option of the menu's first pages, in Darner's order: of those this program has too the choices are the ones it has, and what only it has
 /// comes last on its page.
 pub static SETTINGS: std::sync::LazyLock<Vec<Setting>> = std::sync::LazyLock::new(|| {
-    use larp_game::settings as ours;
+    use bwcompat_game::settings as ours;
     let choices = |of: &ours::Setting| -> &'static [Choice] { of.choices.iter().map(|c| Choice { text: c.text, value: c.value }).collect::<Vec<_>>().leak() };
     let when = |of: &ours::Setting| match crate::settings::when_of(of) {
         ours::When::Now => When::Now,

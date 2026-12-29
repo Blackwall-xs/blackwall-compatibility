@@ -11,7 +11,7 @@
 //   (559d9f0184e15fe3.compute.views); the title memory by address (t254, u253) that only they
 //   read is not bound;
 // - group-shared bytes 2036-2051, which only the walk wrote, are set at the start.
-// And two group barriers (single-wave LDS sync, the native fix of larp-more-better v0.6.3,
+// And two group barriers (single-wave LDS sync, the native fix of upstream v0.6.3,
 // GPL-3.0-or-later: a compute group of one wave waits at the merge point after group-shared
 // writes, so that later reads see them), both marked where they are. The group is one wave, and
 // the console's wave runs both arms of every branch before the code after their join, so there

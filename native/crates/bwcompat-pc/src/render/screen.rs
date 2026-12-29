@@ -43,8 +43,8 @@ mod over;
 mod through;
 use through::{Record, Through, Turn};
 
-/// Buffers of the window: one is on the screen, one waits for it, one is drawn into (four with frame generation or MFG unlocker). (`LARP_SWAP_BUFFERS`: 2 to 4, as in Blackwall Compatibility;
-/// `LARP_SWAPCHAIN_BUFFERS`, VK's name for it, says the same.)
+/// Buffers of the window: one is on the screen, one waits for it, one is drawn into (four with frame generation or MFG unlocker). (`BWCOMPAT_SWAP_BUFFERS`: 2 to 4, as in Blackwall Compatibility;
+/// `BWCOMPAT_SWAPCHAIN_BUFFERS`, VK's name for it, says the same.)
 fn buffers() -> u32 {
     static COUNT: OnceLock<u32> = OnceLock::new();
     *COUNT.get_or_init(|| {
@@ -54,13 +54,13 @@ fn buffers() -> u32 {
 }
 
 fn buffers_said() -> Option<String> {
-    ["LARP_SWAP_BUFFERS", "LARP_SWAPCHAIN_BUFFERS"].into_iter().find_map(|name| std::env::var(name).ok())
+    ["BWCOMPAT_SWAP_BUFFERS", "BWCOMPAT_SWAPCHAIN_BUFFERS"].into_iter().find_map(|name| std::env::var(name).ok())
 }
 
 /// Buffers of a window that is Streamline's. While DLSS's pictures are asked for as many as Streamline is to have: two, by which an RTX 50's flip metering
 /// engages. Without them there is nothing to meter, and with two the engine's queue, on which this window presents, may stand until the screen lets go of
 /// the other one: then it is made with a third, as every other window is (VK v0.9.0's triple buffering, GPL-3.0-or-later, which leaves Streamline's at two).
-/// `LARP_PC_SL_TRIPLE=0`: two at all times. Who names a number with `LARP_SL_BUFFERS` always has that.
+/// `BWCOMPAT_PC_SL_TRIPLE=0`: two at all times. Who names a number with `BWCOMPAT_SL_BUFFERS` always has that.
 fn proxied_buffers(dlss: bool) -> u32 {
     static RESTING: OnceLock<u32> = OnceLock::new();
     let making = streamline::buffers();
@@ -68,8 +68,8 @@ fn proxied_buffers(dlss: bool) -> u32 {
         return making;
     }
     *RESTING.get_or_init(|| {
-        let named = std::env::var("LARP_SL_BUFFERS").is_ok_and(|v| v.trim().parse::<u32>().is_ok());
-        resting_buffers(making, named, buffers_said().as_deref(), super::dlss_inputs::says("LARP_PC_SL_TRIPLE"))
+        let named = std::env::var("BWCOMPAT_SL_BUFFERS").is_ok_and(|v| v.trim().parse::<u32>().is_ok());
+        resting_buffers(making, named, buffers_said().as_deref(), super::dlss_inputs::says("BWCOMPAT_PC_SL_TRIPLE"))
     })
 }
 
@@ -141,7 +141,7 @@ struct State {
     device: ID3D12Device,
     queue: ID3D12CommandQueue,
     /// The one the window's buffers belong to, if that is not the engine's: a present waits for all that its queue was given before, and with pictures
-    /// between the engine's that is a good part of the next frame. From Blackwall Compatibility's `crates/larp-gpu/src/present_queue.rs` (GPL-3.0-or-later).
+    /// between the engine's that is a good part of the next frame. From Blackwall Compatibility's `crates/bwcompat-gpu/src/present_queue.rs` (GPL-3.0-or-later).
     presents: Option<ID3D12CommandQueue>,
     /// Whether there should be one.
     apart: fn() -> bool,
@@ -298,19 +298,19 @@ fn present_canvas(picture: [u32; 2], meant: [u32; 2], inside: Option<[u32; 2]>, 
 fn borderless() -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GWL_STYLE, GetWindowLongPtrW, WS_POPUP};
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_FG_BORDERLESS")) && window::handle().is_some_and(|hwnd| {
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_FG_BORDERLESS")) && window::handle().is_some_and(|hwnd| {
         // SAFETY: read the current style of the engine's window (a popup while it covers its screen).
         unsafe { GetWindowLongPtrW(hwnd as _, GWL_STYLE) as u32 & WS_POPUP != 0 }
     })
 }
 
-/// `LARP_PRESENT_QUEUE`: the window has a queue of its own (`0`: never); else with generated pictures, with neural rendering beside the
+/// `BWCOMPAT_PRESENT_QUEUE`: the window has a queue of its own (`0`: never); else with generated pictures, with neural rendering beside the
 /// engine's frame, where the end of a frame runs beside the next one, and on cards with less than 10 GB. (Not for Frame Warp alone: what it goes by is taken when its list is recorded, and the engine's
 /// queue, which else waits for the window's before each frame, stands still 0.2 ms less.)
 fn presents_apart() -> bool {
     static SAID: OnceLock<Option<bool>> = OnceLock::new();
     let said = SAID.get_or_init(|| {
-        let said = std::env::var("LARP_PRESENT_QUEUE").ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty());
+        let said = std::env::var("BWCOMPAT_PRESENT_QUEUE").ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty());
         said.map(|v| !matches!(v.as_str(), "0" | "off" | "false" | "no"))
     });
     // (Asked for, not made now: in films there may be none, and the window is not to change with each of them.)
@@ -1296,7 +1296,7 @@ impl Chain {
             let factory: IDXGIFactory5 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).map_err(err("a window's buffers"))?;
             let mut can = BOOL(0);
             let asked = factory.CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, (&raw mut can).cast(), size_of::<BOOL>() as u32);
-            let mut tears = asked.is_ok() && can.as_bool() && !on("LARP_NO_TEARING");
+            let mut tears = asked.is_ok() && can.as_bool() && !on("BWCOMPAT_NO_TEARING");
             let desc = DXGI_SWAP_CHAIN_DESC1 {
                 Width: size[0],
                 Height: size[1],
@@ -1415,10 +1415,10 @@ impl Chain {
     }
 
     /// What a present needs of all this. (Intel's library shows its own pictures the way it is asked for ours: past the refresh each would be torn, so
-    /// they wait for it, the newest first, as in Blackwall Compatibility; `LARP_XESS_ALLOW_TEARING=1`: they do not.)
+    /// they wait for it, the newest first, as in Blackwall Compatibility; `BWCOMPAT_XESS_ALLOW_TEARING=1`: they do not.)
     fn out(&self) -> Out {
         static INTELS: OnceLock<bool> = OnceLock::new();
-        let tears = self.tears && (self.intel.is_none() || *INTELS.get_or_init(|| on("LARP_XESS_ALLOW_TEARING")));
+        let tears = self.tears && (self.intel.is_none() || *INTELS.get_or_init(|| on("BWCOMPAT_XESS_ALLOW_TEARING")));
         Out { swap: self.swap.clone(), window: self.window, size: self.size, tears, loose: false }
     }
 }
@@ -1587,7 +1587,7 @@ impl Pass {
     /// pipelines; the upload page and root signatures belong to the device.
     fn prewarm(&mut self, device: &ID3D12Device, format: DXGI_FORMAT, sheets: &mut Sheets) -> Result<(), String> {
         static ON: OnceLock<bool> = OnceLock::new();
-        if !*ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_PANEL_PREWARM")) {
+        if !*ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_PANEL_PREWARM")) {
             return Ok(());
         }
         // Keep every successful step. Missing pipelines and storage are retried by the draw that needs them.
@@ -1685,7 +1685,7 @@ impl Pass {
                 Flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
                 ..Default::default()
             };
-            let pane_signature = if super::dlss_inputs::says("LARP_PC_PANEL_CBV") {
+            let pane_signature = if super::dlss_inputs::says("BWCOMPAT_PC_PANEL_CBV") {
                 Self::panel_signature(device).inspect_err(|why| tracing::warn!("PC renderer: using inline panel constants: {why}")).ok()
             } else {
                 None
@@ -1961,7 +1961,7 @@ fn ordinary(shot: &Shot, bend: bool) -> Option<Vec<u8>> {
     }
 }
 
-/// Light of a picture in HDR, 1 being white, for one that has no more than that: as it is up to half of it, then bent. (Blackwall Compatibility's, `larp-gpu/src/capture.rs`.)
+/// Light of a picture in HDR, 1 being white, for one that has no more than that: as it is up to half of it, then bent. (Blackwall Compatibility's, `bwcompat-gpu/src/capture.rs`.)
 fn bent(light: f64) -> f64 {
     const KNEE: f64 = 0.5;
     if light <= KNEE { light } else { KNEE + (1.0 - KNEE) * (light - KNEE) / (1.0 - 2.0 * KNEE + light) }
@@ -2015,7 +2015,7 @@ fn panel_slots_are_disjoint_across_flights_and_grow_without_a_draw_limit() {
 fn a_panel_pipeline_can_grow_its_upload_without_replacing_a_live_page() {
     let Some(gpu) = super::testgpu::Gpu::get() else { return };
     let mut pass = Pass::new(&gpu.device).unwrap();
-    assert_eq!(pass.pane_signature.is_some(), super::dlss_inputs::says("LARP_PC_PANEL_CBV"));
+    assert_eq!(pass.pane_signature.is_some(), super::dlss_inputs::says("BWCOMPAT_PC_PANEL_CBV"));
     let format = DXGI_FORMAT_R8G8B8A8_UNORM;
     pass.pipeline(&gpu.device, format, Draw::InlinePanel).unwrap();
     if pass.pane_signature.is_some() {
@@ -2065,8 +2065,8 @@ fn chain_setup_warms_the_first_panel_and_format_changes_before_any_overlay() {
     }
     let textures = Arc::new(Textures::new(&gpu.device).unwrap());
     let screen = Screen::new(&gpu.device, gpu.queue.clone(), textures.clone(), Box::new(NoShots), hidden, |_| vec![]).unwrap();
-    let warm = super::dlss_inputs::says("LARP_PC_PANEL_PREWARM");
-    let cbv = super::dlss_inputs::says("LARP_PC_PANEL_CBV");
+    let warm = super::dlss_inputs::says("BWCOMPAT_PC_PANEL_PREWARM");
+    let cbv = super::dlss_inputs::says("BWCOMPAT_PC_PANEL_CBV");
     lock(&screen.0).apart = || false;
     for (i, format) in [28, 24, 87, 10, 28].into_iter().enumerate() {
         let object = 0x100 + i;

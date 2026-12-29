@@ -104,14 +104,14 @@ fn hdr_cas_keeps_diagonal_light_out_of_the_highlight_limit() {
 fn compiled(hdr: bool, cas: bool, tile: bool, native: bool) -> Vec<u8> {
     use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
     use windows::core::s;
-    let file = include_str!("../../../../../crates/larp-gpu/src/sharpen.rs").replace("\r\n", "\n");
+    let file = include_str!("../../../../../crates/bwcompat-gpu/src/sharpen.rs").replace("\r\n", "\n");
     let body = file.split_once("const SHADER_BODY: &str = r#\"").unwrap().1.split_once("\"#;").unwrap().0;
     let body = if native { include_str!("../../shaders/sharpen.hlsl") } else { body };
     let text = format!("#define SHARPEN_HDR {}\n#define SHARPEN_CAS {}\n#define SHARPEN_RCAS_TILE {}\n{body}", u8::from(hdr), u8::from(cas), u8::from(tile));
     let mut code = None;
     // SAFETY: the text lives through the call, and what it makes is ours.
     unsafe {
-        D3DCompile(text.as_ptr().cast(), text.len(), s!("larp"), None, None, s!("main"), s!("cs_5_1"), 0, 0, &mut code, None).unwrap();
+        D3DCompile(text.as_ptr().cast(), text.len(), s!("bwcompat"), None, None, s!("main"), s!("cs_5_1"), 0, 0, &mut code, None).unwrap();
         let code = code.unwrap();
         std::slice::from_raw_parts(code.GetBufferPointer().cast::<u8>(), code.GetBufferSize()).to_vec()
     }

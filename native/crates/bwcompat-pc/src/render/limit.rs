@@ -38,7 +38,7 @@ pub(super) fn tuned(room: u64) -> bool {
 /// What Windows gives the game of a card of 6 GB is 768 MiB less than the card has: 5,152 of an RTX 4050's 5,920 MiB. The game needs 5.0 to 5.6 GiB
 /// there, so with the usual margins below that figure its memory was short all the time. v0.7.2 went on to 5.6 GiB by itself, and its long frames became
 /// many only from 5.75 GiB on. So such a card counts as one with 5.5 GiB, while Windows gives it what is usual and puts nothing of ours away.
-/// `LARP_PC_VRAM_6GB_OPT=0`: what Windows says, with the usual margins.
+/// `BWCOMPAT_PC_VRAM_6GB_OPT=0`: what Windows says, with the usual margins.
 const SIX_ROOM: u64 = 5632 << 20;
 /// Cards of 6 GB by what they say they have. (Something stays for the desktop beside [`SIX_ROOM`].)
 const SIX_CARDS: std::ops::RangeInclusive<u64> = 5888 << 20..=6400 << 20;
@@ -151,14 +151,14 @@ pub(super) fn trims() -> &'static Trims {
     TRIMS.get_or_init(|| {
         let on = |name| !std::env::var(name).is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
         Trims {
-            tune_6gb: on("LARP_PC_VRAM_6GB_OPT"),
-            tune_8gb: on("LARP_PC_8GB_TUNE"),
-            cache: on("LARP_PC_VRAM_CACHE"),
-            burst: on("LARP_PC_VRAM_BURST"),
-            heaps: on("LARP_PC_VRAM_HEAPS"),
-            compact: on("LARP_PC_VRAM_COMPACT"),
-            space: on("LARP_PC_VRAM_SPACE"),
-            targets: on("LARP_PC_VRAM_TARGETS"),
+            tune_6gb: on("BWCOMPAT_PC_VRAM_6GB_OPT"),
+            tune_8gb: on("BWCOMPAT_PC_8GB_TUNE"),
+            cache: on("BWCOMPAT_PC_VRAM_CACHE"),
+            burst: on("BWCOMPAT_PC_VRAM_BURST"),
+            heaps: on("BWCOMPAT_PC_VRAM_HEAPS"),
+            compact: on("BWCOMPAT_PC_VRAM_COMPACT"),
+            space: on("BWCOMPAT_PC_VRAM_SPACE"),
+            targets: on("BWCOMPAT_PC_VRAM_TARGETS"),
         }
     })
 }
@@ -188,7 +188,7 @@ pub(crate) fn of(bytes: u64) -> u64 {
     if whole > bytes {
         static SAID: Once = Once::new();
         SAID.call_once(|| {
-            tracing::info!("PC renderer: a card of 6 GB: Windows gives {} MiB, the game goes by {} (LARP_PC_VRAM_6GB_OPT=0: by what Windows gives)", bytes >> 20, whole >> 20);
+            tracing::info!("PC renderer: a card of 6 GB: Windows gives {} MiB, the game goes by {} (BWCOMPAT_PC_VRAM_6GB_OPT=0: by what Windows gives)", bytes >> 20, whole >> 20);
         });
     }
     capped(whole)

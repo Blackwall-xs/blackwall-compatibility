@@ -2,7 +2,7 @@
 //! The documented SIXM_CLIENT_DLL must be named sixm.dll. This module lives
 //! under Blackwall Compatibility's own runtime directory, never in the player's mods folder.
 //! The real client is loaded by the regular Blackwall Compatibility loader, in the same process.
-//! ABI reference: FasterMP d590cac, crates/larp-mod-api/src/lib.rs (GPL-3.0+).
+//! ABI reference: FasterMP d590cac, crates/bwcompat-mod-api/src/lib.rs (GPL-3.0+).
 use std::ffi::{c_char, c_void, CStr};
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -109,13 +109,13 @@ extern "C" fn register(tick: Tick, user: *mut c_void) {
 }
 
 #[no_mangle]
-pub extern "C" fn larp_mod_can_unload() -> bool {
+pub extern "C" fn bwcompat_mod_can_unload() -> bool {
     CAN_UNLOAD.get().is_none_or(|f| f())
 }
 
 /// SAFETY: the standalone host supplies a v4 table for the life of the module.
 #[no_mangle]
-pub unsafe extern "C" fn larp_mod_main(ptr: *const u32) {
+pub unsafe extern "C" fn bwcompat_mod_main(ptr: *const u32) {
     // Check the header before reading the rest of the table.
     if ptr.is_null() || unsafe { *ptr != 184 || *ptr.add(1) != 4 } {
         return;
@@ -131,9 +131,9 @@ pub unsafe extern "C" fn larp_mod_main(ptr: *const u32) {
         return note(c"missing Blackwall Compatibility client directory");
     };
     let path = dir.join("sixm.dll");
-    // The host sets LARP_MODS to its scan folder. The client must see its
+    // The host sets BWCOMPAT_MODS to its scan folder. The client must see its
     // normal location for its own settings and update checks. Windows only.
-    std::env::set_var("LARP_MODS", &dir);
+    std::env::set_var("BWCOMPAT_MODS", &dir);
     std::env::set_var("SIXM_CLIENT_DLL", &path);
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     let start = Instant::now();
@@ -150,11 +150,11 @@ pub unsafe extern "C" fn larp_mod_main(ptr: *const u32) {
         std::thread::sleep(Duration::from_millis(10));
     };
     // SAFETY: the two named FasterMP API exports have the v4 signatures.
-    let entry = unsafe { GetProcAddress(module, c"larp_mod_main".as_ptr()) };
-    if entry.is_null() || entry == larp_mod_main as *const c_void {
+    let entry = unsafe { GetProcAddress(module, c"bwcompat_mod_main".as_ptr()) };
+    if entry.is_null() || entry == bwcompat_mod_main as *const c_void {
         return note(c"original client entry unavailable");
     }
-    let unload = unsafe { GetProcAddress(module, c"larp_mod_can_unload".as_ptr()) };
+    let unload = unsafe { GetProcAddress(module, c"bwcompat_mod_can_unload".as_ptr()) };
     if !unload.is_null() {
         let _ = CAN_UNLOAD.set(unsafe { std::mem::transmute::<*const c_void, CanUnload>(unload) });
     }

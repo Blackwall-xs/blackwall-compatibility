@@ -772,7 +772,7 @@ pub fn resolution_for_monitor((w, h): (u32, u32)) -> Option<&'static str> {
 #[allow(dead_code)]
 pub fn fit_resolution_to_monitor(settings: &Path, series_s: bool, monitor: Option<(u32, u32)>) {
     let Some(monitor) = monitor else { return };
-    if series_s || std::env::var_os("LARP_RESOLUTION").is_some_and(|v| !v.is_empty()) {
+    if series_s || std::env::var_os("BWCOMPAT_RESOLUTION").is_some_and(|v| !v.is_empty()) {
         return;
     }
     let mut values = super::menu_values(settings);

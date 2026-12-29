@@ -15,7 +15,7 @@
 // - Eliminates 25 serial single-thread global UAV stores (25-thread coalesced parallel write).
 // - Eliminates 30-op 64-bit software division/modulo for tile (x, y) coordinates.
 //
-// Group liveness (the native fix of larp-more-better v0.6.3, GPL-3.0-or-later, by_hash CODE and
+// Group liveness (the native fix of upstream v0.6.3, GPL-3.0-or-later, by_hash CODE and
 // shadow_classifier_tests): the console stores the group's 25 counts only when thread 0's own
 // tile is live. Under a padded tile-row pitch (dynamic resolution inside a wider tile buffer)
 // thread 0 can lie in the right-margin padding while hundreds of later threads wrap onto live

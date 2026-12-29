@@ -1,6 +1,6 @@
-//! `LARP_DSTORAGE_LOW_IO_PRIO=1`: what is read ahead of its time, and is no texture, is read at Windows' low rank for the disk, so other programs'
+//! `BWCOMPAT_DSTORAGE_LOW_IO_PRIO=1`: what is read ahead of its time, and is no texture, is read at Windows' low rank for the disk, so other programs'
 //! reads go first. Off since Blackwall Compatibility 0.5: at speed the lights of far buildings came late with it. Not under Wine, which knows no such rank. From
-//! Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage.rs` (GPL-3.0-or-later).
+//! Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage.rs` (GPL-3.0-or-later).
 use std::cell::Cell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -19,7 +19,7 @@ fn asked(says: Option<&str>) -> bool {
 /// What this thread reads from here on goes behind other programs' (`urgent`: somebody waits for it).
 pub(super) fn next(urgent: bool, texture: bool) {
     static ON: OnceLock<bool> = OnceLock::new();
-    let on = *ON.get_or_init(|| asked(std::env::var("LARP_DSTORAGE_LOW_IO_PRIO").ok().as_deref()) && !crate::panels::f1::base::rig::on_wine());
+    let on = *ON.get_or_init(|| asked(std::env::var("BWCOMPAT_DSTORAGE_LOW_IO_PRIO").ok().as_deref()) && !crate::panels::f1::base::rig::on_wine());
     NOW.set(on && !urgent && !texture);
 }
 
@@ -38,7 +38,7 @@ pub(super) fn lower(handle: HANDLE) {
     if !SAID.swap(true, Relaxed) {
         // SAFETY: a plain question.
         let error = if taken { 0 } else { unsafe { GetLastError() } };
-        tracing::info!(taken, error, "files: what is read ahead goes behind other programs' reads (LARP_DSTORAGE_LOW_IO_PRIO)");
+        tracing::info!(taken, error, "files: what is read ahead goes behind other programs' reads (BWCOMPAT_DSTORAGE_LOW_IO_PRIO)");
     }
 }
 

@@ -120,14 +120,14 @@ pub(crate) fn spawn_picked(c: usize) -> String {
     let (names, at) = class_values(c);
     if c == loadout_row() {
         trainer::give_loadout(at);
-        return larp_core::i18n::format("trainer.loadouts.note", &[&names[at]]);
+        return bwcompat_core::i18n::format("trainer.loadouts.note", &[&names[at]]);
     }
     if let Some(w) = weapon_class(c) {
         trainer::give_weapon(w.weapons[at].1);
-        return larp_core::i18n::format("trainer.weapons.note", &[&names[at]]);
+        return bwcompat_core::i18n::format("trainer.weapons.note", &[&names[at]]);
     }
     trainer::spawn_vehicle(trainer::VEHICLE_CLASSES[c].vehicles[at].2);
-    larp_core::i18n::format("trainer.spawn.note", &[&names[at]])
+    bwcompat_core::i18n::format("trainer.spawn.note", &[&names[at]])
 }
 
 /// Don't tempt me turned on (asked and answered yes): the trainer stops, the tab goes, and
@@ -175,18 +175,18 @@ pub(crate) fn fold_label(k: usize) -> String {
 pub(crate) fn fold_value(k: usize) -> String {
     if is_spawn(k) {
         let n: usize = trainer::VEHICLE_CLASSES.iter().map(|c| c.vehicles.len()).sum();
-        return larp_core::i18n::format("trainer.fold.vehicles", &[&n]);
+        return bwcompat_core::i18n::format("trainer.fold.vehicles", &[&n]);
     }
     let Some(&section) = Section::ALL.get(k) else {
-        return larp_core::i18n::format("trainer.fold.bound_value", &[&fold_items(k).len()]);
+        return bwcompat_core::i18n::format("trainer.fold.bound_value", &[&fold_items(k).len()]);
     };
     let all: Vec<usize> = (0..ACTIONS.len()).filter(|&i| ACTIONS[i].section == section && !trainer::in_group(i)).collect();
     let on = all.iter().filter(|&&i| trainer::is_on(i) || trainer::group_is_on(i)).count();
     if is_weapons(k) {
         let n: usize = trainer::WEAPON_CLASSES.iter().map(|c| c.weapons.len()).sum();
-        return larp_core::i18n::format("trainer.fold.weapons", &[&n, &all.len()]);
+        return bwcompat_core::i18n::format("trainer.fold.weapons", &[&n, &all.len()]);
     }
-    larp_core::i18n::format("trainer.fold.value", &[&all.len(), &on])
+    bwcompat_core::i18n::format("trainer.fold.value", &[&all.len(), &on])
 }
 
 /// A key combination as shown and kept: `Ctrl+H`.
@@ -199,7 +199,7 @@ fn file(settings: &Path) -> PathBuf {
 }
 
 fn t(key: &str) -> String {
-    larp_core::i18n::text(key).to_owned()
+    bwcompat_core::i18n::text(key).to_owned()
 }
 
 /// Reads `trainer.ini` (none: no key bound). The switches in [`KEPT_AT_START`] come back on
@@ -208,7 +208,7 @@ fn t(key: &str) -> String {
 /// (noclip, say) does not act before the player is in the game and has chosen it again.
 pub(crate) fn load(settings: &Path) {
     let path = file(settings);
-    if let Ok(text) = larp_core::text::read(&path) {
+    if let Ok(text) = bwcompat_core::text::read(&path) {
         let (on, keys) = at_start(&text);
         trainer::apply_config(on, &keys);
         trainer::set_locked(trainer::parse_locked(&text));
@@ -282,7 +282,7 @@ fn replace(path: &Path, text: &str) -> std::io::Result<()> {
 fn save(settings: &Path) -> Result<(), String> {
     let keys: Vec<u16> = (0..ACTIONS.len()).map(trainer::key).collect();
     let text = trainer::config_text(trainer::switches(), &keys, mouse::vk_name);
-    replace(&file(settings), &text).map_err(|e| larp_core::i18n::format("trainer.not_saved", &[&e.to_string()]))
+    replace(&file(settings), &text).map_err(|e| bwcompat_core::i18n::format("trainer.not_saved", &[&e.to_string()]))
 }
 
 /// The tab's sections: each one's locale key and its options' indices.
@@ -347,7 +347,7 @@ pub(crate) fn run(i: usize) -> String {
         return t("trainer.not_ready");
     }
     trainer::fire(i);
-    larp_core::i18n::format("trainer.asked", &[&label(i)])
+    bwcompat_core::i18n::format("trainer.asked", &[&label(i)])
 }
 
 /// A list row stepped with left or right (back when `back`): the note. A row of switches is saved.
@@ -367,7 +367,7 @@ pub(crate) fn notes() -> Vec<String> {
     }
     let last = trainer::last();
     if last.starts_with("trainer.") {
-        notes.push(larp_core::i18n::format("trainer.last", &[&trainer::last_text(&last, trainer::weather())]));
+        notes.push(bwcompat_core::i18n::format("trainer.last", &[&trainer::last_text(&last, trainer::weather())]));
     }
     notes.push(t("trainer.untested"));
     notes

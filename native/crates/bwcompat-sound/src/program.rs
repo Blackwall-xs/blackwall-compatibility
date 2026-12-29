@@ -79,17 +79,17 @@ pub unsafe fn install(base: usize) -> Result<usize, String> {
         }
     }
     BASE.store(base, Release);
-    let failed = |rva: usize| move |e: larp_loader::DetourError| format!("the sound at +{rva:x}: {e}");
+    let failed = |rva: usize| move |e: bwcompat_loader::DetourError| format!("the sound at +{rva:x}: {e}");
     for Place { rva, entry, ours } in places() {
         // SAFETY: a function of the program's, and ours has its signature; nothing of the program runs.
-        unsafe { larp_loader::replace(base + rva, entry, ours) }.map_err(failed(rva))?;
+        unsafe { bwcompat_loader::replace(base + rva, entry, ours) }.map_err(failed(rva))?;
     }
     // SAFETY: as above; the displaced instructions are whole and none has an address in it.
     unsafe {
-        larp_loader::call_site(base + HEAP.0, &HEAP.1, memory::heap as *const () as usize).map_err(failed(HEAP.0))?;
-        larp_loader::detour(base + ENDPOINT.0, &ENDPOINT.1, &[], endpoint::begin as *const () as usize, &endpoint::ENGINES)
+        bwcompat_loader::call_site(base + HEAP.0, &HEAP.1, memory::heap as *const () as usize).map_err(failed(HEAP.0))?;
+        bwcompat_loader::detour(base + ENDPOINT.0, &ENDPOINT.1, &[], endpoint::begin as *const () as usize, &endpoint::ENGINES)
             .map_err(failed(ENDPOINT.0))?;
-        larp_loader::patch(base + UNLOCK.0, &UNLOCK.1, &UNLOCK.2).map_err(failed(UNLOCK.0))?;
+        bwcompat_loader::patch(base + UNLOCK.0, &UNLOCK.1, &UNLOCK.2).map_err(failed(UNLOCK.0))?;
     }
     Ok(expected.len())
 }
@@ -206,7 +206,7 @@ mod tests {
     #[ignore = "needs the game's program"]
     fn the_places_are_the_programs() {
         let file = std::fs::read(std::env::var_os("BWCOMPAT_TEST_PROGRAM").expect("BWCOMPAT_TEST_PROGRAM")).unwrap();
-        let info = larp_pe::ImageInfo::parse(&file).unwrap();
+        let info = bwcompat_pe::ImageInfo::parse(&file).unwrap();
         let at = |rva: usize| info.rva_to_file_offset(rva as u32).unwrap_or_else(|| panic!("+{rva:x} is not in the file")) as usize;
         for (rva, bytes) in expected() {
             assert_eq!(&file[at(rva)..][..bytes.len()], bytes, "+{rva:x}");
@@ -224,7 +224,7 @@ mod tests {
         let mut names = BTreeSet::new();
         for library in &info.imports {
             for entry in &library.entries {
-                if let larp_pe::ImportSymbol::Name { name, .. } = &entry.symbol {
+                if let bwcompat_pe::ImportSymbol::Name { name, .. } = &entry.symbol {
                     if entry.iat_slot_rva as usize == slot {
                         assert_eq!(name, "ApuCreateHeap");
                     }

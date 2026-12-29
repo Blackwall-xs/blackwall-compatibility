@@ -49,14 +49,14 @@ struct Targets {
     float2 motion : SV_Target4;
     float4 response : SV_Target5;
 };
-#ifndef LARP_PC_7BDE_DESCRIPTOR_LOADS
-#define LARP_PC_7BDE_DESCRIPTOR_LOADS 1
+#ifndef BWCOMPAT_PC_7BDE_DESCRIPTOR_LOADS
+#define BWCOMPAT_PC_7BDE_DESCRIPTOR_LOADS 1
 #endif
-#ifndef LARP_PC_7BDE_PAIR_PROBES
-#define LARP_PC_7BDE_PAIR_PROBES 1
+#ifndef BWCOMPAT_PC_7BDE_PAIR_PROBES
+#define BWCOMPAT_PC_7BDE_PAIR_PROBES 1
 #endif
-#ifndef LARP_PC_7BDE_PROBE_WIDTHS
-#define LARP_PC_7BDE_PROBE_WIDTHS 1
+#ifndef BWCOMPAT_PC_7BDE_PROBE_WIDTHS
+#define BWCOMPAT_PC_7BDE_PROBE_WIDTHS 1
 #endif
 
 // Only the first word and the fourteen words from +8 through +60 are used.
@@ -70,7 +70,7 @@ TextureIDs readIDs(uint at, uint bias) {
     TextureIDs t;
     const uint limit = 0x7fffffc0u - bias;
     t.base = descriptors.Load(min(at, limit) + bias);
-#if LARP_PC_7BDE_DESCRIPTOR_LOADS
+#if BWCOMPAT_PC_7BDE_DESCRIPTOR_LOADS
     [branch] if (at <= limit - 60u) {
         t.pair = descriptors.Load2(at + bias + 8u);
         t.a = descriptors.Load4(at + bias + 16u);
@@ -139,7 +139,7 @@ float cubeWidth(TextureCube<float4> tex) {
 struct ProbeColor { float3 a, b; };
 ProbeColor readProbes(TextureCube<float4> a, TextureCube<float4> b, SamplerState s,
                       float2 widths, Footprint p, bool clampMip, float mip) {
-#if !LARP_PC_7BDE_PROBE_WIDTHS
+#if !BWCOMPAT_PC_7BDE_PROBE_WIDTHS
     widths = float2(cubeWidth(a), cubeWidth(b));
 #endif
     precise float2 level = log2(p.extent * widths);
@@ -162,7 +162,7 @@ ProbeColor filterProbes(TextureCube<float4> a, TextureCube<float4> b, SamplerSta
                         float3 d, float3 axis, Face dx, Face dy, bool clampMip,
                         float mip, uint mode, uint count, float spacing) {
     float2 widths = 0;
-#if LARP_PC_7BDE_PROBE_WIDTHS
+#if BWCOMPAT_PC_7BDE_PROBE_WIDTHS
     widths = float2(cubeWidth(a), cubeWidth(b));
 #endif
     ProbeColor center = readProbes(a, b, s, widths, footprint(d, dx, dy), clampMip, mip);
@@ -1319,7 +1319,7 @@ Targets main(Varyings input) {
     precise float3 dir = float3(v2016, v2017, v1973);
     precise float mip = float(asint(v2378)) + v2226;
     TextureCube<float4> probeA = ResourceDescriptorHeap[min(ids.b.w & 0x7ffffffu, 606782u)];
-#if LARP_PC_7BDE_PAIR_PROBES
+#if BWCOMPAT_PC_7BDE_PAIR_PROBES
     ProbeColor probes = filterProbes(probeA, v2301, sampler67, dir, axis, dx, dy, v2051, mip, v1988, v1694, v1706);
 #else
     ProbeColor probes;

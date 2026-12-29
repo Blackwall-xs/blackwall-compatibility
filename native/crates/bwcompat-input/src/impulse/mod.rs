@@ -10,8 +10,8 @@
 //! reads the pads ([`crate::pads`]). Bluetooth pads may not show Windows their trigger motors. What the vehicle does is read by the program
 //! around us, on the game's script thread ([`vehicle`]).
 //!
-//! `LARP_IMPULSE_TRIGGERS=0`: off. `LARP_IMPULSE_WHEELS=0`: slip guessed from the body's speed. `LARP_IMPULSE_GAIN` (0 to 2, 1): how strong.
-//! `LARP_IMPULSE_TEST=1`: the motors one after the other, over and over. `LARP_IMPULSE_COMFORT=1`: strong levels are held back, the
+//! `BWCOMPAT_IMPULSE_TRIGGERS=0`: off. `BWCOMPAT_IMPULSE_WHEELS=0`: slip guessed from the body's speed. `BWCOMPAT_IMPULSE_GAIN` (0 to 2, 1): how strong.
+//! `BWCOMPAT_IMPULSE_TEST=1`: the motors one after the other, over and over. `BWCOMPAT_IMPULSE_COMFORT=1`: strong levels are held back, the
 //! quick pulses are slower and the faintest hum rests ([`felt`], [`Config::gentle`]); without it all go to the triggers as the model has them.
 //! Xbox impulse trigger tuning and vibration scheduling adapted from Ememas07/bwcompat (GPL-3.0-or-later).
 
@@ -63,22 +63,22 @@ fn asked(name: &str) -> Option<String> {
 }
 
 pub fn enabled() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| asked("LARP_IMPULSE_TRIGGERS").is_none_or(|v| v != "0"));
+    static ON: LazyLock<bool> = LazyLock::new(|| asked("BWCOMPAT_IMPULSE_TRIGGERS").is_none_or(|v| v != "0"));
     *ON
 }
 
 fn test_mode() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| asked("LARP_IMPULSE_TEST").is_some_and(|v| v == "1"));
+    static ON: LazyLock<bool> = LazyLock::new(|| asked("BWCOMPAT_IMPULSE_TEST").is_some_and(|v| v == "1"));
     *ON
 }
 
 fn by_wheels() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| asked("LARP_IMPULSE_WHEELS").is_none_or(|v| v != "0"));
+    static ON: LazyLock<bool> = LazyLock::new(|| asked("BWCOMPAT_IMPULSE_WHEELS").is_none_or(|v| v != "0"));
     *ON
 }
 
 fn comfort() -> bool {
-    static ON: LazyLock<bool> = LazyLock::new(|| comfort_asked(asked("LARP_IMPULSE_COMFORT").as_deref()));
+    static ON: LazyLock<bool> = LazyLock::new(|| comfort_asked(asked("BWCOMPAT_IMPULSE_COMFORT").as_deref()));
     *ON
 }
 
@@ -89,7 +89,7 @@ fn comfort_asked(value: Option<&str>) -> bool {
 
 fn gain() -> f32 {
     static GAIN: LazyLock<f32> = LazyLock::new(|| {
-        asked("LARP_IMPULSE_GAIN").and_then(|v| v.parse::<f32>().ok()).filter(|g| g.is_finite()).map_or(1.0, |g| g.clamp(0.0, 2.0))
+        asked("BWCOMPAT_IMPULSE_GAIN").and_then(|v| v.parse::<f32>().ok()).filter(|g| g.is_finite()).map_or(1.0, |g| g.clamp(0.0, 2.0))
     });
     *GAIN
 }
@@ -189,7 +189,7 @@ fn find_pad() -> Option<Gamepad> {
 /// Begins to look for such a pad.
 pub(crate) fn start() {
     if !enabled() {
-        tracing::info!("impulse triggers: off (LARP_IMPULSE_TRIGGERS=0)");
+        tracing::info!("impulse triggers: off (BWCOMPAT_IMPULSE_TRIGGERS=0)");
         return;
     }
     if let Err(why) = std::thread::Builder::new().name("input: impulse triggers".into()).spawn(output) {
@@ -307,7 +307,7 @@ pub(crate) fn stop() {
     }
 }
 
-/// `LARP_IMPULSE_TEST=1`: grips low and high and triggers left and right, twelve seconds round.
+/// `BWCOMPAT_IMPULSE_TEST=1`: grips low and high and triggers left and right, twelve seconds round.
 fn test_levels(now: u64) -> (f32, f32, f32, f32) {
     match now % 12_000 {
         0..2_000 => (0.0, 0.0, 1.0, 0.0),
@@ -848,7 +848,7 @@ mod tests {
         use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc};
 
         // The levels and the model are the process's.
-        if !crate::alone(concat!(module_path!(), "::nothing_is_felt_of_the_vehicle_while_the_game_is_paused"), &[("LARP_IMPULSE_WHEELS", &"0")]) {
+        if !crate::alone(concat!(module_path!(), "::nothing_is_felt_of_the_vehicle_while_the_game_is_paused"), &[("BWCOMPAT_IMPULSE_WHEELS", &"0")]) {
             return;
         }
         // What `mouselook::paused` reads of the image: the player, and the front end's, the player's, the menu's and the system's pause.
@@ -922,7 +922,7 @@ mod tests {
         let at = |level| GamepadVibration { RightTrigger: level, ..Default::default() };
         let sends = |from, to, eps| should_send(Some((at(from), t0)), at(to), t0 + OUTPUT, eps);
         assert!(!sends(0.20, 0.215, TRIGGER_EPS) && sends(0.20, 0.23, TRIGGER_EPS));
-        assert!(sends(0.20, 0.215, CHANGE_EPS), "without LARP_IMPULSE_COMFORT=1");
+        assert!(sends(0.20, 0.215, CHANGE_EPS), "without BWCOMPAT_IMPULSE_COMFORT=1");
         assert!(sends(0.01, 0.0, TRIGGER_EPS) && sends(0.0, 0.01, TRIGGER_EPS));
         let grip = |level| GamepadVibration { LeftMotor: level, ..Default::default() };
         assert!(should_send(Some((grip(0.2), t0)), grip(0.21), t0 + OUTPUT, TRIGGER_EPS));
@@ -936,7 +936,7 @@ mod tests {
         let strong: Vec<f32> = (0..=75).map(|i| felt(KNEE + i as f32 / 100.0, false, true)).collect();
         assert!(strong.windows(2).all(|w| w[0] < w[1] && w[1] - w[0] <= 0.0101), "still louder for more, and no step: {strong:?}");
         assert!(strong.iter().all(|&level| level < CEILING));
-        assert_eq!([0.02, 0.55, 1.0].map(|level| felt(level, false, false)), [0.02, 0.55, 1.0], "without LARP_IMPULSE_COMFORT=1");
+        assert_eq!([0.02, 0.55, 1.0].map(|level| felt(level, false, false)), [0.02, 0.55, 1.0], "without BWCOMPAT_IMPULSE_COMFORT=1");
         // At a lower strength the lightest hum of the brakes would turn nothing.
         vibration::set_strength(vibration::TRIGGER_KEY, 60.0);
         assert_eq!((felt(0.08, false, true), felt(0.08, true, true)), (0.0, 0.0));

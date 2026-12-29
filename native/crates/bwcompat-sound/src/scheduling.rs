@@ -1,18 +1,18 @@
 //! The mixer's thread under Windows' "Pro Audio" (MMCSS), so that a busy processor does not make the sound crackle.
 //!
-//! The engine asks for the highest usual priority for it, and that is how it is known here: by its first look at a voice. `LARP_AUDIO_MMCSS=0` leaves it at
-//! that; `LARP_AUDIO_PRIO=<number>` is another priority, `LARP_AUDIO_MIXER_DEMOTE=1` a little above the usual one, both without "Pro Audio".
+//! The engine asks for the highest usual priority for it, and that is how it is known here: by its first look at a voice. `BWCOMPAT_AUDIO_MMCSS=0` leaves it at
+//! that; `BWCOMPAT_AUDIO_PRIO=<number>` is another priority, `BWCOMPAT_AUDIO_MIXER_DEMOTE=1` a little above the usual one, both without "Pro Audio".
 //!
-//! The threads that decode are there only if the player asks for it (`LARP_AUDIO_REALTIME=1`, "Real-time audio"): on a processor with few cores, or with
+//! The threads that decode are there only if the player asks for it (`BWCOMPAT_AUDIO_REALTIME=1`, "Real-time audio"): on a processor with few cores, or with
 //! two kinds of them, they can hold up the game's own. They then stand a step below the mixer, as in COROQ 1.5.1 (rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U,
 //! `coroq-hle/src/modules/media/realtime_host.rs`, GPL-3.0-or-later). COROQ leaves the mixer out too unless it is asked for; here it has been in
 //! since before that choice, and stays.
 //!
 //! What is under "Pro Audio" goes before every thread of the game's, whatever its priority. With up to 16 logical processors only the first of the
 //! threads that decode goes there, so that a burst of sounds never takes three cores from the engine's main and recording threads at once; the others
-//! keep their usual priority (`LARP_PC_AUDIO_OPT=0`: all of them go).
+//! keep their usual priority (`BWCOMPAT_PC_AUDIO_OPT=0`: all of them go).
 //!
-//! From Blackwall Compatibility's `larp-hle/src/modules/audio/scheduling.rs` (GPL-3.0-or-later).
+//! From Blackwall Compatibility's `bwcompat-hle/src/modules/audio/scheduling.rs` (GPL-3.0-or-later).
 use std::cell::Cell;
 
 use windows::Win32::Foundation::HANDLE;
@@ -75,8 +75,8 @@ pub fn decoder_is_here(n: usize, asked: bool) {
         return;
     }
     match join(Some(AVRT_PRIORITY_HIGH)) {
-        Ok(()) if most == 1 => once!(info, "sound: one decoding thread is under Windows' Pro Audio, for {processors} processors (LARP_AUDIO_REALTIME)"),
-        Ok(()) => once!(info, "sound: the decoding threads are under Windows' Pro Audio (LARP_AUDIO_REALTIME)"),
+        Ok(()) if most == 1 => once!(info, "sound: one decoding thread is under Windows' Pro Audio, for {processors} processors (BWCOMPAT_AUDIO_REALTIME)"),
+        Ok(()) => once!(info, "sound: the decoding threads are under Windows' Pro Audio (BWCOMPAT_AUDIO_REALTIME)"),
         Err(e) => once!(warn, "sound: a decoding thread keeps its own priority, Windows has no Pro Audio for it: {e}"),
     }
 }
@@ -90,7 +90,7 @@ pub fn mixer_is_here() {
     // SAFETY: this thread's own handle.
     let now = unsafe { GetThreadPriority(GetCurrentThread()) };
     let said = |name| std::env::var(name).ok();
-    let (priority, demote, mmcss) = (said("LARP_AUDIO_PRIO"), said("LARP_AUDIO_MIXER_DEMOTE"), said("LARP_AUDIO_MMCSS"));
+    let (priority, demote, mmcss) = (said("BWCOMPAT_AUDIO_PRIO"), said("BWCOMPAT_AUDIO_MIXER_DEMOTE"), said("BWCOMPAT_AUDIO_MMCSS"));
     let Some(policy) = policy(now, priority.as_deref(), demote.as_deref(), mmcss.as_deref()) else { return };
     // SAFETY: as above.
     let set = policy.priority == now || unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(policy.priority)) }.is_ok();

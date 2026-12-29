@@ -1,5 +1,5 @@
 //! Two entries in the game's pause menu, before its Settings row: "Achievements" opens their page ([`super::page`]), "Darner menu" the settings'.
-//! (Darner's `achievements/pause.rs`, GPL-3.0-or-later.) Only with `LARP_PAUSE_ENTRIES=1`: by default the game's menu is left as it is. Without achievements only the second.
+//! (Darner's `achievements/pause.rs`, GPL-3.0-or-later.) Only with `BWCOMPAT_PAUSE_ENTRIES=1`: by default the game's menu is left as it is. Without achievements only the second.
 //!
 //! Each entry is a copy that the engine's own code makes of the Settings row, with its own memory in place of what it shares with that row and its
 //! text key changed to one of ours; the engine's text lookup, looked at on its way in, answers our two keys. Two callbacks of the page (pointers in
@@ -316,7 +316,7 @@ pub(crate) unsafe fn install(base: usize, size: usize) {
     }
     BASE.store(base, O);
     // SAFETY: the bytes were compared; nothing runs yet.
-    if let Err(e) = unsafe { larp_loader::detour(base + TEXT, &TEXT_DISPLACED, &[], text_lookup as TextFn as usize, &ORIGINAL_TEXT) } {
+    if let Err(e) = unsafe { bwcompat_loader::detour(base + TEXT, &TEXT_DISPLACED, &[], text_lookup as TextFn as usize, &ORIGINAL_TEXT) } {
         return tracing::warn!("pause menu entries: none: the text lookup: {e}");
     }
     let hooks = [enter as Callback as usize, exit as Callback as usize];
@@ -1172,9 +1172,9 @@ pub(crate) fn first_look(confirms: bool, held: bool) -> Look {
     look
 }
 
-/// Whether the entries were asked for with `LARP_PAUSE_ENTRIES`. Without it nothing of the game's menu is touched.
+/// Whether the entries were asked for with `BWCOMPAT_PAUSE_ENTRIES`. Without it nothing of the game's menu is touched.
 pub(crate) fn asked() -> bool {
-    entries_on(std::env::var("LARP_PAUSE_ENTRIES").ok().as_deref())
+    entries_on(std::env::var("BWCOMPAT_PAUSE_ENTRIES").ok().as_deref())
 }
 
 fn entries_on(value: Option<&str>) -> bool {

@@ -1,4 +1,4 @@
-//! Keeps the card awake while the game draws next to nothing (`docs/PC_RENDER.md`, "Pace"). From Blackwall Compatibility's `crates/larp-gpu/src/cardawake.rs`
+//! Keeps the card awake while the game draws next to nothing (`docs/PC_RENDER.md`, "Pace"). From Blackwall Compatibility's `crates/bwcompat-gpu/src/cardawake.rs`
 //! (GPL-3.0-or-later). Once the game rests because nobody touches it ([`super::idle`]) the card may sleep too.
 //!
 //! Behind its pause menu, on the black screen between two scenes and while a
@@ -32,7 +32,7 @@
 //!
 //! Not for ever: whoever leaves the game in its menu has an idle card again
 //! after [`MOST`], and nothing counts for longer than [`MOST_DARK`].
-//! `LARP_CARD_AWAKE=0` turns all of it off, `boost` only the counting.
+//! `BWCOMPAT_CARD_AWAKE=0` turns all of it off, `boost` only the counting.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
@@ -327,13 +327,13 @@ fn counts() -> Option<&'static Counts> {
     })
 }
 
-/// `LARP_CARD_AWAKE`: whether the driver's boost is asked for, and whether the
+/// `BWCOMPAT_CARD_AWAKE`: whether the driver's boost is asked for, and whether the
 /// card is given something to do. Both by default.
 fn parts() -> (bool, bool) {
     static PARTS: OnceLock<(bool, bool)> = OnceLock::new();
     *PARTS.get_or_init(|| {
-        let (boost, load) = parse(&std::env::var("LARP_CARD_AWAKE").unwrap_or_default());
-        tracing::info!(boost, load, rounds = ROUNDS, "the card stays awake behind menus and black screens (LARP_CARD_AWAKE)");
+        let (boost, load) = parse(&std::env::var("BWCOMPAT_CARD_AWAKE").unwrap_or_default());
+        tracing::info!(boost, load, rounds = ROUNDS, "the card stays awake behind menus and black screens (BWCOMPAT_CARD_AWAKE)");
         (boost, load)
     })
 }

@@ -56,13 +56,13 @@ extern "system" fn made(texture: usize, from: usize) -> u64 {
 }
 
 /// From now on it is known which textures' addresses nobody has. Without this, or if it fails, all count as known, and all are copied. For people:
-/// `LARP_PC_RENDER_ROWS_ALL=1` has it so.
+/// `BWCOMPAT_PC_RENDER_ROWS_ALL=1` has it so.
 ///
 /// # Safety
 /// The image at `base` is the build [`crate::title::BUILD`], mapped for good, and none of its code runs yet.
 pub(super) unsafe fn install(base: usize) {
-    if std::env::var("LARP_PC_RENDER_ROWS_ALL").is_ok_and(|v| v.trim() == "1") {
-        tracing::info!("PC renderer: rows for the title's processor: all are copied (LARP_PC_RENDER_ROWS_ALL)");
+    if std::env::var("BWCOMPAT_PC_RENDER_ROWS_ALL").is_ok_and(|v| v.trim() == "1") {
+        tracing::info!("PC renderer: rows for the title's processor: all are copied (BWCOMPAT_PC_RENDER_ROWS_ALL)");
         return;
     }
     // SAFETY: the caller's.
@@ -86,7 +86,7 @@ unsafe fn place(base: usize) -> Result<(), String> {
     ORIGINAL.store(base + CREATE, Relaxed);
     for (at, code) in CALLS {
         // SAFETY: calls of that function, compared just now; ours takes and gives the same. (One alone does no harm: it says only what is so.)
-        unsafe { larp_loader::call_site(base + at, &code, made as *const () as usize) }.map_err(|e| format!("the call at {at:#x}: {e}"))?;
+        unsafe { bwcompat_loader::call_site(base + at, &code, made as *const () as usize) }.map_err(|e| format!("the call at {at:#x}: {e}"))?;
     }
     Ok(())
 }

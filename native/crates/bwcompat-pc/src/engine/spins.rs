@@ -4,30 +4,30 @@
 //! holds it, and nothing between two of them; the queue (`+0x4d9da60`) is tried again at once. Two threads of one core slow each other down so, and
 //! the one that has the lock the most.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hooks.rs`, `spin_fixes`), after larp-more-better v0.6.3 (GPL-3.0-or-later). Its third one, the memory of a frame
+//! From Blackwall Compatibility (`apps/bwcompat/src/hooks.rs`, `spin_fixes`), after upstream v0.6.3 (GPL-3.0-or-later). Its third one, the memory of a frame
 //! without divisions (`+0x31e30`), is not here: the renderer has that function (`render::on256`).
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use larp_game::hooks::SpinFixes;
+use bwcompat_game::hooks::SpinFixes;
 
 /// The owner word of a free `sysCriticalSectionToken` (no owner, count 0).
 const CS_FREE_OWNER: u64 = 0xFFFF_FFFF_0000_0000;
 /// Probes of a held lock before the title's slow waiter (a lock's own spin
-/// count at `+0x1C`, at most this, unless `LARP_TTAS_SPIN_CAP` says).
+/// count at `+0x1C`, at most this, unless `BWCOMPAT_TTAS_SPIN_CAP` says).
 const CS_TTAS_SPIN_CAP_DEFAULT: u32 = 1024;
 const MPMC_RING_MASK: u32 = 0x7FF;
 const MPMC_RING_STRIDE: u32 = 0x800;
 
-/// `LARP_TTAS_SPIN_CAP`: 0..=16384 probes, in place of the default cap.
+/// `BWCOMPAT_TTAS_SPIN_CAP`: 0..=16384 probes, in place of the default cap.
 fn cs_ttas_spin_cap() -> Option<u32> {
     static CAP: OnceLock<Option<u32>> = OnceLock::new();
     *CAP.get_or_init(|| {
-        std::env::var("LARP_TTAS_SPIN_CAP").ok().and_then(|s| s.trim().parse::<u32>().ok()).filter(|&v| v <= 16_384)
+        std::env::var("BWCOMPAT_TTAS_SPIN_CAP").ok().and_then(|s| s.trim().parse::<u32>().ok()).filter(|&v| v <= 16_384)
     })
 }
 
-/// `LARP_TTAS_SPINFIX` (default on; `0`/`off`/`false`/`no` keeps the title's own).
+/// `BWCOMPAT_TTAS_SPINFIX` (default on; `0`/`off`/`false`/`no` keeps the title's own).
 fn ttas_spinfix_requested(raw: Option<&str>) -> bool {
     !raw.map(str::trim).is_some_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.eq_ignore_ascii_case(o)))
 }
@@ -202,20 +202,20 @@ extern "system" fn mpmc_pop_hook(queue: usize) -> u64 {
 /// pop's. Each is placed on its own and only when its entry bytes are what the
 /// table names.
 pub(super) fn install(base: usize) {
-    if !ttas_spinfix_requested(std::env::var("LARP_TTAS_SPINFIX").ok().as_deref()) {
-        tracing::info!("the engine: its lock and its jobs' queue stay its own (LARP_TTAS_SPINFIX=0)");
+    if !ttas_spinfix_requested(std::env::var("BWCOMPAT_TTAS_SPINFIX").ok().as_deref()) {
+        tracing::info!("the engine: its lock and its jobs' queue stay its own (BWCOMPAT_TTAS_SPINFIX=0)");
         return;
     }
     let Some(fixes) = super::places().ok().and_then(|h| h.spin_fixes) else { return };
-    let state = SpinFixState { fixes, base, tls_index: larp_loader::title_tls_index() };
+    let state = SpinFixState { fixes, base, tls_index: bwcompat_loader::title_tls_index() };
     if SPIN_FIX_STATE.set(state).is_err() {
         return;
     }
     // SAFETY: the retail image mapped at `base`, before any title thread
     // runs; the state is published above.
     match unsafe { install_sites(base, &fixes) } {
-        [Ok(()), Ok(())] => tracing::info!("the engine: waits for its lock and its jobs' queue give way (LARP_TTAS_SPINFIX)"),
-        [lock, pop] => tracing::warn!("the engine: only partly: its lock {lock:?}, its jobs' queue {pop:?} (LARP_TTAS_SPINFIX)"),
+        [Ok(()), Ok(())] => tracing::info!("the engine: waits for its lock and its jobs' queue give way (BWCOMPAT_TTAS_SPINFIX)"),
+        [lock, pop] => tracing::warn!("the engine: only partly: its lock {lock:?}, its jobs' queue {pop:?} (BWCOMPAT_TTAS_SPINFIX)"),
     }
 }
 
@@ -225,12 +225,12 @@ pub(super) fn install(base: usize) {
 /// # Safety
 /// The sites are mapped and no thread runs them; the state is published before
 /// title code runs.
-unsafe fn install_sites(base: usize, fixes: &SpinFixes) -> [Result<(), larp_loader::DetourError>; 2] {
+unsafe fn install_sites(base: usize, fixes: &SpinFixes) -> [Result<(), bwcompat_loader::DetourError>; 2] {
     // SAFETY: as this function's contract; the hooks have the sites' signatures.
     unsafe {
         [
-            larp_loader::replace(base + fixes.critical_lock.rva, fixes.critical_lock.entry, critical_lock_hook as *const () as usize),
-            larp_loader::replace(base + fixes.mpmc_pop.rva, fixes.mpmc_pop.entry, mpmc_pop_hook as *const () as usize),
+            bwcompat_loader::replace(base + fixes.critical_lock.rva, fixes.critical_lock.entry, critical_lock_hook as *const () as usize),
+            bwcompat_loader::replace(base + fixes.mpmc_pop.rva, fixes.mpmc_pop.entry, mpmc_pop_hook as *const () as usize),
         ]
     }
 }
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn spin_sites_skip_only_the_mismatched_prologue() {
-        let mut fixes = larp_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
+        let mut fixes = bwcompat_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
         fixes.critical_lock.rva = 0x100;
         fixes.mpmc_pop.rva = 0x200;
         let sites = [fixes.critical_lock, fixes.mpmc_pop];
@@ -340,7 +340,7 @@ mod tests {
             let page = unsafe { std::slice::from_raw_parts(base as *const u8, 0x2000) };
             for (site, result) in sites.into_iter().zip(results) {
                 if site.rva == bad.rva {
-                    assert!(matches!(result, Err(larp_loader::DetourError::OtherCode(_))), "{result:?}");
+                    assert!(matches!(result, Err(bwcompat_loader::DetourError::OtherCode(_))), "{result:?}");
                     assert_eq!(page[site.rva], site.entry[0], "left as it was");
                 } else {
                     result.unwrap();
@@ -355,7 +355,7 @@ mod tests {
         extern "system" fn get_tid() -> u32 {
             731
         }
-        let fixes = larp_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
+        let fixes = bwcompat_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
         let base = get_tid as *const () as usize - fixes.get_current_tid;
         assert_eq!(resolve_title_tid(&SpinFixState { fixes, base, tls_index: None }), 731);
     }

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed, Ordering::SeqCs
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_formats::bcpack::{self, Tables};
+use bwcompat_formats::bcpack::{self, Tables};
 use windows_sys::Win32::System::Threading::{INFINITE, WaitOnAddress, WakeByAddressAll};
 
 use super::files::File;
@@ -209,8 +209,8 @@ impl Queue {
 ///
 /// What is urgent is done in the order it came in: the engine reads its textures into a ring of sixteen places and gives them back in that order. It
 /// asks only for the oldest of those. So when it asks for something else, it waits for that, and what it asked for first goes before the oldest,
-/// [`Lanes::BEFORE`] times in a row at the most. (From Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage.rs`, GPL-3.0-or-later, which has it from VODKA
-/// v0.9.1. `LARP_DSTORAGE_BARRIER_PRIO=0`: only in the order.)
+/// [`Lanes::BEFORE`] times in a row at the most. (From Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage.rs`, GPL-3.0-or-later, which has it from VODKA
+/// v0.9.1. `BWCOMPAT_DSTORAGE_BARRIER_PRIO=0`: only in the order.)
 struct Lanes {
     waiting: [Queue; 3],
     paid: [u64; 3],
@@ -455,7 +455,7 @@ fn lock<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Room {
     packed: Vec<u8>,
     other: Vec<u8>,
-    unpacker: Option<larp_deflate::Decompressor>,
+    unpacker: Option<bwcompat_deflate::Decompressor>,
 }
 
 impl Room {
@@ -486,7 +486,7 @@ impl<T: Into<String>> From<T> for Wrong {
 }
 
 /// The first so many bytes of a buffer, which grows for them. Where the PC has no memory left for that, `free` gives back what can be done without, and
-/// it is tried once more; none: there is none then either. (From Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage.rs`, GPL-3.0-or-later.)
+/// it is tried once more; none: there is none then either. (From Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage.rs`, GPL-3.0-or-later.)
 fn part(buffer: &mut Vec<u8>, bytes: usize, free: impl FnOnce()) -> Option<&mut [u8]> {
     if buffer.len() < bytes {
         // Doubling a 9 MiB buffer for a 10 MiB read would make tidy discard it immediately.
@@ -518,18 +518,18 @@ pub(super) fn enabled(name: &str) -> bool {
 
 pub(super) fn dstorage_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| enabled("LARP_PC_DSTORAGE_OPT"))
+    *ON.get_or_init(|| enabled("BWCOMPAT_PC_DSTORAGE_OPT"))
 }
 
 pub(super) fn pool_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| enabled("LARP_PC_STREAM_POOL_OPT"))
+    *ON.get_or_init(|| enabled("BWCOMPAT_PC_STREAM_POOL_OPT"))
 }
 
 /// Size the automatic pool using the whole process, including CPUs outside the frame mask.
 /// On hybrids where the game's workers share the slower E-cores (`shared_behind`), cap the
 /// automatic pool to 2 so streaming bursts do not saturate the E-cores and starve frame prep.
-/// LARP_PC_READ_WORKERS=0 keeps Native's base pool. An explicit size still wins.
+/// BWCOMPAT_PC_READ_WORKERS=0 keeps Native's base pool. An explicit size still wins.
 fn workers(base: usize, logical: usize, scale: bool, shared_behind: bool, asked: Option<&str>) -> usize {
     match asked.and_then(|v| v.trim().parse::<usize>().ok()) {
         Some(0) => return base.max(1),
@@ -548,7 +548,7 @@ fn workers(base: usize, logical: usize, scale: bool, shared_behind: bool, asked:
 }
 
 /// How many of the threads may do what is wanted sometime while the rest keeps coming. (With fewer than three, one is too many to go without.)
-/// `LARP_PC_FILES_OPT2=0`: all of them.
+/// `BWCOMPAT_PC_FILES_OPT2=0`: all of them.
 fn background(workers: usize, on: bool) -> Option<usize> {
     (on && workers >= 3).then(|| workers - 1)
 }
@@ -591,11 +591,11 @@ impl Reads {
     fn new(store: Option<Store>, shield: ReaderShield) -> Reads {
         let tables = Tables::builtin().inspect_err(|why| tracing::error!("files: no packed texture can be read: {why:?}")).ok();
         let opt = dstorage_opt();
-        let group = enabled("LARP_PC_READ_BATCH");
+        let group = enabled("BWCOMPAT_PC_READ_BATCH");
         Reads {
             lanes: Mutex::new(Lanes {
-                before: ordered(std::env::var("LARP_DSTORAGE_BARRIER_PRIO").ok().as_deref()),
-                rebase: enabled("LARP_PC_READ_REBASE"),
+                before: ordered(std::env::var("BWCOMPAT_DSTORAGE_BARRIER_PRIO").ok().as_deref()),
+                rebase: enabled("BWCOMPAT_PC_READ_REBASE"),
                 ..Lanes::new(opt, group)
             }),
             more: Condvar::new(),
@@ -607,9 +607,9 @@ impl Reads {
             counts: Counts::default(),
             opt,
             group,
-            lazy_places: enabled("LARP_PC_READ_PLACES"),
-            guard: enabled("LARP_PC_PREFETCH_GUARD"),
-            unpin: shield::on(std::env::var("LARP_PC_READ_UNPIN").ok().as_deref(), false),
+            lazy_places: enabled("BWCOMPAT_PC_READ_PLACES"),
+            guard: enabled("BWCOMPAT_PC_PREFETCH_GUARD"),
+            unpin: shield::on(std::env::var("BWCOMPAT_PC_READ_UNPIN").ok().as_deref(), false),
             shield,
         }
     }
@@ -876,7 +876,7 @@ impl Reads {
             }
             _ => {
                 if unpacker.is_none() {
-                    *unpacker = larp_deflate::Decompressor::new();
+                    *unpacker = bwcompat_deflate::Decompressor::new();
                 }
                 let unpacker = unpacker.as_mut().ok_or("no memory to unpack it")?;
                 // (What is kept is unpacked beside its place: the card's memory is slow to read.)
@@ -1001,14 +1001,14 @@ pub(super) fn install(threads: usize, store: Option<Store>) -> Result<(), String
     let logical = std::thread::available_parallelism().map_or(0, usize::from);
     let frame_threads = crate::engine::placement::frame_threads();
     let shared_behind = crate::engine::placement::shared_behind();
-    let scale = enabled("LARP_PC_READS_SCALE");
-    let shield = ReaderShield::new(logical, frame_threads, scale, shared_behind, std::env::var("LARP_DSTORAGE_SHIELD").ok().as_deref());
+    let scale = enabled("BWCOMPAT_PC_READS_SCALE");
+    let shield = ReaderShield::new(logical, frame_threads, scale, shared_behind, std::env::var("BWCOMPAT_DSTORAGE_SHIELD").ok().as_deref());
     if READS.set(Reads::new(store, shield)).is_err() {
         return Err("the threads that read are there already".into());
     }
-    let workers = workers(threads, logical, scale, shared_behind, std::env::var("LARP_PC_READ_WORKERS").ok().as_deref());
+    let workers = workers(threads, logical, scale, shared_behind, std::env::var("BWCOMPAT_PC_READ_WORKERS").ok().as_deref());
     let config = reads();
-    let background = background(workers, enabled("LARP_PC_FILES_OPT2"));
+    let background = background(workers, enabled("BWCOMPAT_PC_FILES_OPT2"));
     lock(&config.lanes).most = background;
     tracing::info!(
         workers, logical, base = threads, frame_threads, shared_behind, scale, background, dstorage_opt = config.opt,
@@ -1377,7 +1377,7 @@ mod burst_tests {
         }
     }
 
-    /// Sixteen waves through a 12 MiB ring. With LARP_INFLATE_CACHE_MB=0 all 192 MiB
+    /// Sixteen waves through a 12 MiB ring. With BWCOMPAT_INFLATE_CACHE_MB=0 all 192 MiB
     /// go through file reads and zlib. With the cache on, later waves can hit it.
     #[test]
     fn camera_burst_lands_every_piece() {

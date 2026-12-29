@@ -12,7 +12,7 @@
 //!
 //! The engine forgets one thing, which nobody sees on the console because the caches are small there and what is in them reaches the memory
 //! soon enough: the record of a draw that no batch takes ([`super::hooks`], `draw_described`). We say that for it.
-//! `LARP_PC_RENDER_CACHED_CHECK=1` looks for more of that kind, in the frame heaps at each of their turns and in all of it now and then.
+//! `BWCOMPAT_PC_RENDER_CACHED_CHECK=1` looks for more of that kind, in the frame heaps at each of their turns and in all of it now and then.
 //!
 //! Exactly the bytes that were named are copied, though the console writes back whole lines of a cache: two threads that are done with
 //! neighbours in one line would else put the other's old bytes over its new ones.
@@ -67,7 +67,7 @@ pub(crate) struct Cached {
     counters: Counters,
     /// Of each block how often somebody was done with a piece of it; and how many blocks were copied again since the last line.
     pieces: Box<[AtomicU32]>,
-    /// With `LARP_PC_RENDER_CACHED_CHECK=1`.
+    /// With `BWCOMPAT_PC_RENDER_CACHED_CHECK=1`.
     watch: Option<Watch>,
 }
 
@@ -97,7 +97,7 @@ pub(crate) type Unsaid = (usize, usize, usize);
 /// Whether what the engine never said is looked for.
 fn checked() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_CACHED_CHECK").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_CACHED_CHECK").is_ok_and(|v| v.trim() == "1"))
 }
 
 impl Cached {
@@ -106,10 +106,10 @@ impl Cached {
     pub(crate) unsafe fn new(own: usize, card: usize, len: usize) -> Cached {
         debug_assert_eq!(own % LINE, card % LINE);
         let pieces = (0..len.div_ceil(BLOCK)).map(|_| AtomicU32::new(0)).collect();
-        let shards = if super::dlss_inputs::says("LARP_PC_CACHED_SHARDS") { SHARDS } else { 1 };
+        let shards = if super::dlss_inputs::says("BWCOMPAT_PC_CACHED_SHARDS") { SHARDS } else { 1 };
         Cached {
             own, card, len, pieces,
-            small_copy: super::dlss_inputs::says("LARP_PC_CACHED_SMALL_COPY"),
+            small_copy: super::dlss_inputs::says("BWCOMPAT_PC_CACHED_SMALL_COPY"),
             sent: (0..shards).map(|_| Sent::default()).collect(),
             counters: Counters::default(),
             watch: checked().then(|| Watch::new(len)),

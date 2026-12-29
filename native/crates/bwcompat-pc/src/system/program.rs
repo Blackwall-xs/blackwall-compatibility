@@ -6,8 +6,8 @@
 //! Being the process's program, it has the first thread-local index, which its code counts on, and Windows calls its thread callbacks (they call
 //! functions of Windows: those have to be there before the first thread). The copy is game data and stays on the user's disk.
 
-use larp_pe::layout::{self, dir, read_u32};
-use larp_pe::{ImageInfo, ImportEntry, ImportModule, ImportSymbol, SectionInfo};
+use bwcompat_pe::layout::{self, dir, read_u32};
+use bwcompat_pe::{ImageInfo, ImportEntry, ImportModule, ImportSymbol, SectionInfo};
 
 /// Our library, beside the program, and the function of it the program begins with.
 pub const LIBRARY: &str = "bwcompat_native.dll";
@@ -174,7 +174,7 @@ pub fn make(original: &[u8], hash: [u8; 32], name: &str, has: &dyn Fn(&str, &Imp
     make_with_mod_tls(original, hash, name, has, false)
 }
 
-/// The standalone FasterMP host discovers TLS via the Larp loader's getter.
+/// The standalone FasterMP host discovers TLS via the BwCompat loader's getter.
 /// Add it to the generated Native program only when the pair is enabled.
 pub fn make_with_mod_tls(original: &[u8], hash: [u8; 32], name: &str, has: &dyn Fn(&str, &ImportSymbol) -> bool, mod_tls: bool) -> Result<Made, String> {
     let info = ImageInfo::parse(original).map_err(|e| e.to_string())?;
@@ -289,7 +289,7 @@ pub fn make_with_mod_tls(original: &[u8], hash: [u8; 32], name: &str, has: &dyn 
         code.put(1, &[0xCC; STRIDE as usize - 6]);
     }
     if mod_tls {
-        let getter = code.put(16, &larp_loader::native_tls_slot_getter());
+        let getter = code.put(16, &bwcompat_loader::native_tls_slot_getter());
         let i = exports.iter().position(|(name, _)| name == TLS_GETTER).unwrap();
         data.set(functions + 4 * i as u32, &getter.to_le_bytes());
     }

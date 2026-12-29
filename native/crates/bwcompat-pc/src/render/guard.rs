@@ -1,11 +1,11 @@
 //! AMD's compiler of pipelines may read next to nothing and fall, and the game with it. That one fault of its is caught: the pipeline is not there,
 //! what it draws is missing, and the game goes on.
 //!
-//! On an AMD card under Windows; `LARP_COMPILER_GUARD=0` leaves the fault to Windows. From Blackwall Compatibility's `crates/larp-gpu/src/pipeline/compiler_guard.rs`
-//! (after iceboerg00/larp-amd fdfe2bd via VGLALALA/vodka-rdna bbd26617, GPL-3.0).
+//! On an AMD card under Windows; `BWCOMPAT_COMPILER_GUARD=0` leaves the fault to Windows. From Blackwall Compatibility's `crates/bwcompat-gpu/src/pipeline/compiler_guard.rs`
+//! (after upstream fdfe2bd via VGLALALA/vodka-rdna bbd26617, GPL-3.0).
 //!
 //! And one program is not given to it at all: the one that draws the depth of panes of glass that can break, with which it stands still or falls on RDNA 2
-//! and 4. It runs on the cards of RDNA 3 alone; `LARP_AMD_GLASS_PREPASS=1`: on all, `0`: on none. From Blackwall Compatibility's `pipeline/make.rs` (after VGLALALA #1161
+//! and 4. It runs on the cards of RDNA 3 alone; `BWCOMPAT_AMD_GLASS_PREPASS=1`: on all, `0`: on none. From Blackwall Compatibility's `pipeline/make.rs` (after VGLALALA #1161
 //! and vodka-rdna #27, #41 and #47, GPL-3.0).
 use std::ffi::c_void;
 use std::fmt::Display;
@@ -61,17 +61,17 @@ pub(super) fn leaves_out(mut programs: impl Iterator<Item = u64>) -> Option<&'st
         return None;
     }
     let out = *OUT.get_or_init(|| {
-        let out = left_out(card, std::env::var("LARP_AMD_GLASS_PREPASS").ok().as_deref());
-        tracing::info!("PC renderer: the depth of panes of glass is {} on this card of AMD's ({card:#06x}; LARP_AMD_GLASS_PREPASS)", if out { "left out" } else { "drawn" });
+        let out = left_out(card, std::env::var("BWCOMPAT_AMD_GLASS_PREPASS").ok().as_deref());
+        tracing::info!("PC renderer: the depth of panes of glass is {} on this card of AMD's ({card:#06x}; BWCOMPAT_AMD_GLASS_PREPASS)", if out { "left out" } else { "drawn" });
         out
     });
-    out.then_some("AMD's compiler stands still or falls over the depth of panes of glass on this card (LARP_AMD_GLASS_PREPASS=1 makes it all the same)")
+    out.then_some("AMD's compiler stands still or falls over the depth of panes of glass on this card (BWCOMPAT_AMD_GLASS_PREPASS=1 makes it all the same)")
 }
 
 /// Pipelines are made on a card of `vendor` from now on, its `card`.
 pub(super) fn for_card(vendor: u32, card: u32) {
     CARD.store(if vendor == AMD { card } else { 0 }, Relaxed);
-    let on = wanted(vendor, crate::panels::f1::base::rig::on_wine(), std::env::var("LARP_COMPILER_GUARD").ok().as_deref());
+    let on = wanted(vendor, crate::panels::f1::base::rig::on_wine(), std::env::var("BWCOMPAT_COMPILER_GUARD").ok().as_deref());
     ON.store(on, Relaxed);
 }
 
@@ -91,10 +91,10 @@ pub(super) unsafe fn pipeline(device: &ID3D12Device2, desc: &D3D12_PIPELINE_STAT
     made
 }
 
-/// `LARP_PC_RENDER_NAMES=1`, a tool: pipelines carry the names of their programs, for a profiler of the card's maker.
+/// `BWCOMPAT_PC_RENDER_NAMES=1`, a tool: pipelines carry the names of their programs, for a profiler of the card's maker.
 fn named() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_NAMES").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_NAMES").is_ok_and(|v| v.trim() == "1"))
 }
 
 unsafe fn guarded(device: &ID3D12Device2, desc: &D3D12_PIPELINE_STATE_STREAM_DESC, of: &dyn Display) -> Result<ID3D12PipelineState> {
@@ -103,7 +103,7 @@ unsafe fn guarded(device: &ID3D12Device2, desc: &D3D12_PIPELINE_STATE_STREAM_DES
     let said = unsafe { bwcompat_guarded_pipeline(device.as_raw(), desc, &ID3D12PipelineState::IID, &mut out, &mut fault) };
     if fault.module != 0 {
         tracing::error!(
-            "PC renderer: AMD's compiler fell over {of} (amdxc64.dll+{:#x} reads {:#x}); caught (LARP_COMPILER_GUARD), what this draws is missing",
+            "PC renderer: AMD's compiler fell over {of} (amdxc64.dll+{:#x} reads {:#x}); caught (BWCOMPAT_COMPILER_GUARD), what this draws is missing",
             fault.instruction - fault.module,
             fault.read
         );

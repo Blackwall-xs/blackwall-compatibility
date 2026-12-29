@@ -7,7 +7,7 @@
 //! start, so nothing is ever read of a scene that rested.
 //!
 //! COROQ 1.5.1 found this and measured it (`ray_scene.rs`, 43b9a8e and d509653, rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U, GPL-3.0-or-later): the same pictures.
-//! There it can change from frame to frame; here it is settled at the start, so it takes no more than seven bytes. `LARP_PC_RAY_SCENE_REST=0`: the
+//! There it can change from frame to frame; here it is settled at the start, so it takes no more than seven bytes. `BWCOMPAT_PC_RAY_SCENE_REST=0`: the
 //! scene is prepared in every frame.
 use super::image;
 
@@ -29,10 +29,10 @@ fn rests(rays: bool, wanted: bool) -> bool {
 /// # Safety
 /// The program of this build is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn install(hash: &str, base: usize) {
-    if hash == image::BUILD && rests(crate::render::finds_with_rays(), super::enabled("LARP_PC_RAY_SCENE_REST")) {
+    if hash == image::BUILD && rests(crate::render::finds_with_rays(), super::enabled("BWCOMPAT_PC_RAY_SCENE_REST")) {
         // SAFETY: by contract.
         match unsafe { put(base) } {
-            Ok(()) => tracing::info!("the engine: its scene for the rays rests, for ray tracing is off (LARP_PC_RAY_SCENE_REST)"),
+            Ok(()) => tracing::info!("the engine: its scene for the rays rests, for ray tracing is off (BWCOMPAT_PC_RAY_SCENE_REST)"),
             Err(why) => tracing::warn!("the engine: its scene for the rays is prepared in every frame, read or not: {why}"),
         }
     }
@@ -49,8 +49,8 @@ unsafe fn put(base: usize) -> Result<(), String> {
     }
     // SAFETY: by contract; whole instructions in the place of as many bytes of others.
     unsafe {
-        larp_loader::patch(base + IN_FULL.0, &IN_FULL.1, &IN_FULL.2).map_err(|e| e.to_string())?;
-        larp_loader::patch(base + OWN_QUEUE.0, &OWN_QUEUE.1, &OWN_QUEUE.2).map_err(|e| e.to_string())
+        bwcompat_loader::patch(base + IN_FULL.0, &IN_FULL.1, &IN_FULL.2).map_err(|e| e.to_string())?;
+        bwcompat_loader::patch(base + OWN_QUEUE.0, &OWN_QUEUE.1, &OWN_QUEUE.2).map_err(|e| e.to_string())
     }
 }
 
@@ -85,7 +85,7 @@ mod tests {
         let base = super::super::program_tests::lay_out().base;
         // SAFETY: the program of this build, of which nothing ever runs.
         unsafe {
-            larp_loader::taken_for_own_program();
+            bwcompat_loader::taken_for_own_program();
             put(base).unwrap();
             for (at, new) in [(IN_FULL.0, &IN_FULL.2[..]), (OWN_QUEUE.0, &OWN_QUEUE.2)] {
                 assert_eq!(std::slice::from_raw_parts((base + at) as *const u8, new.len()), new);

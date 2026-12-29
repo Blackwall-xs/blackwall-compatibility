@@ -47,7 +47,7 @@ fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn asked() -> &'static str {
     static ASKED: OnceLock<String> = OnceLock::new();
-    ASKED.get_or_init(|| std::env::var("LARP_PC_RENDER_OVERLAP").unwrap_or_default().trim().to_ascii_lowercase())
+    ASKED.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_OVERLAP").unwrap_or_default().trim().to_ascii_lowercase())
 }
 
 /// What [`notes`] has for a file, which wants to know the textures too.
@@ -66,7 +66,7 @@ fn names(textures: &Textures) {
     let _ = std::fs::write(std::path::Path::new(asked()).join(format!("overlap-{ends}.txt")), text);
 }
 
-/// `LARP_PC_RENDER_OVERLAP=<folder>`: every 900th end of a frame, with the beginning of the next, is written to a file there: all that each list said it
+/// `BWCOMPAT_PC_RENDER_OVERLAP=<folder>`: every 900th end of a frame, with the beginning of the next, is written to a file there: all that each list said it
 /// touches. `E` or `H`, the list, `R` or `W`, and a texture or the first byte, how many and the program.
 pub(super) fn notes(ends: u64, nth: u64, end: bool, touch: Option<&Touch>) {
     use std::fmt::Write;
@@ -97,12 +97,12 @@ pub(super) fn notes(ends: u64, nth: u64, end: bool, touch: Option<&Touch>) {
     }
 }
 
-/// `LARP_PC_RENDER_OVERLAP=0`: the engine's queue does it all.
+/// `BWCOMPAT_PC_RENDER_OVERLAP=0`: the engine's queue does it all.
 pub(super) fn allowed() -> bool {
     !matches!(asked(), "0" | "off" | "false" | "no")
 }
 
-/// `LARP_PC_RENDER_OVERLAP=says`: the log has all that stands between the end of a frame and the next, not only what came first.
+/// `BWCOMPAT_PC_RENDER_OVERLAP=says`: the log has all that stands between the end of a frame and the next, not only what came first.
 pub(super) fn says() -> bool {
     asked().starts_with("says") || asked().contains([':', '/', '\\'])
 }
@@ -125,7 +125,7 @@ fn configured() -> bool {
 /// window belongs to the engine queue, so it cannot pass the recorder's checks (`ready` and `watches`).
 pub(super) fn would_be() -> bool {
     static POLICY: OnceLock<bool> = OnceLock::new();
-    if !*POLICY.get_or_init(|| is_on("LARP_PC_ASYNC_POLICY", true)) {
+    if !*POLICY.get_or_init(|| is_on("BWCOMPAT_PC_ASYNC_POLICY", true)) {
         return configured();
     }
     ready() && super::dlss::has_dlss() && watches()
@@ -139,19 +139,19 @@ fn is_on(name: &str, by_itself: bool) -> bool {
 /// while recorders wait to look one up, and new memory for what each frame's end says.
 fn optimize() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| is_on("LARP_PC_OVERLAP_OPT", true))
+    *ON.get_or_init(|| is_on("BWCOMPAT_PC_OVERLAP_OPT", true))
 }
 
-/// `LARP_PC_RENDER_OVERLAP_GENERATED=0`: not with generated pictures.
+/// `BWCOMPAT_PC_RENDER_OVERLAP_GENERATED=0`: not with generated pictures.
 fn with_generated() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| is_on("LARP_PC_RENDER_OVERLAP_GENERATED", true))
+    *ON.get_or_init(|| is_on("BWCOMPAT_PC_RENDER_OVERLAP_GENERATED", true))
 }
 
-/// `LARP_PC_RENDER_OVERLAP_NEURAL=0`: not with neural rendering.
+/// `BWCOMPAT_PC_RENDER_OVERLAP_NEURAL=0`: not with neural rendering.
 fn with_neural() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| is_on("LARP_PC_RENDER_OVERLAP_NEURAL", true))
+    *ON.get_or_init(|| is_on("BWCOMPAT_PC_RENDER_OVERLAP_NEURAL", true))
 }
 
 /// Lists are to say what they touch. (Where the window's buffers are Streamline's, which belong to the engine's queue, nothing runs beside it.)
@@ -171,10 +171,10 @@ pub(super) fn cannot_show(texture: u32, program: u64, words: &str) {
     }
 }
 
-/// `LARP_PC_RENDER_RUNS_ON=0`: the engine's thread that begins a frame waits for the end of the one before the last too.
+/// `BWCOMPAT_PC_RENDER_RUNS_ON=0`: the engine's thread that begins a frame waits for the end of the one before the last too.
 pub(super) fn runs_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_PC_RENDER_RUNS_ON").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no")))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_PC_RENDER_RUNS_ON").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false" | "no")))
 }
 
 /// The last frame's end ran beside this one: programs may read copies.
@@ -1527,7 +1527,7 @@ mod tests {
         // Nothing new: the generation stays, and so does its number.
         drop(renew(&state, &version, true, |_| None));
         assert!(Arc::ptr_eq(&now, &current(&state)) && version.load(Acquire) == 3);
-        // The other way (`LARP_PC_OVERLAP_OPT=0`) nobody looks one up meanwhile.
+        // The other way (`BWCOMPAT_PC_OVERLAP_OPT=0`) nobody looks one up meanwhile.
         drop(renew(&state, &version, false, |old| {
             assert!(state.try_read().is_err());
             Some(old.clone())

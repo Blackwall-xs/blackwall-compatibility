@@ -267,14 +267,14 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
         key: "right_stick_mouse",
         aliases: &["rightstickmouse"],
         label: "Mouse -> Right stick",
-        about: "Hold under LARP_MOUSE_CAMERA=direct to steer the 360-degree Right Stick with mouse (minigames).",
+        about: "Hold under BWCOMPAT_MOUSE_CAMERA=direct to steer the 360-degree Right Stick with mouse (minigames).",
         default_text: "Alt",
     },
     ControlMeta {
         key: "walk",
         aliases: &[],
         label: "Walk (hold)",
-        about: "Hold to walk slowly: the left stick is shortened to walk_scale (LARP_WALK_SCALE, 0.4). Unbound unless set here or by LARP_WALK_KEY.",
+        about: "Hold to walk slowly: the left stick is shortened to walk_scale (BWCOMPAT_WALK_SCALE, 0.4). Unbound unless set here or by BWCOMPAT_WALK_KEY.",
         default_text: "none",
     },
     ControlMeta {
@@ -1121,7 +1121,7 @@ pub(crate) fn controls_path() -> PathBuf {
 }
 
 pub(crate) fn controls_mode() -> ControlsMode {
-    match std::env::var("LARP_CONTROLS").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+    match std::env::var("BWCOMPAT_CONTROLS").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "mnk" | "kbm" | "kb" | "mouse" | "keyboard" => ControlsMode::Mnk,
         "pad" | "controller" | "gamepad" | "dualsense" => ControlsMode::Pad,
         _ => ControlsMode::Auto,

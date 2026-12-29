@@ -182,7 +182,7 @@ pub(crate) struct Mapper {
     reuse: bool,
     shared_refs: bool,
     release_after_unlock: bool,
-    /// The storage of a batch's references and copies serves the next ones, and finished copies go outside of `telling` (`LARP_PC_RINGS_OPT`).
+    /// The storage of a batch's references and copies serves the next ones, and finished copies go outside of `telling` (`BWCOMPAT_PC_RINGS_OPT`).
     recycle: bool,
     /// Always empty: only its allocation is of use. Never held together with a wait for another lock.
     sources: Mutex<Vec<(ID3D12Resource, Option<ID3D12Heap>)>>,
@@ -310,13 +310,13 @@ impl Mapper {
             pending: Mutex::new(Pending { batch: Batch::default(), value: 1, asleep: false, wanted: false }),
             some: Condvar::new(),
             telling: Mutex::default(),
-            space_opt: enabled("LARP_PC_SPACE_OPT"),
+            space_opt: enabled("BWCOMPAT_PC_SPACE_OPT"),
             works: AtomicBool::new(false),
-            ranges: enabled("LARP_PC_MAP_RANGES"),
-            reuse: enabled("LARP_PC_MAP_SCRATCH"),
-            shared_refs: enabled("LARP_PC_MAP_REFS"),
-            release_after_unlock: enabled("LARP_PC_MAP_RELEASE"),
-            recycle: super::rings::opt() && enabled("LARP_PC_MAP_SCRATCH"),
+            ranges: enabled("BWCOMPAT_PC_MAP_RANGES"),
+            reuse: enabled("BWCOMPAT_PC_MAP_SCRATCH"),
+            shared_refs: enabled("BWCOMPAT_PC_MAP_REFS"),
+            release_after_unlock: enabled("BWCOMPAT_PC_MAP_RELEASE"),
+            recycle: super::rings::opt() && enabled("BWCOMPAT_PC_MAP_SCRATCH"),
             sources: Mutex::default(),
             stream: super::files::stream_opt(),
             ordered: Default::default(),
@@ -574,7 +574,7 @@ impl Mapper {
                 self.0.store(false, Release);
             }
         }
-        let rank = priority(placement::frame_threads(), enabled("LARP_PC_MAPPER_PRIO"));
+        let rank = priority(placement::frame_threads(), enabled("BWCOMPAT_PC_MAPPER_PRIO"));
         // SAFETY: this thread. Leave time-critical render workers runnable during bursts.
         if let Err(why) = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY(placement::at_most(rank.0))) } {
             tracing::warn!(%why, "PC renderer: could not raise the mapping thread's priority");

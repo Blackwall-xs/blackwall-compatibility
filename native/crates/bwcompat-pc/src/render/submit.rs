@@ -9,11 +9,11 @@
 //! **Words.** The engine's queues wait for each other with words in memory whose values only rise. On the card each is a fence
 //! ([`Signals`]): the write is a signal, the wait a wait, and either may come first. The memory follows when the card has come that far,
 //! which a thread sees to ([`Submission::work`]): the engine's processor looks at some, and at the words of the batches.
-//! `LARP_PC_SUBMIT_REUSE_WAIT=0` registers a new queue wait on every CPU wake and polling timeout.
-//! `LARP_PC_SUBMIT_DEFER_FENCES=0` polls the end fence on the submitting thread even for dependencies only the follower needs.
-//! `LARP_PC_QUEUE_COALESCE=0` restores per-list copy lookahead, waits even for dependencies already ordered on
+//! `BWCOMPAT_PC_SUBMIT_REUSE_WAIT=0` registers a new queue wait on every CPU wake and polling timeout.
+//! `BWCOMPAT_PC_SUBMIT_DEFER_FENCES=0` polls the end fence on the submitting thread even for dependencies only the follower needs.
+//! `BWCOMPAT_PC_QUEUE_COALESCE=0` restores per-list copy lookahead, waits even for dependencies already ordered on
 //! this queue, and sharing a pending compute signal only when there were no intervening orders.
-//! `LARP_PC_SUBMIT_OPT=0`: among others, words whose places in the table of known ones collide are looked up under the lock, and memory
+//! `BWCOMPAT_PC_SUBMIT_OPT=0`: among others, words whose places in the table of known ones collide are looked up under the lock, and memory
 //! follows the fences under the lock whoever writes a word needs. What lists kept for the card is dropped under the lock whoever begins one needs, what
 //! they touched under their queue's, and who begins a frame is woken under the one of what is to land.
 //!
@@ -115,7 +115,7 @@ const ASLEEP: u32 = 25;
 /// How the engine's threads waited for words of ours: over at once, soon, by our call, by the time ([`ASLEEP`]); how long they slept in all.
 static WAITS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 static SLEPT: AtomicU64 = AtomicU64::new(0);
-static SUBMIT_OPT2: LazyLock<bool> = LazyLock::new(|| super::dlss_inputs::says("LARP_PC_SUBMIT_OPT2"));
+static SUBMIT_OPT2: LazyLock<bool> = LazyLock::new(|| super::dlss_inputs::says("BWCOMPAT_PC_SUBMIT_OPT2"));
 
 #[derive(Default)]
 struct Listeners {
@@ -480,7 +480,7 @@ pub(crate) struct Submission {
     pub(crate) counts: Counts,
 }
 
-// Blackwall Compatibility's larp-gpu/src/queues.rs::compute_type. Keep the engine's independent
+// Blackwall Compatibility's bwcompat-gpu/src/queues.rs::compute_type. Keep the engine's independent
 // fence timelines even when the dispatch queues and lists are direct.
 fn dispatch_type(value: Option<&str>) -> D3D12_COMMAND_LIST_TYPE {
     match value.map(str::trim) {
@@ -491,7 +491,7 @@ fn dispatch_type(value: Option<&str>) -> D3D12_COMMAND_LIST_TYPE {
 
 /// Whether the engine's compute queues are queues of that kind.
 pub(crate) fn computes_beside() -> bool {
-    dispatch_type(std::env::var("LARP_ASYNC_COMPUTE").ok().as_deref()) == D3D12_COMMAND_LIST_TYPE_COMPUTE
+    dispatch_type(std::env::var("BWCOMPAT_ASYNC_COMPUTE").ok().as_deref()) == D3D12_COMMAND_LIST_TYPE_COMPUTE
 }
 
 impl Submission {
@@ -502,7 +502,7 @@ impl Submission {
             let done = unsafe { device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }.map_err(err("a fence for our lists"))?;
             Ok(Card { queue, kind, done, issued: AtomicU64::new(0), completed: AtomicU64::new(0), going: Mutex::default(), landing: Mutex::default() })
         };
-        let dispatch_type = dispatch_type(std::env::var("LARP_ASYNC_COMPUTE").ok().as_deref());
+        let dispatch_type = dispatch_type(std::env::var("BWCOMPAT_ASYNC_COMPUTE").ok().as_deref());
         tracing::info!("dispatch queues: async compute {}", if dispatch_type == D3D12_COMMAND_LIST_TYPE_COMPUTE { "on" } else { "off" });
         // (None goes first: the end of a frame beside the next one is over no sooner for it.)
         let compute = || {
@@ -517,7 +517,7 @@ impl Submission {
         let pairs = Arc::default();
         overlap::has_queue(device, &last.queue, TwinLists(Arc::downgrade(&pairs)));
         let signals = Signals::new(device, last.done.clone())?;
-        let coalesce = super::dlss_inputs::says("LARP_PC_QUEUE_COALESCE");
+        let coalesce = super::dlss_inputs::says("BWCOMPAT_PC_QUEUE_COALESCE");
         Ok(Submission {
             cards: [card(graphics, 0)?, compute()?, compute()?, compute()?, compute()?, compute()?, compute()?, last],
             end: Mutex::default(),
@@ -533,9 +533,9 @@ impl Submission {
             more: Default::default(),
             signals,
             coalesce,
-            across_lists: coalesce && super::dlss_inputs::says("LARP_PC_SUBMIT_COALESCE"),
+            across_lists: coalesce && super::dlss_inputs::says("BWCOMPAT_PC_SUBMIT_COALESCE"),
             options: Options::new(),
-            defer_fences: super::dlss_inputs::says("LARP_PC_SUBMIT_DEFER_FENCES"),
+            defer_fences: super::dlss_inputs::says("BWCOMPAT_PC_SUBMIT_DEFER_FENCES"),
             counts: Counts::default(),
         })
     }
@@ -1322,7 +1322,7 @@ impl Submission {
         let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
         crate::engine::placement::in_front();
         let fences: [Option<ID3D12Fence>; CARDS] = std::array::from_fn(|which| Some(self.cards[which].done.clone()));
-        let reuse = super::dlss_inputs::says("LARP_PC_SUBMIT_REUSE_WAIT");
+        let reuse = super::dlss_inputs::says("BWCOMPAT_PC_SUBMIT_REUSE_WAIT");
         let mut wait = FenceWait::default();
         let mut gone = false;
         loop {
@@ -1749,7 +1749,7 @@ impl Signals {
             any: AtomicBool::new(false),
             wake,
             last,
-            optimize: super::dlss_inputs::says("LARP_PC_SUBMIT_OPT"),
+            optimize: super::dlss_inputs::says("BWCOMPAT_PC_SUBMIT_OPT"),
             opt2: *SUBMIT_OPT2,
             waits: AtomicU64::new(0),
             completed_waits: AtomicU64::new(0),

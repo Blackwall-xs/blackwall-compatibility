@@ -1,6 +1,6 @@
 //! Reading and comparing the program's bytes before anything of it is changed.
-//! From Blackwall Compatibility (`apps/larp/src/poolfix.rs`, `image`), after larp-more-better v0.6.3 (GPL-3.0-or-later).
-use larp_game::hooks::Function;
+//! From Blackwall Compatibility (`apps/bwcompat/src/poolfix.rs`, `image`), after upstream v0.6.3 (GPL-3.0-or-later).
+use bwcompat_game::hooks::Function;
 use std::ffi::c_void;
 
 /// How much memory the program takes, by its header.

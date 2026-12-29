@@ -1,10 +1,10 @@
-//! `LARP_CAPTURE=<folder>`: pictures of the window for comparisons between builds (`docs/visual-regression.md`), as `frame-<n>.png` of half the size
-//! (`LARP_CAPTURE_FULLRES=1`: of the whole). Those of the frames whose number is a power of two; those `LARP_CAPTURE_FRAMES` lists, with commas; and
-//! when a file `now` appears in the folder, the one two frames later and, with one number in that list, so many in a row. With `LARP_CAPTURE_WORLD` also
-//! each 16th before the first frame of 500 draws, and from that on each eighth (`LARP_CAPTURE_WORLD_EVERY`) and the 2nd, 6th, 30th and 80th.
+//! `BWCOMPAT_CAPTURE=<folder>`: pictures of the window for comparisons between builds (`docs/visual-regression.md`), as `frame-<n>.png` of half the size
+//! (`BWCOMPAT_CAPTURE_FULLRES=1`: of the whole). Those of the frames whose number is a power of two; those `BWCOMPAT_CAPTURE_FRAMES` lists, with commas; and
+//! when a file `now` appears in the folder, the one two frames later and, with one number in that list, so many in a row. With `BWCOMPAT_CAPTURE_WORLD` also
+//! each 16th before the first frame of 500 draws, and from that on each eighth (`BWCOMPAT_CAPTURE_WORLD_EVERY`) and the 2nd, 6th, 30th and 80th.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/capture.rs` (GPL-3.0-or-later). What it dumps besides is of its own translation, and in no build a player gets.
-//! `LARP_CAPTURE_SCENE` has nothing to do here: that reads the engine's picture because Windows says nothing of a covered window's, and here the
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/capture.rs` (GPL-3.0-or-later). What it dumps besides is of its own translation, and in no build a player gets.
+//! `BWCOMPAT_CAPTURE_SCENE` has nothing to do here: that reads the engine's picture because Windows says nothing of a covered window's, and here the
 //! window's buffer is read before it is presented.
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -65,13 +65,13 @@ pub(super) fn look(n: u64) {
     static NOW: OnceLock<Option<Mutex<Now>>> = OnceLock::new();
     let now = NOW.get_or_init(|| {
         let of = |name| std::env::var(name).unwrap_or_default();
-        let folder = PathBuf::from(std::env::var_os("LARP_CAPTURE").filter(|f| !f.is_empty())?);
+        let folder = PathBuf::from(std::env::var_os("BWCOMPAT_CAPTURE").filter(|f| !f.is_empty())?);
         if let Err(why) = std::fs::create_dir_all(&folder) {
-            tracing::warn!("LARP_CAPTURE: {} cannot be made: {why}", folder.display());
+            tracing::warn!("BWCOMPAT_CAPTURE: {} cannot be made: {why}", folder.display());
             return None;
         }
-        let captures = Captures::new(&of("LARP_CAPTURE_FRAMES"), std::env::var_os("LARP_CAPTURE_WORLD").is_some(), &of("LARP_CAPTURE_WORLD_EVERY"));
-        let whole = !matches!(of("LARP_CAPTURE_FULLRES").as_str(), "" | "0");
+        let captures = Captures::new(&of("BWCOMPAT_CAPTURE_FRAMES"), std::env::var_os("BWCOMPAT_CAPTURE_WORLD").is_some(), &of("BWCOMPAT_CAPTURE_WORLD_EVERY"));
+        let whole = !matches!(of("BWCOMPAT_CAPTURE_FULLRES").as_str(), "" | "0");
         tracing::info!("capture: pictures of the window go to {}", folder.display());
         Some(Mutex::new(Now { folder, whole, captures, last: u64::MAX, drawn: 0 }))
     });

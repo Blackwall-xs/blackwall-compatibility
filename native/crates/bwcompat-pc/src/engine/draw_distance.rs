@@ -5,18 +5,18 @@
 //! may move the grass and nothing else: the scale is put back as soon as the engine has started it ([`START`]), and looked at again in every frame
 //! of the world's. (With the frames alone the world was read in and first drawn at the engine's own distance, and jumped to the player's then.)
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/settings.rs`, `hold_lod_scale`), as larp-more-better v0.8.1 holds it (GPL-3.0-or-later). The scale at the
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/settings.rs`, `hold_lod_scale`), as upstream v0.8.1 holds it (GPL-3.0-or-later). The scale at the
 //! start of the levels of detail is from VK v0.9.1 (`lod_initialized`, GPL-3.0-or-later), which has it from ToLIManl (VIctory-Hydra).
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, PoisonError};
 
-use larp_game::hooks::{Function, Hooks};
+use bwcompat_game::hooks::{Function, Hooks};
 
 /// What starts the engine's levels of detail: it takes nothing, and puts one into four numbers, the first of which is the scale.
 /// `sub rsp, 28h; vbroadcastss xmm0, [1.0]`.
 const START: Function = Function { rva: 0x1DF_5040, entry: &[0x48, 0x83, 0xEC, 0x28, 0xC4, 0xE2, 0x79, 0x18, 0x05, 0x8B, 0x1E, 0x1D, 0x04], rip_relative: &[9] };
 /// ... left alone with `0`: the scale is the player's from the first frame of the world's on.
-const AT_START: &str = "LARP_DRAW_DISTANCE_AT_START";
+const AT_START: &str = "BWCOMPAT_DRAW_DISTANCE_AT_START";
 
 /// The scale, and what is wanted of it.
 struct Scale {

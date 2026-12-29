@@ -1,6 +1,6 @@
 // 9146291b38ea9ce1, compute. Initialize four-word indirect dispatch records.
 // BINDS: 0e5f8ae5df1a1bca
-// SWAP_ENV: LARP_PC_W12_9146291B38EA9CE1
+// SWAP_ENV: BWCOMPAT_PC_W12_9146291B38EA9CE1
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Gis -Fo 9146291b38ea9ce1.compute.dxil shaders/native/9146291b38ea9ce1.compute.hlsl
 cbuffer Roots : register(b0) { uint4 roots[2]; }
 RWByteAddressBuffer arguments : register(u0, space2);

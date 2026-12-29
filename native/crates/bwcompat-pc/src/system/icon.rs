@@ -449,11 +449,11 @@ mod tests {
         assert!(imp::make_icon(&[0u8; 4], 16).is_err());
     }
 
-    /// With the game's folder in `LARP_GAME_DIR`: both sizes can be made from what is there.
+    /// With the game's folder in `BWCOMPAT_GAME_DIR`: both sizes can be made from what is there.
     #[test]
     #[ignore = "needs the game's files"]
     fn the_games_own_pictures_make_icons() {
-        let game = std::env::var_os("LARP_GAME_DIR").expect("LARP_GAME_DIR");
+        let game = std::env::var_os("BWCOMPAT_GAME_DIR").expect("BWCOMPAT_GAME_DIR");
         let made = imp::icons(Path::new(&game), [32, 16]).unwrap();
         assert!(made.iter().all(|&icon| icon != 0));
     }

@@ -6,12 +6,12 @@
 //! Whether it started shows in the program: it turns the call that looks up the interface's files to itself, from which it starts its controls at the
 //! first one. Only then the keyboard and the mouse are left to it ([`bwcompat_input::yield_to_truekeys`]).
 //!
-//! `LARP_TRUEKEYS=0`: it is not loaded, and ours stay on. `1`: ours are off, whatever is found. Its log, `truekeys.log`, is in the game's folder.
+//! `BWCOMPAT_TRUEKEYS=0`: it is not loaded, and ours stay on. `1`: ours are off, whatever is found. Its log, `truekeys.log`, is in the game's folder.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use larp_modman::truekeys::{asked, stand_in};
+use bwcompat_modman::truekeys::{asked, stand_in};
 
 /// The call that looks up a file of the interface, and the function it is of.
 const LOOKUP_CALL: usize = 0x1A3_00B0;
@@ -30,13 +30,13 @@ enum Step {
 /// `off`: the player wants no mods. `running`: it has started already, as a mod. `found`: it is in the game's folder.
 fn step(asked: Option<bool>, off: bool, running: bool, found: bool) -> Step {
     match (asked, found) {
-        (Some(false), true) => Step::LeftOut("LARP_TRUEKEYS=0"),
+        (Some(false), true) => Step::LeftOut("BWCOMPAT_TRUEKEYS=0"),
         (Some(false), false) => Step::Nothing,
         // (Not a second time: both would change the same code.)
         _ if running => Step::Yield("started from the mods folder"),
         (_, true) if off => Step::LeftOut("mods are off"),
         (_, true) => Step::Load,
-        (Some(true), false) => Step::Yield("LARP_TRUEKEYS=1"),
+        (Some(true), false) => Step::Yield("BWCOMPAT_TRUEKEYS=1"),
         (None, false) => Step::Nothing,
     }
 }
@@ -80,7 +80,7 @@ pub(super) fn hook_lookup_after(base: usize) {
     // SAFETY: `lookup_turned` verified `base != 0` and `LOOKUP_CALL + 5` is within mapped image bounds.
     let old = unsafe { ((base + LOOKUP_CALL) as *const [u8; 5]).read_unaligned() };
     // SAFETY: single-threaded startup before any title code runs; `LOOKUP_CALL` is a valid E8 call.
-    if let Err(why) = unsafe { larp_loader::call_after(base + LOOKUP_CALL, &old, after_truekeys_lookup, 0) } {
+    if let Err(why) = unsafe { bwcompat_loader::call_after(base + LOOKUP_CALL, &old, after_truekeys_lookup, 0) } {
         tracing::warn!(error = %why, "TrueKeys: could not hook post-lookup pad refresh");
     }
 }
@@ -126,9 +126,9 @@ pub(crate) fn begin(game: &Path, size_of_image: u32) {
                 }
                 Ok(()) => {
                     let other = if before { "another mod has changed what it starts from" } else { "its truekeys.log may say why" };
-                    tracing::warn!("TrueKeys: loaded, but it did not start ({other}). Blackwall Compatibility's own mouse and keyboard stay on; LARP_TRUEKEYS=1 turns them off");
+                    tracing::warn!("TrueKeys: loaded, but it did not start ({other}). Blackwall Compatibility's own mouse and keyboard stay on; BWCOMPAT_TRUEKEYS=1 turns them off");
                     if asked == Some(true) {
-                        bwcompat_input::yield_to_truekeys("LARP_TRUEKEYS=1");
+                        bwcompat_input::yield_to_truekeys("BWCOMPAT_TRUEKEYS=1");
                     }
                 }
             }
@@ -136,13 +136,13 @@ pub(crate) fn begin(game: &Path, size_of_image: u32) {
     }
 }
 
-/// `LARP_NO_MODS=1`, or a mods folder's `all-off.txt`.
+/// `BWCOMPAT_NO_MODS=1`, or a mods folder's `all-off.txt`.
 fn off() -> bool {
-    larp_modman::env_off() || mods_dirs().iter().any(|dir| larp_modman::is_all_off(dir))
+    bwcompat_modman::env_off() || mods_dirs().iter().any(|dir| bwcompat_modman::is_all_off(dir))
 }
 
 fn mods_dirs() -> Vec<PathBuf> {
-    let named = std::env::var_os("LARP_MODS_DIR").filter(|dir| !dir.is_empty()).map(Into::into);
+    let named = std::env::var_os("BWCOMPAT_MODS_DIR").filter(|dir| !dir.is_empty()).map(Into::into);
     let program = std::env::current_exe().ok();
     super::dirs_of(named, program.as_deref().and_then(Path::parent))
 }
@@ -202,10 +202,10 @@ mod tests {
             }
         }
         for running in [false, true] {
-            assert_eq!(step(Some(false), false, running, true), Step::LeftOut("LARP_TRUEKEYS=0"));
+            assert_eq!(step(Some(false), false, running, true), Step::LeftOut("BWCOMPAT_TRUEKEYS=0"));
             assert_eq!(step(Some(false), false, running, false), Step::Nothing);
         }
-        assert_eq!(step(Some(true), false, false, false), Step::Yield("LARP_TRUEKEYS=1"));
+        assert_eq!(step(Some(true), false, false, false), Step::Yield("BWCOMPAT_TRUEKEYS=1"));
     }
 
     #[test]

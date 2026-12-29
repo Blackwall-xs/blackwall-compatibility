@@ -6,7 +6,7 @@
 //! ([`super::generate::copied`]), and what the window shows without the interface; the interface it finds by comparing that with the window's buffer.
 //! Its latency library (XeLL) has to be at work beside it, and Reflex is not then: two that hold frames back would be in each other's way.
 //!
-//! From LarpSandwich Native's `render/xess.rs`, which comes from Blackwall Compatibility's `crates/larp-gpu/src/xefg.rs`, a port of MrEikka's jaxe (GPL-3.0). When
+//! From upstream Native's `render/xess.rs`, which comes from Blackwall Compatibility's `crates/bwcompat-gpu/src/xefg.rs`, a port of MrEikka's jaxe (GPL-3.0). When
 //! the latency library waits, and the time a frame took, are Blackwall Compatibility's.
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr::{null, null_mut};
@@ -169,7 +169,7 @@ fn load() -> Result<Api, String> {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
     // (A folder somebody names may have the upscaler's library alone.)
     let folder = super::xess::folders().find(|folder| [LATENCY, GENERATION].iter().all(|name| folder.join(name).is_file()));
-    let folder = folder.ok_or_else(|| format!("{LATENCY} and {GENERATION} are not together in the folder xess beside the program, or in LARP_XESS_PATH"))?;
+    let folder = folder.ok_or_else(|| format!("{LATENCY} and {GENERATION} are not together in the folder xess beside the program, or in BWCOMPAT_XESS_PATH"))?;
     let open = |name: &str| {
         let path = folder.join(name);
         let wide: Vec<u16> = path.to_string_lossy().encode_utf16().chain([0]).collect();
@@ -264,7 +264,7 @@ pub(super) struct Frame<'a> {
     pub(super) reset: bool,
 }
 
-/// Milliseconds a frame takes, smoothed: off Intel's cards its swap chain sets the steps by that. (From Blackwall Compatibility's `crates/larp-gpu/src/pacing.rs`,
+/// Milliseconds a frame takes, smoothed: off Intel's cards its swap chain sets the steps by that. (From Blackwall Compatibility's `crates/bwcompat-gpu/src/pacing.rs`,
 /// GPL-3.0-or-later.)
 #[derive(Default)]
 struct Took {

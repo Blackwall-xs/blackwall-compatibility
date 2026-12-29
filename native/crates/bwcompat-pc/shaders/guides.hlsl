@@ -1,5 +1,5 @@
 // What DLSS wants to know of a picture to take the noise out of its rays, made of the engine's own targets (src/render/rr.rs).
-// From Blackwall Compatibility's crates/larp-gpu/src/rr/convert.rs and rrdecode.rs, parts of them after larp-more-better v0.6.3 and NEAT v0.2.0 (GPL-3.0-or-later).
+// From Blackwall Compatibility's crates/bwcompat-gpu/src/rr/convert.rs and rrdecode.rs, parts of them after upstream v0.6.3 and NEAT v0.2.0 (GPL-3.0-or-later).
 //
 // Build: dxc -T cs_6_0 -E main -Fo guides.dxil guides.hlsl
 //
@@ -13,15 +13,15 @@
 #define MOTION (1u << 18)
 #define OBJECTS (1u << 19)
 #define MISS 65504.0
-#define LARP_SKY_HIT 64.0
-#define LARP_ROUGH_CUTOFF 0.48
-#define LARP_FADE_START 0.36
+#define BWCOMPAT_SKY_HIT 64.0
+#define BWCOMPAT_ROUGH_CUTOFF 0.48
+#define BWCOMPAT_FADE_START 0.36
 // Between these the engine itself goes from tracing every pixel to tracing none (its High quality; see TRACED_REACH in rr.rs).
-#define LARP_TRACED_CUTOFF 0.75
-#define LARP_TRACED_START 0.5
-#define LARP_MIN_HIT 0.12
-#define LARP_DEPTH_EDGE 0.04
-#define LARP_DEPTH_EDGE_MIN 0.08
+#define BWCOMPAT_TRACED_CUTOFF 0.75
+#define BWCOMPAT_TRACED_START 0.5
+#define BWCOMPAT_MIN_HIT 0.12
+#define BWCOMPAT_DEPTH_EDGE 0.04
+#define BWCOMPAT_DEPTH_EDGE_MIN 0.08
 #define SKIP_HIT (1u << 6)
 #define ROUGH_IN_NORMAL (1u << 7)
 #define FIREFLY_BIAS_FIX (1u << 8)
@@ -30,19 +30,19 @@
 #define UNTRACED (1u << 12)
 
 // How rough a surface may be to have its distance whole (x), and at all (y). Set at the start of `main`.
-static float2 larp_reach = float2(LARP_FADE_START, LARP_ROUGH_CUTOFF);
+static float2 bwcompat_reach = float2(BWCOMPAT_FADE_START, BWCOMPAT_ROUGH_CUTOFF);
 
-float larp_valid(float value, float fallback)
+float bwcompat_valid(float value, float fallback)
 {
     return isfinite(value) && value >= 0.0 ? value : fallback;
 }
 
-float3 larp_valid3(float3 v)
+float3 bwcompat_valid3(float3 v)
 {
-    return float3(larp_valid(v.x, 0.0), larp_valid(v.y, 0.0), larp_valid(v.z, 0.0));
+    return float3(bwcompat_valid(v.x, 0.0), bwcompat_valid(v.y, 0.0), bwcompat_valid(v.z, 0.0));
 }
 
-float larp_linear_depth(float d, bool inverted, float near_plane, float far_plane)
+float bwcompat_linear_depth(float d, bool inverted, float near_plane, float far_plane)
 {
     float rz = inverted ? d : 1.0 - d;
     if (!(rz > 1e-6) || !isfinite(rz))
@@ -51,18 +51,18 @@ float larp_linear_depth(float d, bool inverted, float near_plane, float far_plan
 }
 
 // The hit distance at `id` of a `size` scene of roughness `rough` (see `crate::rrdecode`).
-float larp_hit_distance(Texture2D<float> hit_tex, Texture2D<float> depth_tex, uint2 id, uint2 size, uint2 hit_size,
+float bwcompat_hit_distance(Texture2D<float> hit_tex, Texture2D<float> depth_tex, uint2 id, uint2 size, uint2 hit_size,
     float rough, bool has_hit, bool has_depth, bool inverted, float near_plane, float far_plane)
 {
-    float hit = LARP_SKY_HIT;
-    if (!has_hit || !(rough < larp_reach.y) || hit_size.x == 0u || hit_size.y == 0u)
+    float hit = BWCOMPAT_SKY_HIT;
+    if (!has_hit || !(rough < bwcompat_reach.y) || hit_size.x == 0u || hit_size.y == 0u)
         return hit;
     int2 hit_max = int2(int(hit_size.x) - 1, int(hit_size.y) - 1);
     int2 full_max = int2(int(size.x) - 1, int(size.y) - 1);
     float2 uv = (float2(id) + 0.5) / float2(size);
     int2 hc = clamp(int2(floor(uv * float2(hit_size))), int2(0, 0), hit_max);
-    float zc = has_depth ? larp_linear_depth(depth_tex[id], inverted, near_plane, far_plane) : 0.0;
-    float eps = zc > 0.0 ? max(zc * LARP_DEPTH_EDGE, LARP_DEPTH_EDGE_MIN) : 1e9;
+    float zc = has_depth ? bwcompat_linear_depth(depth_tex[id], inverted, near_plane, far_plane) : 0.0;
+    float eps = zc > 0.0 ? max(zc * BWCOMPAT_DEPTH_EDGE, BWCOMPAT_DEPTH_EDGE_MIN) : 1e9;
     float inv_sum = 0.0;
     float w_sum = 0.0;
     [unroll] for (int dy = -2; dy <= 2; ++dy)
@@ -78,26 +78,26 @@ float larp_hit_distance(Texture2D<float> hit_tex, Texture2D<float> depth_tex, ui
             if (has_depth && zc > 0.0 && (dx != 0 || dy != 0))
             {
                 int2 dq = clamp(int2(((2u * uint2(q) + 1u) * size - 1u) / (2u * hit_size)), int2(0, 0), full_max);
-                float zq = larp_linear_depth(depth_tex.Load(int3(dq, 0)), inverted, near_plane, far_plane);
+                float zq = bwcompat_linear_depth(depth_tex.Load(int3(dq, 0)), inverted, near_plane, far_plane);
                 if (zq <= 0.0 || abs(zq - zc) > eps)
                     continue;
             }
-            inv_sum += w / clamp(d, LARP_MIN_HIT, LARP_SKY_HIT);
+            inv_sum += w / clamp(d, BWCOMPAT_MIN_HIT, BWCOMPAT_SKY_HIT);
             w_sum += w;
         }
     }
     if (inv_sum > 0.0)
-        hit = lerp(LARP_SKY_HIT, clamp(w_sum / inv_sum, LARP_MIN_HIT, LARP_SKY_HIT),
-            saturate((larp_reach.y - rough) / (larp_reach.y - larp_reach.x)));
+        hit = lerp(BWCOMPAT_SKY_HIT, clamp(w_sum / inv_sum, BWCOMPAT_MIN_HIT, BWCOMPAT_SKY_HIT),
+            saturate((bwcompat_reach.y - rough) / (bwcompat_reach.y - bwcompat_reach.x)));
     return hit;
 }
 
-// `larp_hit_distance` of a scene with two texels to one of the snapshot each way (keep the two alike).
+// `bwcompat_hit_distance` of a scene with two texels to one of the snapshot each way (keep the two alike).
 // The texels it reads around the pixels of an 8x8 group are 8x8 in all: each thread reads one for the group.
-groupshared float2 larp_taps[64]; // the hit distance (0: does not count) and the linear depth there
-groupshared uint larp_glossy; // whether a pixel of the group takes them
+groupshared float2 bwcompat_taps[64]; // the hit distance (0: does not count) and the linear depth there
+groupshared uint bwcompat_glossy; // whether a pixel of the group takes them
 
-float2 larp_tap(Texture2D<float> hit_tex, Texture2D<float> depth_tex, int2 q, uint2 hit_size,
+float2 bwcompat_tap(Texture2D<float> hit_tex, Texture2D<float> depth_tex, int2 q, uint2 hit_size,
     bool has_depth, bool inverted, float near_plane, float far_plane)
 {
     q = clamp(q, int2(0, 0), int2(int(hit_size.x) - 1, int(hit_size.y) - 1));
@@ -105,37 +105,37 @@ float2 larp_tap(Texture2D<float> hit_tex, Texture2D<float> depth_tex, int2 q, ui
     float d = abs(raw);
     float z = 0.0;
     [branch] if (has_depth)
-        z = larp_linear_depth(depth_tex.Load(int3(2 * q, 0)), inverted, near_plane, far_plane);
+        z = bwcompat_linear_depth(depth_tex.Load(int3(2 * q, 0)), inverted, near_plane, far_plane);
     return float2(!isfinite(raw) || d <= 0.001 ? 0.0 : d, z);
 }
 
 // The hit distance of the pixel at `at` in its group, `zc` its linear depth.
-float larp_hit_shared(uint2 at, float zc, float rough, bool has_depth)
+float bwcompat_hit_shared(uint2 at, float zc, float rough, bool has_depth)
 {
-    float hit = LARP_SKY_HIT;
-    if (!(rough < larp_reach.y))
+    float hit = BWCOMPAT_SKY_HIT;
+    if (!(rough < bwcompat_reach.y))
         return hit;
     int2 hc = int2(at / 2u) + 2;
     bool edges = has_depth && zc > 0.0;
-    float eps = zc > 0.0 ? max(zc * LARP_DEPTH_EDGE, LARP_DEPTH_EDGE_MIN) : 1e9;
+    float eps = zc > 0.0 ? max(zc * BWCOMPAT_DEPTH_EDGE, BWCOMPAT_DEPTH_EDGE_MIN) : 1e9;
     float inv_sum = 0.0;
     float w_sum = 0.0;
     [unroll] for (int dy = -2; dy <= 2; ++dy)
     {
         [unroll] for (int dx = -2; dx <= 2; ++dx)
         {
-            float2 tap = larp_taps[(hc.y + dy) * 8 + hc.x + dx];
+            float2 tap = bwcompat_taps[(hc.y + dy) * 8 + hc.x + dx];
             bool centre = dx == 0 && dy == 0;
             float w = centre ? 3.0 : 1.0 / (1.0 + 0.5 * float(dx * dx + dy * dy));
             bool other = !centre && edges && (tap.y <= 0.0 || abs(tap.y - zc) > eps);
             w = tap.x == 0.0 || other ? 0.0 : w;
-            inv_sum += w / clamp(tap.x, LARP_MIN_HIT, LARP_SKY_HIT);
+            inv_sum += w / clamp(tap.x, BWCOMPAT_MIN_HIT, BWCOMPAT_SKY_HIT);
             w_sum += w;
         }
     }
     if (inv_sum > 0.0)
-        hit = lerp(LARP_SKY_HIT, clamp(w_sum / inv_sum, LARP_MIN_HIT, LARP_SKY_HIT),
-            saturate((larp_reach.y - rough) / (larp_reach.y - larp_reach.x)));
+        hit = lerp(BWCOMPAT_SKY_HIT, clamp(w_sum / inv_sum, BWCOMPAT_MIN_HIT, BWCOMPAT_SKY_HIT),
+            saturate((bwcompat_reach.y - rough) / (bwcompat_reach.y - bwcompat_reach.x)));
     return hit;
 }
 
@@ -239,7 +239,7 @@ float view_angle(uint2 pixel, float3 n) {
 void write_bias(uint2 pixel, float roughness) {
     float bias;
     if ((flags & 16u) != 0u) {
-        bias = saturate(larp_valid(reactive_in[pixel], 0.0));
+        bias = saturate(bwcompat_valid(reactive_in[pixel], 0.0));
     } else {
         float3 c = color_in[pixel].rgb;
         float3 safe = all(isfinite(c)) ? max(c, 0.0) : float3(0.0, 0.0, 0.0);
@@ -250,12 +250,12 @@ void write_bias(uint2 pixel, float roughness) {
         if ((flags & FIREFLY_BIAS_FIX) != 0u && roughness <= 1.0) {
             // With raw rays a smooth surface is as noisy: a spark that forgets the
             // frames before it glimmers, on paint more than anywhere.
-            bias *= (flags & RAW_RAYS) != 0u ? 0.0 : 1.0 - smoothstep(0.0, LARP_ROUGH_CUTOFF, roughness);
+            bias *= (flags & RAW_RAYS) != 0u ? 0.0 : 1.0 - smoothstep(0.0, BWCOMPAT_ROUGH_CUTOFF, roughness);
         }
     }
     // Real particle, glass and reactive weights always take precedence.
     if ((flags & 32u) != 0u) {
-        bias = max(bias, saturate(larp_valid(transparency_in[pixel], 0.0)));
+        bias = max(bias, saturate(bwcompat_valid(transparency_in[pixel], 0.0)));
     }
     reactive_out[pixel] = bias;
 }
@@ -457,11 +457,11 @@ float convert(uint3 id, out bool wet) {
         specular_out[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
         normals_out[id.xy] = float4(0.0, 0.0, 0.0, 0.0);
         if ((flags & SKIP_HIT) == 0u)
-            hit_out[id.xy] = (flags & SCENE_RAYS) != 0u ? MISS : LARP_SKY_HIT;
+            hit_out[id.xy] = (flags & SCENE_RAYS) != 0u ? MISS : BWCOMPAT_SKY_HIT;
         return 2.0;
     }
-    albedo = larp_valid3(albedo);
-    specular = larp_valid3(specular);
+    albedo = bwcompat_valid3(albedo);
+    specular = bwcompat_valid3(specular);
     bool normal_ok = all(isfinite(normal_texel)) && !any(normal_texel < 0.0);
     float3 n = oct24(normal_texel.gba);
     float length_squared = dot(n, n);
@@ -491,7 +491,7 @@ float convert(uint3 id, out bool wet) {
     // The BRDF fit overshoots unity on a smooth white mirror at normal
     // incidence. These are reflectances, unlike the HDR radiance in color_in.
     albedo_out[id.xy] = float4(saturate(albedo), 1.0);
-    specular_out[id.xy] = float4(saturate(larp_valid3(specular)), 1.0);
+    specular_out[id.xy] = float4(saturate(bwcompat_valid3(specular)), 1.0);
     normals_out[id.xy] = float4(n, roughness);
     [branch] if ((flags & SCENE_RAYS) != 0u)
         hit_out[id.xy] = resolved(hit_in, scene_grid[uint2(0,0)], id.xy);
@@ -513,7 +513,7 @@ void main(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 at : S
         return;
     }
     if ((flags & TRACED_REACH) != 0u)
-        larp_reach = float2(LARP_TRACED_START, LARP_TRACED_CUTOFF);
+        bwcompat_reach = float2(BWCOMPAT_TRACED_START, BWCOMPAT_TRACED_CUTOFF);
     float rough = 2.0;
     if (id.x < width && id.y < height) {
         bool wet;
@@ -535,25 +535,25 @@ void main(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint3 at : S
     float hit;
     [branch] if ((flags & 1024u) != 0u) {
         if (index == 0u) {
-            larp_glossy = 0u;
+            bwcompat_glossy = 0u;
         }
         GroupMemoryBarrierWithGroupSync();
-        if (rough < larp_reach.y) {
-            InterlockedOr(larp_glossy, 1u);
+        if (rough < bwcompat_reach.y) {
+            InterlockedOr(bwcompat_glossy, 1u);
         }
         GroupMemoryBarrierWithGroupSync();
-        [branch] if (larp_glossy != 0u) {
-            larp_taps[index] = larp_tap(hit_in, depth_in, int2(group.xy * 4u + at.xy) - 2, uint2(hit_width, hit_height),
+        [branch] if (bwcompat_glossy != 0u) {
+            bwcompat_taps[index] = bwcompat_tap(hit_in, depth_in, int2(group.xy * 4u + at.xy) - 2, uint2(hit_width, hit_height),
                 has_depth, inverted, near_plane, far_plane);
         }
         GroupMemoryBarrierWithGroupSync();
         float zc = 0.0;
-        [branch] if (has_depth && rough < larp_reach.y) {
-            zc = larp_linear_depth(depth_in[id.xy], inverted, near_plane, far_plane);
+        [branch] if (has_depth && rough < bwcompat_reach.y) {
+            zc = bwcompat_linear_depth(depth_in[id.xy], inverted, near_plane, far_plane);
         }
-        hit = larp_hit_shared(at.xy, zc, rough, has_depth);
+        hit = bwcompat_hit_shared(at.xy, zc, rough, has_depth);
     } else {
-        hit = larp_hit_distance(hit_in, depth_in, id.xy, uint2(width, height), uint2(hit_width, hit_height),
+        hit = bwcompat_hit_distance(hit_in, depth_in, id.xy, uint2(width, height), uint2(hit_width, hit_height),
             rough, (flags & 1u) != 0u, has_depth, inverted, near_plane, far_plane);
     }
     if (rough <= 1.0) {

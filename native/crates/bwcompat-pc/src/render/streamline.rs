@@ -1,5 +1,5 @@
 //! NVIDIA's Streamline (`sl.interposer.dll` and its plugins): DLSS's pictures between the engine's, which it makes, shows and paces by itself, and Reflex,
-//! which its frame generation wants to have through it too. From Blackwall Compatibility's `crates/larp-gpu/src/streamline.rs`, `slfg.rs` and `dlssfg.rs`
+//! which its frame generation wants to have through it too. From Blackwall Compatibility's `crates/bwcompat-gpu/src/streamline.rs`, `slfg.rs` and `dlssfg.rs`
 //! (GPL-3.0-or-later). The files are the player's: this program brings none.
 //!
 //! It is set up once ([`init`]), before NGX is and before the window has buffers, where its files are and the card, the driver and Windows have DLSS's
@@ -12,19 +12,19 @@
 //! camera ([`set_constants`]); the depth, the movements and the picture without the interface ([`tag`]), kept through the present; how
 //! many pictures are to be made ([`dlssg`]). Behind the present it says what came of it ([`dlssg_state`]).
 //!
-//! The files are looked for in the folder `LARP_STREAMLINE_DIR` names; in `streamline` beside the program, and beside the folder of the program (the
+//! The files are looked for in the folder `BWCOMPAT_STREAMLINE_DIR` names; in `streamline` beside the program, and beside the folder of the program (the
 //! launcher keeps this one in a folder of its own, below the one Streamline's lies in); and where `darner get-dlss` puts them. It sets NGX up with the
 //! folders it is given, and NGX looks for its models in no others from then on: it gets those of [`super::nvidia_files`] too, behind its own.
 //!
-//! * `LARP_NATIVE_STREAMLINE=0`: there is nothing of this.
-//! * `LARP_SL_ON_DEMAND=1`: the window's buffers are Streamline's only while DLSS's pictures are asked for ([`takes_window`]).
-//! * `LARP_SL_VALID_UNTIL_PRESENT=0`: have Streamline copy the textures when tagged.
-//! * `LARP_SL_BUFFERS`: how many those are, 2 to 8 (without it 2 on an RTX 50 and 3 on all others: [`buffers_for`]).
-//! * `LARP_SL_REFLEX_MARKERS_OPT=1`: the driver goes by the markers too while nothing is generated.
-//! * `LARP_PC_FG_SAFE_RESUME=0`: use the old delay after an interruption. Failed constants or tags always disable generation.
-//! * `LARP_PC_SL_PRESENT_OPT=0`: a single long frame turns DLSS's pictures off for three presents, as any other interruption does.
-//! * `LARP_FG_ONLY_GENERATED=1`: the engine's own pictures are not shown, to look at the others.
-//! Dynamic Streamline lookup (LARP_PC_STREAMLINE_IAT=0 for direct lookup) adapted from Ememas07/bwcompat (GPL-3.0-or-later).
+//! * `BWCOMPAT_NATIVE_STREAMLINE=0`: there is nothing of this.
+//! * `BWCOMPAT_SL_ON_DEMAND=1`: the window's buffers are Streamline's only while DLSS's pictures are asked for ([`takes_window`]).
+//! * `BWCOMPAT_SL_VALID_UNTIL_PRESENT=0`: have Streamline copy the textures when tagged.
+//! * `BWCOMPAT_SL_BUFFERS`: how many those are, 2 to 8 (without it 2 on an RTX 50 and 3 on all others: [`buffers_for`]).
+//! * `BWCOMPAT_SL_REFLEX_MARKERS_OPT=1`: the driver goes by the markers too while nothing is generated.
+//! * `BWCOMPAT_PC_FG_SAFE_RESUME=0`: use the old delay after an interruption. Failed constants or tags always disable generation.
+//! * `BWCOMPAT_PC_SL_PRESENT_OPT=0`: a single long frame turns DLSS's pictures off for three presents, as any other interruption does.
+//! * `BWCOMPAT_FG_ONLY_GENERATED=1`: the engine's own pictures are not shown, to look at the others.
+//! Dynamic Streamline lookup (BWCOMPAT_PC_STREAMLINE_IAT=0 for direct lookup) adapted from Ememas07/bwcompat (GPL-3.0-or-later).
 use std::collections::VecDeque;
 use std::ffi::{CStr, OsStr, c_char, c_void};
 use std::path::{Path, PathBuf};
@@ -80,7 +80,7 @@ const VALID_UNTIL_PRESENT: u32 = 1;
 
 fn lifecycle() -> u32 {
     static LIFE: OnceLock<u32> = OnceLock::new();
-    *LIFE.get_or_init(|| if says("LARP_SL_VALID_UNTIL_PRESENT") { VALID_UNTIL_PRESENT } else { ONLY_VALID_NOW })
+    *LIFE.get_or_init(|| if says("BWCOMPAT_SL_VALID_UNTIL_PRESENT") { VALID_UNTIL_PRESENT } else { ONLY_VALID_NOW })
 }
 
 /// `DLSSGFlags`.
@@ -455,13 +455,13 @@ static SETTLED: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn safe_resume() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_FG_SAFE_RESUME"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_FG_SAFE_RESUME"))
 }
 
 /// A single long frame of a world that goes on leaves DLSS's pictures on: it is only told that nothing comes before it.
 pub(super) fn rides_stalls() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_SL_PRESENT_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_SL_PRESENT_OPT"))
 }
 
 /// The first complete frames, once per process even if the swap chain is recreated.
@@ -545,7 +545,7 @@ const fn stands_still(too_often: bool, name: bool, unlocked: bool) -> bool {
     too_often && !name && !unlocked
 }
 
-/// `LARP_FG_BACKEND` names it.
+/// `BWCOMPAT_FG_BACKEND` names it.
 fn by_name(backend: Option<&str>) -> bool {
     matches!(backend.unwrap_or_default().trim().to_ascii_lowercase().as_str(), "streamline" | "sl")
 }
@@ -581,11 +581,11 @@ pub(crate) fn active() -> bool {
 /// Sets it up for the renderer's device: before NGX is, and before the window has buffers.
 pub(super) fn init(device: &ID3D12Device) {
     let found = API.get_or_init(|| {
-        if !says("LARP_NATIVE_STREAMLINE") {
-            return Err("LARP_NATIVE_STREAMLINE turns it off".into());
+        if !says("BWCOMPAT_NATIVE_STREAMLINE") {
+            return Err("BWCOMPAT_NATIVE_STREAMLINE turns it off".into());
         }
         let unfinished = TRIES.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|(_, t)| t.too_many());
-        let backend = std::env::var("LARP_FG_BACKEND").ok();
+        let backend = std::env::var("BWCOMPAT_FG_BACKEND").ok();
         NAMED.store(by_name(backend.as_deref()), Relaxed);
         if let Some(why) = stays_out(backend.as_deref(), unfinished) {
             return Err(why.into());
@@ -593,7 +593,7 @@ pub(super) fn init(device: &ID3D12Device) {
         load(device).inspect_err(|_| tries(|t| t.starts = 0))
     });
     match found {
-        Ok(_) if on_demand() => tracing::info!("Streamline: ready; DLSS's generated pictures and Reflex go through it, the window only while those are asked for (LARP_SL_ON_DEMAND)"),
+        Ok(_) if on_demand() => tracing::info!("Streamline: ready; DLSS's generated pictures and Reflex go through it, the window only while those are asked for (BWCOMPAT_SL_ON_DEMAND)"),
         Ok(_) => tracing::info!("Streamline: ready; DLSS's generated pictures, Reflex and the window go through it"),
         Err(why) => tracing::info!("Streamline: not set up ({why}); DLSS's generated pictures are made through NGX, and Reflex is the driver's own"),
     }
@@ -607,11 +607,11 @@ pub(super) fn leave(why: &str) {
     }
 }
 
-/// `LARP_SL_ON_DEMAND=1`. With nothing generated each picture still goes into a texture of Streamline's first and from there, in a queue of its own that
+/// `BWCOMPAT_SL_ON_DEMAND=1`. With nothing generated each picture still goes into a texture of Streamline's first and from there, in a queue of its own that
 /// ours is held in step with, to the screen (DLSS-G's guide, 18, has the window's buffers made anew at each change for that).
 fn on_demand() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::screen::on("LARP_SL_ON_DEMAND"))
+    *ON.get_or_init(|| super::screen::on("BWCOMPAT_SL_ON_DEMAND"))
 }
 
 /// Whether the window's buffers are to be its own. `asked`: DLSS's pictures are asked for.
@@ -637,7 +637,7 @@ pub(super) fn window_is(its: bool) {
 /// How many buffers a window of its own has.
 pub(super) fn buffers() -> u32 {
     static COUNT: OnceLock<u32> = OnceLock::new();
-    *COUNT.get_or_init(|| buffers_for(std::env::var("LARP_SL_BUFFERS").ok().as_deref(), super::figures::card_name().as_deref()))
+    *COUNT.get_or_init(|| buffers_for(std::env::var("BWCOMPAT_SL_BUFFERS").ok().as_deref(), super::figures::card_name().as_deref()))
 }
 
 /// With two an RTX 50's flip metering engages. Every other card has three: with two Streamline still reads the one it has got from us two frames ago, to
@@ -655,7 +655,7 @@ fn buffers_for(said: Option<&str>, card: Option<&str>) -> u32 {
 /// See [`SHOW_ONLY_GENERATED`].
 pub(super) fn only_generated() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::screen::on("LARP_FG_ONLY_GENERATED"))
+    *ON.get_or_init(|| super::screen::on("BWCOMPAT_FG_ONLY_GENERATED"))
 }
 
 // ---- Setting it up --------------------------------------------------------------------------------------------------------------------------
@@ -673,7 +673,7 @@ fn places(named: Option<PathBuf>, program: Option<&Path>, home: Option<PathBuf>)
 fn folder() -> Result<PathBuf, String> {
     let of = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let program = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
-    let all = places(of("LARP_STREAMLINE_DIR"), program.as_deref(), of("BWCOMPAT_HOME"));
+    let all = places(of("BWCOMPAT_STREAMLINE_DIR"), program.as_deref(), of("BWCOMPAT_HOME"));
     let found = all.iter().find(|f| f.join(LIBRARY).is_file()).ok_or_else(|| format!("no {LIBRARY} in any of {all:?}"))?;
     std::path::absolute(found).map_err(|e| format!("{}: {e}", found.display()))
 }
@@ -760,12 +760,12 @@ pub(super) type GetProcAddressFn = unsafe extern "system" fn(windows_sys::Win32:
 // MFG Unlocker Dynamic hooks the main program's GetProcAddress, not the DLL's.
 // Use the existing reader of the original imports. The replacement import
 // directory in .pcdata can lie above a classic mod's reduced SizeOfImage.
-fn loader_slot(imports: &[larp_pe::ImportModule], size: u32) -> Option<u32> {
+fn loader_slot(imports: &[bwcompat_pe::ImportModule], size: u32) -> Option<u32> {
     imports.iter().filter(|module| {
         let dll = module.dll.to_ascii_lowercase();
         dll == "kernel32.dll" || dll.starts_with("api-ms-win-core-libraryloader-")
     }).flat_map(|module| &module.entries).find_map(|entry| {
-        let larp_pe::ImportSymbol::Name { name, .. } = &entry.symbol else { return None };
+        let bwcompat_pe::ImportSymbol::Name { name, .. } = &entry.symbol else { return None };
         let slot = entry.iat_slot_rva;
         (name == "GetProcAddress" && slot != 0 && slot.checked_add(size_of::<usize>() as u32)? <= size).then_some(slot)
     })
@@ -801,7 +801,7 @@ fn main_exe_get_proc_address() -> Option<GetProcAddressFn> {
 /// slot, and directly otherwise. Without it an unlocker does not see the models that are asked for. (From Ememas07/bwcompat #74, GPL-3.0-or-later.)
 pub(super) fn lookup() -> GetProcAddressFn {
     use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
-    let hooked = (super::unlock::loaded() && says("LARP_PC_STREAMLINE_IAT")).then(main_exe_get_proc_address).flatten();
+    let hooked = (super::unlock::loaded() && says("BWCOMPAT_PC_STREAMLINE_IAT")).then(main_exe_get_proc_address).flatten();
     hooked.unwrap_or(GetProcAddress)
 }
 
@@ -825,7 +825,7 @@ fn load(device: &ID3D12Device) -> Result<Api, String> {
         return Err(format!("{}: {}", library.display(), std::io::Error::last_os_error()));
     }
     let mut get_proc_address: GetProcAddressFn = GetProcAddress;
-    if says("LARP_PC_STREAMLINE_IAT") {
+    if says("BWCOMPAT_PC_STREAMLINE_IAT") {
         if let Some(lookup) = main_exe_get_proc_address() {
             let hooked = !std::ptr::fn_addr_eq(lookup, get_proc_address);
             tracing::info!(hooked, "Streamline: resolving exports through the main executable's GetProcAddress IAT");
@@ -1000,14 +1000,14 @@ fn parse_markers_opt(value: Option<&str>) -> bool {
     value.is_some_and(|v| ["1", "on", "true"].iter().any(|on| v.trim().eq_ignore_ascii_case(on)))
 }
 
-/// `LARP_SL_REFLEX_MARKERS_OPT`. (Off, as the library has it by itself. With it the driver follows the engine's ticks, and pictures between the engine's
+/// `BWCOMPAT_SL_REFLEX_MARKERS_OPT`. (Off, as the library has it by itself. With it the driver follows the engine's ticks, and pictures between the engine's
 /// were held with those: never with generated ones. After VODKA v0.8.0 #4108, GPL-3.0-or-later.)
 fn markers_to_optimize() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_markers_opt(std::env::var("LARP_SL_REFLEX_MARKERS_OPT").ok().as_deref()))
+    *ON.get_or_init(|| parse_markers_opt(std::env::var("BWCOMPAT_SL_REFLEX_MARKERS_OPT").ok().as_deref()))
 }
 
-/// `limits`: what `LARP_REFLEX_FRAME_LIMIT` says; `fg`: DLSS makes pictures between the engine's.
+/// `limits`: what `BWCOMPAT_REFLEX_FRAME_LIMIT` says; `fg`: DLSS makes pictures between the engine's.
 fn reflex_options(mode: u32, interval_us: u32, limits: Option<&str>, fg: bool, markers_opt: bool) -> ReflexOptions {
     ReflexOptions {
         base: Base::new(Guid(0xf03af81a, 0x6d0b, 0x4902, [0xa6, 0x51, 0xc4, 0x96, 0x5e, 0x21, 0x54, 0x34]), 1),
@@ -1023,7 +1023,7 @@ fn reflex_options(mode: u32, interval_us: u32, limits: Option<&str>, fg: bool, m
 /// generated ones there is to be none ([`super::reflex`] gives none by itself). Whether it took them.
 pub(super) fn reflex_mode_with_limit(mode: u32, interval_us: u32, fg: bool) -> bool {
     let Some(api) = api() else { return false };
-    let limits = std::env::var("LARP_REFLEX_FRAME_LIMIT").ok();
+    let limits = std::env::var("BWCOMPAT_REFLEX_FRAME_LIMIT").ok();
     let options = reflex_options(mode, interval_us, limits.as_deref(), fg, markers_to_optimize());
     // SAFETY: a filled structure that lives for the call.
     let result = unsafe { (api.reflex_set_options)(&options) };
@@ -1056,10 +1056,10 @@ fn viewport() -> Viewport {
     Viewport { base: Base::new(Guid(0x171b6435, 0x9b3c, 0x4fc8, [0x99, 0x94, 0xfb, 0xe5, 0x25, 0x69, 0xaa, 0xa4]), 1), value: 0 }
 }
 
-/// `LARP_FG_DEPTH_SEPARATION`: how much farther one thing has to be than another to be told from it.
+/// `BWCOMPAT_FG_DEPTH_SEPARATION`: how much farther one thing has to be than another to be told from it.
 fn depth_separation() -> f32 {
     static SAID: OnceLock<f32> = OnceLock::new();
-    let said = || std::env::var("LARP_FG_DEPTH_SEPARATION").ok()?.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0);
+    let said = || std::env::var("BWCOMPAT_FG_DEPTH_SEPARATION").ok()?.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0);
     *SAID.get_or_init(|| said().unwrap_or(DEPTH_SEPARATION))
 }
 
@@ -1079,7 +1079,7 @@ impl Constants {
         all
     }
 
-    /// `projection`: `LARP_FG_CAMERA=projection`, by which the camera stands nowhere and never moves.
+    /// `projection`: `BWCOMPAT_FG_CAMERA=projection`, by which the camera stands nowhere and never moves.
     fn with(said: &Said, view: &View, earlier: Option<&View>, projection: bool, separation: f32) -> Constants {
         // No camera delta on reset, even with a large world-space translation.
         let (to_before, from_before) = match earlier {
@@ -1290,7 +1290,7 @@ static UI_REJECTED: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn wants_coverage() -> bool {
     static REQUESTED: OnceLock<bool> = OnceLock::new();
-    *REQUESTED.get_or_init(|| super::screen::on("LARP_FG_UI_ALPHA")) && !UI_REJECTED.load(Relaxed)
+    *REQUESTED.get_or_init(|| super::screen::on("BWCOMPAT_FG_UI_ALPHA")) && !UI_REJECTED.load(Relaxed)
 }
 
 pub(super) fn skip_coverage(why: &str) {
@@ -1600,7 +1600,7 @@ mod tests {
 
     #[test]
     fn tags_use_the_sdk_lifetime_selected_for_this_run() {
-        assert_eq!(lifecycle(), if says("LARP_SL_VALID_UNTIL_PRESENT") { 1 } else { 0 });
+        assert_eq!(lifecycle(), if says("BWCOMPAT_SL_VALID_UNTIL_PRESENT") { 1 } else { 0 });
     }
 
     #[test]
@@ -1980,7 +1980,7 @@ mod tests {
 
     #[test]
     fn only_a_named_loader_import_with_a_complete_slot_can_route_streamline() {
-        use larp_pe::{ImportEntry, ImportModule, ImportSymbol};
+        use bwcompat_pe::{ImportEntry, ImportModule, ImportSymbol};
         let find = |dll: &str, name: &str, slot| {
             let entries = vec![
                 ImportEntry { symbol: ImportSymbol::Ordinal(1), iat_slot_rva: 16 },

@@ -2,7 +2,7 @@
 // The sun's shadow for DLSS Ray Reconstruction: one ray at each pixel of the listed tiles, lit or dark, nothing else. The
 // raw versions of the game's three trace programs (ffd9788ba9fec033 half rate, 693d1d787d4a22eb quarter, 7ec122fc9eedf367
 // eighth), which define SUN_PARTS (1, 2 or 4) and include this, and run in place of those while Ray Reconstruction upscales
-// (crates/larp-gpu/src/raw_shadows.rs). The game's own programs, translated, remain in shaders/replace: the half rate one
+// (crates/bwcompat-gpu/src/raw_shadows.rs). The game's own programs, translated, remain in shaders/replace: the half rate one
 // is 40,000 lines with three copies of the pixel's set-up; here that is sun_surface.hlsli, once.
 //
 // Each group of 32 lanes is a block of 8 x 8 pixels of a listed tile of 16 x 16, as the game's program has them: lane L

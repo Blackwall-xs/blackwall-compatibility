@@ -7,7 +7,7 @@
 //! sends the pad the motor speeds the title last asked for. How the pads read
 //! here go together with XInput's is [`crate::joined`]'s.
 //!
-//! Unset, `LARP_DS_TRIGGERS` defaults to on when a PlayStation controller is
+//! Unset, `BWCOMPAT_DS_TRIGGERS` defaults to on when a PlayStation controller is
 //! detected (forwarding the title's PS5 adaptive-trigger effects, light bar, R2
 //! vehicle notch and PS5 rumble curve); set `0` to turn them off.
 //!
@@ -107,7 +107,7 @@ pub(super) mod title_presets {
     }
 }
 
-/// `LARP_DS_TRIGGERS` parsed setting (whitespace-trimmed).
+/// `BWCOMPAT_DS_TRIGGERS` parsed setting (whitespace-trimmed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TriggerSetting {
     Off,
@@ -147,7 +147,7 @@ fn parse_trigger_setting(raw: Option<&str>) -> TriggerSetting {
 
 fn trigger_setting() -> TriggerSetting {
     static SETTING: std::sync::LazyLock<TriggerSetting> = std::sync::LazyLock::new(|| {
-        parse_trigger_setting(std::env::var("LARP_DS_TRIGGERS").ok().as_deref())
+        parse_trigger_setting(std::env::var("BWCOMPAT_DS_TRIGGERS").ok().as_deref())
     });
     *SETTING
 }
@@ -180,8 +180,8 @@ static RELEASING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 
 /// Whether the startup trigger/notch/rumble hooks should be placed (active
 /// immediately if a pad is present or forced on, otherwise in standby until a
-/// PlayStation pad connects). `false` when `LARP_DS_TRIGGERS=0`, or in auto
-/// mode when `LARP_DUALSENSE=0`.
+/// PlayStation pad connects). `false` when `BWCOMPAT_DS_TRIGGERS=0`, or in auto
+/// mode when `BWCOMPAT_DUALSENSE=0`.
 pub(super) fn hooks_enabled() -> bool {
     match trigger_setting() {
         TriggerSetting::Off => false,
@@ -190,11 +190,11 @@ pub(super) fn hooks_enabled() -> bool {
     }
 }
 
-/// `LARP_DS_TRIGGERS=0`: disable adaptive triggers, title light bar, R2 notch and PS5 rumble curve.
-/// `LARP_DS_TRIGGERS=1`: forward the title's DualSense effects & trigger rumble (default when a PlayStation controller is
+/// `BWCOMPAT_DS_TRIGGERS=0`: disable adaptive triggers, title light bar, R2 notch and PS5 rumble curve.
+/// `BWCOMPAT_DS_TRIGGERS=1`: forward the title's DualSense effects & trigger rumble (default when a PlayStation controller is
 /// connected, including pads connected after launch).
-/// `LARP_DS_TRIGGERS=2`: fixed strong feedback test on both triggers.
-/// `LARP_DS_TRIGGERS=3`: the title's PlayStation preset demo (left = brake curve, right = rifle break).
+/// `BWCOMPAT_DS_TRIGGERS=2`: fixed strong feedback test on both triggers.
+/// `BWCOMPAT_DS_TRIGGERS=3`: the title's PlayStation preset demo (left = brake curve, right = rifle break).
 pub(super) fn enabled() -> bool {
     use std::sync::atomic::Ordering;
     match trigger_setting() {
@@ -206,8 +206,8 @@ pub(super) fn enabled() -> bool {
 
 fn sync_active_hooks() {
     let active = enabled();
-    larp_loader::vehicle_notch::set_active(active);
-    larp_loader::ps5_rumble::set_active(active);
+    bwcompat_loader::vehicle_notch::set_active(active);
+    bwcompat_loader::ps5_rumble::set_active(active);
 }
 
 pub(super) fn clear_triggers() {
@@ -221,7 +221,7 @@ fn clear_effects() {
     xbox_led::title(None);
 }
 
-/// The light bar's colour from now on, in the words of `LARP_DS_LIGHTBAR`; any other word (`dynamic`): the game's own.
+/// The light bar's colour from now on, in the words of `BWCOMPAT_DS_LIGHTBAR`; any other word (`dynamic`): the game's own.
 pub fn set_lightbar(word: &str) {
     xbox_led::set_live(true, Some(word));
 }
@@ -345,12 +345,12 @@ pub enum TriggerRow {
 
 /// The strengths as they are now, by [`TriggerRow`]: an [`Intensity`] and one, or nought for "as both".
 static STRENGTHS: std::sync::LazyLock<[std::sync::atomic::AtomicU8; 3]> = std::sync::LazyLock::new(|| {
-    let word = |name, words: &[&'static str]| strength_of(larp_core::switch::word(name, words));
+    let word = |name, words: &[&'static str]| strength_of(bwcompat_core::switch::word(name, words));
     const SIDE: &[&str] = &["same", "strong", "medium", "weak", "off"];
     [
-        word("LARP_DS_TRIGGER_STRENGTH", &SIDE[1..]).max(1),
-        word("LARP_DS_TRIGGER_STRENGTH_LEFT", SIDE),
-        word("LARP_DS_TRIGGER_STRENGTH_RIGHT", SIDE),
+        word("BWCOMPAT_DS_TRIGGER_STRENGTH", &SIDE[1..]).max(1),
+        word("BWCOMPAT_DS_TRIGGER_STRENGTH_LEFT", SIDE),
+        word("BWCOMPAT_DS_TRIGGER_STRENGTH_RIGHT", SIDE),
     ]
     .map(std::sync::atomic::AtomicU8::new)
 });
@@ -360,7 +360,7 @@ fn strength_of(word: Option<&str>) -> u8 {
 }
 
 /// How strong a DualSense's trigger effects are from now on: `strong`, `medium`, `weak`, `off`, and `same` (as both) for one of them. At the
-/// start `LARP_DS_TRIGGER_STRENGTH`, `_LEFT` (L2) and `_RIGHT` (R2) say so.
+/// start `BWCOMPAT_DS_TRIGGER_STRENGTH`, `_LEFT` (L2) and `_RIGHT` (R2) say so.
 pub fn set_trigger_strength(row: TriggerRow, word: &str) {
     let strength = strength_of(Some(word));
     let strength = if row == TriggerRow::Both { strength.max(1) } else { strength };
@@ -387,7 +387,7 @@ pub(super) fn triggers() -> Triggers {
     {
         return Triggers::default();
     }
-    // Debug sanity modes (`LARP_DS_TRIGGERS=2` test, `3` demo) bypass intensity
+    // Debug sanity modes (`BWCOMPAT_DS_TRIGGERS=2` test, `3` demo) bypass intensity
     // scaling so hardware checks stay deterministic even when strength is Off.
     match trigger_setting() {
         TriggerSetting::Test => return test_effect(),
@@ -446,7 +446,7 @@ pub(super) const LIGHTBAR_DEFAULT: [u8; 3] = [0, 0, 0x40];
 
 /// Points the title's pad apply at [`apply_hook`], which forwards the effects
 /// it builds and then runs the original, and installs the PS5 R2 vehicle notch
-/// and rumble curve (ported from larpcity/larp #1525/#1380/#1672). Placed unless `LARP_DS_TRIGGERS=0` (or `LARP_DUALSENSE=0`
+/// and rumble curve (ported from upstream #1525/#1380/#1672). Placed unless `BWCOMPAT_DS_TRIGGERS=0` (or `BWCOMPAT_DUALSENSE=0`
 /// in auto mode), and only when the slot still holds the expected function.
 /// Hooks activate automatically when a PlayStation pad is present at startup or
 /// connects later, leaving Xbox controllers untouched while none is connected.
@@ -459,7 +459,7 @@ pub(super) unsafe fn install_hook(base: usize, size: usize) {
     CONNECTED_NOW.store(present(), Ordering::Release);
     CONNECTED_DUALSENSE.store(dualsense_present(), Ordering::Release);
     if !hooks_enabled() && !xbox_led::enabled() {
-        tracing::debug!("adaptive triggers: disabled (LARP_DS_TRIGGERS=0 or LARP_DUALSENSE=0)");
+        tracing::debug!("adaptive triggers: disabled (BWCOMPAT_DS_TRIGGERS=0 or BWCOMPAT_DUALSENSE=0)");
         return;
     }
     let active = enabled();
@@ -467,7 +467,7 @@ pub(super) unsafe fn install_hook(base: usize, size: usize) {
     let ours = apply_hook as *const () as usize;
     ORIGINAL.store(original, Ordering::Release);
     // SAFETY: the slot is in the mapped image's read-only data; the original is known before it is replaced.
-    let placed = unsafe { larp_loader::patch(base + APPLY_SLOT_RVA, &original.to_le_bytes(), &ours.to_le_bytes()) };
+    let placed = unsafe { bwcompat_loader::patch(base + APPLY_SLOT_RVA, &original.to_le_bytes(), &ours.to_le_bytes()) };
     if let Err(error) = placed {
         tracing::warn!(%error, "adaptive triggers: none, the pad apply slot is not as expected");
         return;
@@ -479,14 +479,14 @@ pub(super) unsafe fn install_hook(base: usize, size: usize) {
         tracing::info!("adaptive triggers: forwarding the title's DualSense effects");
     } else {
         tracing::info!(
-            "adaptive triggers: hooks ready in standby (will activate automatically when a PlayStation pad connects; LARP_DS_TRIGGERS=0 disables)"
+            "adaptive triggers: hooks ready in standby (will activate automatically when a PlayStation pad connects; BWCOMPAT_DS_TRIGGERS=0 disables)"
         );
     }
     // SAFETY: `base` is the mapped title image (`size` bytes) and title
     // code is not running yet.
     unsafe {
-        larp_loader::vehicle_notch::install(base, size, env_flag("LARP_PAD_EFFECTS_LOG"), active);
-        larp_loader::ps5_rumble::install(base, size, active);
+        bwcompat_loader::vehicle_notch::install(base, size, env_flag("BWCOMPAT_PAD_EFFECTS_LOG"), active);
+        bwcompat_loader::ps5_rumble::install(base, size, active);
     }
 }
 
@@ -499,7 +499,7 @@ unsafe extern "system" fn apply_hook(
     use std::sync::atomic::Ordering;
     let triggers_active = enabled();
     if triggers_active {
-        larp_loader::vehicle_notch::set_pad(pad as usize);
+        bwcompat_loader::vehicle_notch::set_pad(pad as usize);
     }
     let original = ORIGINAL.load(Ordering::Acquire);
     if original == 0 {
@@ -1006,8 +1006,8 @@ pub(super) fn audio_path(speaker_live: bool, headphones: bool) -> AudioPath {
 
 /// Whether a DualSense (USB or Bluetooth) should receive an explicit audio-path output report.
 /// Starts with `sent = None` so the first report always sets the controller's hardware
-/// audio path (forcing `AudioPath::Jack` when `LARP_DS_SPEAKER=0`, even if a previous
-/// session left the pad routed to its internal speaker — larp-more-better #163).
+/// audio path (forcing `AudioPath::Jack` when `BWCOMPAT_DS_SPEAKER=0`, even if a previous
+/// session left the pad routed to its internal speaker — upstream #163).
 pub(super) fn should_send_audio_path(
     dualsense: bool,
     sent: Option<AudioPath>,
@@ -1159,13 +1159,13 @@ fn parse_dualsense_mode(raw: Option<&str>) -> Mode {
     Mode::Auto
 }
 
-/// `LARP_DUALSENSE`, named before the DualShock 4 was read and kept for
+/// `BWCOMPAT_DUALSENSE`, named before the DualShock 4 was read and kept for
 /// both: 0 disables HID, 1 combines it with host pads, native prefers
 /// reporting HID pads exclusively. Auto allows HID beside idle host pads
 /// and defers to nearby host button and trigger changes.
 pub(super) fn mode() -> Mode {
     static MODE: std::sync::LazyLock<Mode> = std::sync::LazyLock::new(|| {
-        parse_dualsense_mode(std::env::var("LARP_DUALSENSE").ok().as_deref())
+        parse_dualsense_mode(std::env::var("BWCOMPAT_DUALSENSE").ok().as_deref())
     });
     *MODE
 }
@@ -1182,8 +1182,8 @@ pub(super) fn dualsense_connected() -> bool {
 
 /// Whether a PlayStation pad (DualSense, DualSense Edge or DualShock 4) is
 /// connected, read from the HID device paths alone, without opening one:
-/// the prompts begin as PlayStation's when it is (unless `LARP_PROMPTS=xbox`).
-/// None with `LARP_DUALSENSE=0`, which reads no PlayStation pad.
+/// the prompts begin as PlayStation's when it is (unless `BWCOMPAT_PROMPTS=xbox`).
+/// None with `BWCOMPAT_DUALSENSE=0`, which reads no PlayStation pad.
 pub(super) fn present() -> bool {
     mode() != Mode::Off && hid_paths().iter().any(|path| in_path(&String::from_utf16_lossy(path)).is_some())
 }
@@ -1594,7 +1594,7 @@ mod host {
             ) -> HANDLE;
         }
         const DUPLEX: u32 = 3;
-        let name = format!(r"\\.\pipe\larp-pad-output-{}", std::process::id());
+        let name = format!(r"\\.\pipe\bwcompat-pad-output-{}", std::process::id());
         let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
         // SAFETY: a NUL-terminated name, no security attributes; no buffers,
         // so a write is under way until the far end reads it.
@@ -3296,7 +3296,7 @@ mod tests {
         use std::time::{Duration, Instant};
         // The setting is read once, and nothing else has asked yet.
         // SAFETY: this test runs by itself; no other thread reads the environment.
-        unsafe { std::env::set_var("LARP_DS_TRIGGERS", "2") };
+        unsafe { std::env::set_var("BWCOMPAT_DS_TRIGGERS", "2") };
         let found = Instant::now();
         while pads().is_empty() && found.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(100));
@@ -3418,7 +3418,7 @@ mod tests {
     }
 
     /// With a pad connected: rumbles each PlayStation pad for a second, then
-    /// prints every change of state for `LARP_PAD_SECONDS` (default 20).
+    /// prints every change of state for `BWCOMPAT_PAD_SECONDS` (default 20).
     #[test]
     #[ignore = "needs a pad: cargo test -p bwcompat-input connected_playstation_pads -- --ignored --nocapture"]
     fn connected_playstation_pads() {
@@ -3436,7 +3436,7 @@ mod tests {
         for &id in &ids {
             rumble(id, crate::feedback::Motors::default());
         }
-        let seconds = std::env::var("LARP_PAD_SECONDS")
+        let seconds = std::env::var("BWCOMPAT_PAD_SECONDS")
             .ok()
             .and_then(|s| s.trim().parse().ok())
             .unwrap_or(20);

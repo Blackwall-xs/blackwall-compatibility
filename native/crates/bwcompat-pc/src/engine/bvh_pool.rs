@@ -53,7 +53,7 @@ unsafe extern "system" fn size_structures(tier: u32) {
 pub(super) unsafe fn install(hash: &str, base: usize, card_bytes: u64) {
     if hash != image::BUILD
         || base == 0
-        || !eligible(card_bytes, super::enabled("LARP_BVH_LARGE_POOL"))
+        || !eligible(card_bytes, super::enabled("BWCOMPAT_BVH_LARGE_POOL"))
     {
         return;
     }
@@ -68,7 +68,7 @@ pub(super) unsafe fn install(hash: &str, base: usize, card_bytes: u64) {
     BASE.store(base, Ordering::Release);
     // SAFETY: verified original call, same signature, no running title threads.
     match unsafe {
-        larp_loader::call_site(
+        bwcompat_loader::call_site(
             base + SIZE_STRUCTURES_CALL,
             &CALL,
             size_structures as *const () as usize,
@@ -120,7 +120,7 @@ mod tests {
             assert!(image::matches(base, SIZE_STRUCTURES_CALL, &CALL));
             guard.write(byte);
             install(image::BUILD, base, ROOMY_CARD);
-            if !super::super::enabled("LARP_BVH_LARGE_POOL") {
+            if !super::super::enabled("BWCOMPAT_BVH_LARGE_POOL") {
                 assert!(image::matches(base, SIZE_STRUCTURES_CALL, &CALL));
                 return;
             }

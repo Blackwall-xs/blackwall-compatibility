@@ -51,20 +51,20 @@ use crate::system::ending::Bound;
 use crate::system::{gone, roomy};
 
 /// So many threads do it (1: all of the processor's but two), and then the process ends.
-const COMPILES: &str = "LARP_PC_RENDER_COMPILE";
+const COMPILES: &str = "BWCOMPAT_PC_RENDER_COMPILE";
 /// `0`: skip preparation, but still check the ready marker for Windows' cache.
-const LOOKS: &str = "LARP_PC_RENDER_PREPARE";
+const LOOKS: &str = "BWCOMPAT_PC_RENDER_PREPARE";
 /// How many threads go on beside the game with what was left ([`beside_play`]); `0`: none, the next start goes on.
-const RESTS: &str = "LARP_PC_RENDER_REST";
+const RESTS: &str = "BWCOMPAT_PC_RENDER_REST";
 /// For the process that compiles: handles of the sheet and of the game's process.
 const SHARED: &str = "BWCOMPAT_SHARED";
 
 /// Only the standalone compiler owns the extra tables and write buffers. In
 /// particular, the game can be compiling beside play with the same environment.
-const FAST: &str = "LARP_PC_PREPARE_FAST";
-const LPT: &str = "LARP_PC_PREPARE_LPT";
+const FAST: &str = "BWCOMPAT_PC_PREPARE_FAST";
+const LPT: &str = "BWCOMPAT_PC_PREPARE_LPT";
 /// `0`: one marker for each path of the program, as before: every change of the player's choices looks for what is missing again ([`Ready::choices`]).
-const WARM: &str = "LARP_PC_WARM_OPT";
+const WARM: &str = "BWCOMPAT_PC_WARM_OPT";
 
 pub(super) fn fast() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -108,7 +108,7 @@ const LONG: Duration = Duration::from_secs(6);
 /// Until it says how much there is to do, the other process gives a sign of life within this time, or it is taken for one that hangs.
 const SILENT: Duration = Duration::from_secs(120);
 /// And later, while it has something to compile: so long without one more, and the driver does not come back from one. The game begins then, and what is
-/// missing is compiled when it is wanted. (Blackwall Compatibility's number, and its switch: `LARP_STARTUP_STALL_S`, in seconds; 0: it waits for ever.)
+/// missing is compiled when it is wanted. (Blackwall Compatibility's number, and its switch: `BWCOMPAT_STARTUP_STALL_S`, in seconds; 0: it waits for ever.)
 const STANDS: Duration = Duration::from_secs(240);
 /// What a pipeline costs whose programs the driver has just had, as [`Pipelines::work`] counts.
 const AGAIN: u32 = 3;
@@ -179,7 +179,7 @@ impl Ready {
     /// 114,000 pipelines at both starts, on all of the processor, to find that nothing is missing.
     ///
     /// Such a marker may be older than the files beside it, which another card or driver may have begun anew meanwhile. So the list has to be of `card`
-    /// too. (Without `LARP_PC_WARM_OPT` there is one marker, and the last start's is the only one.)
+    /// too. (Without `BWCOMPAT_PC_WARM_OPT` there is one marker, and the last start's is the only one.)
     fn choices(self, seconds: &str, card: [u8; compiled::HEAD]) -> Ready {
         let stem = self.file.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let choices = compiled::name(NAMELESS, seconds.as_bytes()) as u64;
@@ -258,7 +258,7 @@ impl Ready {
     }
 
     /// (Those of other choices go too if what they say of the files is not so any more: what is compiled now makes the list as long as it was, but has
-    /// only what these choices want. The one marker without `LARP_PC_WARM_OPT` as well, for whoever goes back to that.)
+    /// only what these choices want. The one marker without `BWCOMPAT_PC_WARM_OPT` as well, for whoever goes back to that.)
     fn no_longer(&self) {
         let _ = std::fs::remove_file(&self.file);
         if self.card.is_none() {
@@ -278,7 +278,7 @@ impl Ready {
 
 /// For a start the player asked for in the menu: `look`: whether everything is there is looked at again; `clear`: and nothing of what was compiled
 /// for this card stays.
-pub(crate) const ANEW: &str = "LARP_PC_RENDER_AGAIN";
+pub(crate) const ANEW: &str = "BWCOMPAT_PC_RENDER_AGAIN";
 
 /// Does what [`ANEW`] says, once: the starts after this one have it no more. Nobody else is at the files yet.
 pub(crate) fn begins_again(places: &Places) {
@@ -360,7 +360,7 @@ impl Far {
 }
 
 /// (Noughts at first.)
-/// Kept layout-compatible with `apps/larp/src/native/prepare.rs`: `far[0..7]`, `stop`, `whole`, `len`, `text` stay at exact offsets `0/28/32/36/40`,
+/// Kept layout-compatible with `apps/bwcompat/src/native/prepare.rs`: `far[0..7]`, `stop`, `whole`, `len`, `text` stay at exact offsets `0/28/32/36/40`,
 /// with `early_done` tucked in the final 4 bytes so `size_of::<Sheet>() == 40 + (16 << 10)`.
 #[repr(C)]
 struct Sheet {
@@ -380,7 +380,7 @@ struct Sheet {
     /// What each thread compiles. It is read by the next process when this one crashed.
     hand: InHand,
 }
-/// (`apps/larp` has the same number.)
+/// (`apps/bwcompat` has the same number.)
 const _: () = assert!(size_of::<Sheet>() == 31_792);
 
 const _: () = assert!(
@@ -576,9 +576,9 @@ pub(super) fn before_play(device: &ID3D12Device, places: &Places) -> (Came, bool
     other.env(SECONDS, seconds);
     // (Each empties the file it writes to. With one for both, this process would write on in the middle of the other one's lines, and nobody who reads
     // along would see what became of the start.)
-    if let Some(log) = std::env::var_os("LARP_LOG_FILE").and_then(|log| own_log(Path::new(&log))) {
+    if let Some(log) = std::env::var_os("BWCOMPAT_LOG_FILE").and_then(|log| own_log(Path::new(&log))) {
         tracing::info!("PC renderer: whether pipelines are missing is looked at by another process (its log: {})", log.display());
-        other.env("LARP_LOG_FILE", log);
+        other.env("BWCOMPAT_LOG_FILE", log);
     }
     let came = by_another(other, &mut look);
     let (Far { looked, missing, made, work, done, .. }, minutes) = (last, began.elapsed().as_secs_f64() / 60.0);
@@ -643,7 +643,7 @@ impl Came {
 }
 
 /// On how many threads the rest is compiled beside the game: on none unless somebody asks. (What it costs the game is not measured yet; the classic version
-/// takes two. Its `LARP_IN_PLAY_WORKERS` counts here, too.)
+/// takes two. Its `BWCOMPAT_IN_PLAY_WORKERS` counts here, too.)
 fn rest_threads() -> Option<usize> {
     let asked = std::env::var(RESTS).ok().and_then(|v| v.trim().parse::<usize>().ok()).or_else(super::pipelines::ahead_asked);
     rest_on(asked, std::thread::available_parallelism().map_or(4, |n| n.get()))
@@ -722,7 +722,7 @@ impl When {
 }
 
 /// Which compute programs the player's choices want in other forms than the engine's own, for the process that compiles: `hash:form,..`.
-const SECONDS: &str = "LARP_PC_RENDER_SECONDS";
+const SECONDS: &str = "BWCOMPAT_PC_RENDER_SECONDS";
 
 fn seconds() -> String {
     let all = if raw::wanted() { raw::forms() } else { Vec::new() };
@@ -767,7 +767,7 @@ pub(super) fn own_list(places: &Places) -> PathBuf {
 }
 
 fn stands() -> Option<Duration> {
-    let seconds = std::env::var("LARP_STARTUP_STALL_S").ok().and_then(|v| v.trim().parse().ok());
+    let seconds = std::env::var("BWCOMPAT_STARTUP_STALL_S").ok().and_then(|v| v.trim().parse().ok());
     seconds.map_or(Some(STANDS), |s| (s != 0).then_some(Duration::from_secs(s)))
 }
 
@@ -1032,7 +1032,7 @@ pub fn compile_everything(places: &Places, threads: usize) -> Result<(), String>
     let card::Card { device, graphics, .. } = card::get().ok_or("PC renderer: there is no device")?;
     let folder = folder(places).ok_or("PC renderer: pipelines cannot be kept")?;
     let (compiled, finished, mut drawn) = compiler_caches(device, graphics, &folder)?;
-    let pack = Pack::open(&places.programs)?.with_others(std::env::var_os("LARP_PC_RENDER_SWAP").map(Into::into));
+    let pack = Pack::open(&places.programs)?.with_others(std::env::var_os("BWCOMPAT_PC_RENDER_SWAP").map(Into::into));
     pack.read_ahead();
     let pack = Arc::new(pack);
     let broken = known_broken(device, Some(folder.as_path()));
@@ -1065,8 +1065,8 @@ fn finished(device: &ID3D12Device, folder: Option<&Path>, anew: bool) -> Option<
 }
 
 fn work(mut pipelines: Pipelines, pack: &Pack, lists: &[PathBuf], drawn: Vec<Wanted>, threads: usize, game: Option<ByGame>) -> Result<(), String> {
-    let guarded = guard_enabled(std::env::var("LARP_PC_PREPARE_MEM_GUARD").ok().as_deref());
-    tracing::info!("preparation: {threads} workers requested, LARP_PC_PREPARE_MEM_GUARD={guarded}, {FAST}={}", fast());
+    let guarded = guard_enabled(std::env::var("BWCOMPAT_PC_PREPARE_MEM_GUARD").ok().as_deref());
+    tracing::info!("preparation: {threads} workers requested, BWCOMPAT_PC_PREPARE_MEM_GUARD={guarded}, {FAST}={}", fast());
     let hand = game.as_ref().map(|g| &g.sheet.hand);
     let suspects = game.as_ref().map_or_else(HashMap::new, |g| after_a_crash(&pipelines, &g.sheet));
     let look = |far| game.as_ref().is_none_or(|g| g.goes_on(far));
@@ -1631,10 +1631,10 @@ impl Gate {
 }
 
 fn batch(n: usize, threads: usize, when: When, pairs: Option<&PairGate>, look: &mut dyn FnMut(usize) -> bool, does: &(dyn Fn(usize) + Sync)) -> Result<bool, String> {
-    if when == When::Beside || !guard_enabled(std::env::var("LARP_PC_PREPARE_MEM_GUARD").ok().as_deref()) {
+    if when == When::Beside || !guard_enabled(std::env::var("BWCOMPAT_PC_PREPARE_MEM_GUARD").ok().as_deref()) {
         return dispatch(n, threads.max(1), pairs, look, does, || Ok(threads.max(1)));
     }
-    // Bound even an explicit LARP_PC_RENDER_COMPILE count before spawning.
+    // Bound even an explicit BWCOMPAT_PC_RENDER_COMPILE count before spawning.
     let mut gate = Gate::new(threads.clamp(1, 64).min(n.max(1)));
     let max = gate.max;
     dispatch(n, max, pairs, look, does, || gate.sample(Instant::now(), Headroom::now()))

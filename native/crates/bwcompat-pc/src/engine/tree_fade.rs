@@ -1,4 +1,4 @@
-//! Longer tree imposter-to-3D dither fade (`LARP_TREE_FADE`).
+//! Longer tree imposter-to-3D dither fade (`BWCOMPAT_TREE_FADE`).
 //!
 //! In retail build 1.0.2.1, `CS_Tree_BatchCull` crossfades every tree between
 //! its flat imposter and 3D mesh over a fixed 5 m band copied from
@@ -9,8 +9,8 @@
 //! Replacing that single 9-byte load with a RIP-relative load of the game's own
 //! `10.0` (`0x0615_9bd0`, default) or `15.0` (`0x0615_b980`) float constant
 //! doubles or triples the smooth dither crossfade without altering `0x0615_a2c4`
-//! or the CPU's LOD masks. Set `LARP_TREE_FADE=0` (or `5` / `off`) to keep the
-//! stock 5 m fade, or `LARP_TREE_FADE=15` for 15 m.
+//! or the CPU's LOD masks. Set `BWCOMPAT_TREE_FADE=0` (or `5` / `off`) to keep the
+//! stock 5 m fade, or `BWCOMPAT_TREE_FADE=15` for 15 m.
 
 /// The title build the offsets are of (retail 1.0.2.1).
 const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
@@ -68,7 +68,7 @@ fn choice(raw: Option<&str>) -> Option<Fade> {
         "15" | "15m" => Some(Fade::Fifteen),
         "0" | "5" | "5m" | "off" | "false" | "no" | "stock" => None,
         _ => {
-            tracing::warn!("trees: ignoring unknown LARP_TREE_FADE={raw:?}; using 10 m");
+            tracing::warn!("trees: ignoring unknown BWCOMPAT_TREE_FADE={raw:?}; using 10 m");
             Some(Fade::Ten)
         }
     }
@@ -83,14 +83,14 @@ unsafe fn matches(at: usize, expected: &[u8]) -> bool {
 }
 
 /// Lengthens the tree imposter-to-3D crossfade band from 5 m to 10 m (or 15 m)
-/// unless `LARP_TREE_FADE=0` / `5` / `off`.
+/// unless `BWCOMPAT_TREE_FADE=0` / `5` / `off`.
 ///
 /// # Safety
 /// `base` must be the mapped image of the build `hash`, with no title code
 /// running yet.
 pub(super) unsafe fn install(hash: &str, base: usize) -> bool {
-    let Some(fade) = choice(std::env::var("LARP_TREE_FADE").ok().as_deref()) else {
-        tracing::info!("trees: imposter fade kept at stock 5 m (LARP_TREE_FADE)");
+    let Some(fade) = choice(std::env::var("BWCOMPAT_TREE_FADE").ok().as_deref()) else {
+        tracing::info!("trees: imposter fade kept at stock 5 m (BWCOMPAT_TREE_FADE)");
         return false;
     };
     if !supported(hash) {
@@ -101,7 +101,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) -> bool {
     let on = unsafe { install_at(base, fade) };
     if on {
         tracing::info!(
-            "trees: imposter-to-3D crossfade lengthened from 5 m to {:.0} m (LARP_TREE_FADE=0 for stock)",
+            "trees: imposter-to-3D crossfade lengthened from 5 m to {:.0} m (BWCOMPAT_TREE_FADE=0 for stock)",
             fade.meters()
         );
     }
@@ -116,7 +116,7 @@ unsafe fn install_at(base: usize, fade: Fade) -> bool {
         return false;
     }
     // SAFETY: verified retail bytes; no title code is running yet.
-    match unsafe { larp_loader::patch(base + LOAD, &STOCK, fade.bytes()) } {
+    match unsafe { bwcompat_loader::patch(base + LOAD, &STOCK, fade.bytes()) } {
         Ok(()) if unsafe { matches(base + LOAD, fade.bytes()) } => true,
         Ok(()) => {
             tracing::warn!("trees: fade patch did not stick, kept at stock 5 m");

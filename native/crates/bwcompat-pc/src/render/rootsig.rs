@@ -12,7 +12,7 @@
 //!   material next (tables of views, samplers), and the shared table, set once, last. Drivers keep the front of a signature closest.
 //!
 //! The four shared descriptors stay put and spilled words have an immutable upload. Other data is volatile by default. With
-//! `LARP_PC_ROOTSIG_STATIC_CBV=1` the recorder rebinds root CBVs before writes so their data can be static while set at execute.
+//! `BWCOMPAT_PC_ROOTSIG_STATIC_CBV=1` the recorder rebinds root CBVs before writes so their data can be static while set at execute.
 //! SRVs, UAVs and table data remain volatile, including across copies and compute passes.
 use std::cell::RefCell;
 use std::sync::{Arc, LazyLock, OnceLock, PoisonError, RwLock};
@@ -39,7 +39,7 @@ const TABLE_SPACE: u32 = 2;
 /// Signature creation and every recorder must agree for the lifetime of the process.
 pub(super) fn static_cbv() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_ROOTSIG_STATIC_CBV").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_ROOTSIG_STATIC_CBV").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// A root signature as D3D12 takes it, and what to set in it.
@@ -676,7 +676,7 @@ pub(crate) mod tests {
         assert_ne!(plain.bytes, fixed.bytes);
         assert_eq!(plain.plan, fixed.plan);
         assert_eq!(read_with_cbvs(&plain.bytes, false), read_with_cbvs(&fixed.bytes, true));
-        let requested = std::env::var("LARP_PC_ROOTSIG_STATIC_CBV").is_ok_and(|v| v.trim() == "1");
+        let requested = std::env::var("BWCOMPAT_PC_ROOTSIG_STATIC_CBV").is_ok_and(|v| v.trim() == "1");
         assert_eq!(build(&stages, false).unwrap(), if requested { fixed } else { plain });
     }
 

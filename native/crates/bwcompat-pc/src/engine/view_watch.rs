@@ -8,12 +8,12 @@
 //! frame of an update that notes it clear. The line, or its absence, tells
 //! such a jump of the title's own from one of our drawing. Nothing is
 //! changed, and nothing is said while it does not happen;
-//! `LARP_FIRST_PERSON_WATCH=0` leaves it out. (Our option for that view is
+//! `BWCOMPAT_FIRST_PERSON_WATCH=0` leaves it out. (Our option for that view is
 //! `first_person.rs`; this looks whether it is on or not.) RVAs are from
 //! the preferred base `0x140000000`; the image's BLAKE3 hash and the call's
 //! bytes are checked before the hook goes in.
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/viewwatch.rs`).
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/viewwatch.rs`).
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -73,7 +73,7 @@ fn watch_enabled(raw: Option<&str>) -> bool {
 /// # Safety
 /// `base` is the mapped title image and no title thread runs yet.
 pub(super) unsafe fn install(base: usize) {
-    if !watch_enabled(std::env::var("LARP_FIRST_PERSON_WATCH").ok().as_deref())
+    if !watch_enabled(std::env::var("BWCOMPAT_FIRST_PERSON_WATCH").ok().as_deref())
         || super::places().is_err()
     {
         return;
@@ -82,7 +82,7 @@ pub(super) unsafe fn install(base: usize) {
     // SAFETY: a call of the mapped image (`call_site` compares its bytes) of
     // a function that takes one pointer and whose answer nothing reads; the
     // title has not started.
-    if let Err(error) = unsafe { larp_loader::call_site(base + CALL, &CALL_BYTES, notes as *const () as usize) } {
+    if let Err(error) = unsafe { bwcompat_loader::call_site(base + CALL, &CALL_BYTES, notes as *const () as usize) } {
         tracing::warn!(%error, "first-person view: not watched");
     }
 }

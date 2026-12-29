@@ -1,6 +1,6 @@
 //! Phase 19 reads the source descriptors before the title applies its 2,048
 //! light ring and per-cell limits. Both original collectors still run.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 use super::{LightRecord, frontdoor::slot, read, runtime, sites::*};
 use std::cell::RefCell;

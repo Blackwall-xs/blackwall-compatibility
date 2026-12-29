@@ -1,13 +1,13 @@
 # Embedded Rust sources form the shader cache identity. Match release builds on Windows.
-/crates/larp-shader/src/**/*.rs text eol=lf
-/crates/larp-gpu/src/shader_cache.rs text eol=lf
+/crates/bwcompat-shader/src/**/*.rs text eol=lf
+/crates/bwcompat-gpu/src/shader_cache.rs text eol=lf
 
 # The native pack recipe embeds these Rust sources and snapshots byte for byte.
-/crates/larp-pack/made-as/*.rs.txt text eol=lf
-/crates/larp-pack/src/bindings.rs text eol=lf
-/crates/larp-pack/src/handed.rs text eol=lf
-/crates/larp-pack/src/ours.rs text eol=lf
-/crates/larp-pack/src/ballots.rs text eol=lf
+/crates/bwcompat-pack/made-as/*.rs.txt text eol=lf
+/crates/bwcompat-pack/src/bindings.rs text eol=lf
+/crates/bwcompat-pack/src/handed.rs text eol=lf
+/crates/bwcompat-pack/src/ours.rs text eol=lf
+/crates/bwcompat-pack/src/ballots.rs text eol=lf
 
 # The native pack also embeds binding sidecars in its per-program digests.
 /shaders/replace/*.views text eol=lf

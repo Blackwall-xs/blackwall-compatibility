@@ -5,7 +5,7 @@
 //! `look_pull` (`0x140e4e3d0`) fills the `LookInputBlock` both cameras read
 //! (`camOrbitAimRigNode::Update`, `camFirstPersonOrFreeCam::Update`) with
 //! their heading and pitch deltas in radians. Its entry is hooked
-//! (`larp_loader::callhook`) to take its return; when it returns, the raw
+//! (`bwcompat_loader::callhook`) to take its return; when it returns, the raw
 //! mouse counts gathered since (`WM_INPUT`) are scaled by the sensitivity
 //! and the camera's own zoom scale (`+0x30`, `+0x34`) and added to its
 //! heading (`+0x00`) and pitch (`+0x04`).
@@ -25,7 +25,7 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 
 const PREFERRED: usize = 0x1_4000_0000;
 const LOOK_PULL: usize = 0x00e4_e3d0;
@@ -542,7 +542,7 @@ pub fn set_captured(hwnd: *mut std::ffi::c_void, on: bool) {
 
 fn raw_thread_enabled() -> bool {
     !matches!(
-        std::env::var("LARP_MOUSE_RAW_THREAD").ok().as_deref().map(str::trim),
+        std::env::var("BWCOMPAT_MOUSE_RAW_THREAD").ok().as_deref().map(str::trim),
         Some("0" | "off" | "OFF" | "false" | "FALSE" | "no" | "NO")
     )
 }
@@ -556,7 +556,7 @@ unsafe extern "system" fn raw_wndproc(
     use windows_sys::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_INPUT};
     if msg == WM_INPUT && CAPTURED.load(Ordering::Relaxed) {
         static BATCH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        raw_input(lparam, *BATCH.get_or_init(|| batches(std::env::var("LARP_MOUSE_RAW_BATCH").ok().as_deref())));
+        raw_input(lparam, *BATCH.get_or_init(|| batches(std::env::var("BWCOMPAT_MOUSE_RAW_BATCH").ok().as_deref())));
     }
     // SAFETY: Win32 requires DefWindowProcW on WM_INPUT so the system frees the input buffer.
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
@@ -572,7 +572,7 @@ unsafe extern "system" fn raw_wndproc(
 fn start_raw_input_thread() {
     static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if !raw_thread_enabled() {
-        tracing::info!("mouse aiming: dedicated raw-input thread disabled (LARP_MOUSE_RAW_THREAD=0); using game window pump");
+        tracing::info!("mouse aiming: dedicated raw-input thread disabled (BWCOMPAT_MOUSE_RAW_THREAD=0); using game window pump");
         return;
     }
     STARTED.get_or_init(|| {
@@ -792,7 +792,7 @@ struct ReclaimState {
 }
 
 impl ReclaimState {
-    /// `game_window` is 0 while it is not known (or `LARP_MOUSE_RAW_RECLAIM`
+    /// `game_window` is 0 while it is not known (or `BWCOMPAT_MOUSE_RAW_RECLAIM`
     /// is off): then any other owner keeps the mouse for good.
     fn step(
         &mut self,
@@ -848,11 +848,11 @@ impl ReclaimState {
     }
 }
 
-/// `LARP_MOUSE_RAW_RECLAIM` (default on; `0`, `off`, `false` or `no`: the
+/// `BWCOMPAT_MOUSE_RAW_RECLAIM` (default on; `0`, `off`, `false` or `no`: the
 /// raw-input thread ends as soon as another component takes the mouse).
 fn raw_reclaim_enabled() -> bool {
     !matches!(
-        std::env::var("LARP_MOUSE_RAW_RECLAIM").ok().as_deref().map(str::trim),
+        std::env::var("BWCOMPAT_MOUSE_RAW_RECLAIM").ok().as_deref().map(str::trim),
         Some("0" | "off" | "OFF" | "false" | "FALSE" | "no" | "NO")
     )
 }
@@ -1093,7 +1093,7 @@ fn drain_raw_buffer(batch: &mut MouseBatch) {
     }
 }
 
-/// `LARP_MOUSE_RAW_BATCH=1`: a mouse that reports 1000 to 8000 times a second wakes its thread once for all that waits, not once for each report.
+/// `BWCOMPAT_MOUSE_RAW_BATCH=1`: a mouse that reports 1000 to 8000 times a second wakes its thread once for all that waits, not once for each report.
 fn batches(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim() == "1")
 }

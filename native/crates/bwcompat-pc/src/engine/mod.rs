@@ -5,7 +5,7 @@
 //! warn and leave the original code in place on mismatch. A failed rollback stops startup.
 use std::sync::atomic::AtomicUsize;
 
-use larp_game::hooks::{Function, Hooks};
+use bwcompat_game::hooks::{Function, Hooks};
 
 mod audio_cmd_ring;
 mod beside;
@@ -84,12 +84,12 @@ pub use small::leave_out_levels;
 /// Optional retail fixes apply by default. Explicit switch values use the same
 /// vocabulary and diagnostics as the rest of Native.
 fn enabled(name: &str) -> bool {
-    std::env::var_os(name).is_none() || larp_core::switch::on(name)
+    std::env::var_os(name).is_none() || bwcompat_core::switch::on(name)
 }
 
 /// Where the engine has its functions and data.
 pub fn places() -> Result<&'static Hooks, String> {
-    larp_game::hooks::hooks(crate::title::BUILD).ok_or_else(|| "the engine: no table for this build of the game".into())
+    bwcompat_game::hooks::hooks(crate::title::BUILD).ok_or_else(|| "the engine: no table for this build of the game".into())
 }
 
 /// What a table must have for this build.
@@ -103,7 +103,7 @@ fn known<T>(entry: Option<T>, what: &str) -> Result<T, String> {
 /// `f` is of the program mapped at `base`, of which nothing runs yet, and `ours` has the function's signature.
 unsafe fn before(base: usize, f: &Function, ours: usize, original: &AtomicUsize, what: &str) -> Result<(), String> {
     // SAFETY: by contract; the bytes are compared.
-    unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) }.map_err(|e| format!("the engine: {what} at +{:#x}: {e}", f.rva))
+    unsafe { bwcompat_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) }.map_err(|e| format!("the engine: {what} at +{:#x}: {e}", f.rva))
 }
 
 /// Changes some bytes of the engine's code.
@@ -112,7 +112,7 @@ unsafe fn before(base: usize, f: &Function, ours: usize, original: &AtomicUsize,
 /// `rva` is in the program mapped at `base`, and nobody runs that code now.
 unsafe fn change(base: usize, rva: usize, old: &[u8], new: &[u8], what: &str) -> Result<(), String> {
     // SAFETY: by contract; the bytes are compared.
-    unsafe { larp_loader::patch(base + rva, old, new) }.map_err(|e| format!("the engine: {what} at +{rva:#x}: {e}"))
+    unsafe { bwcompat_loader::patch(base + rva, old, new) }.map_err(|e| format!("the engine: {what} at +{rva:#x}: {e}"))
 }
 
 /// The calling thread's block of the program's thread-local data (nought: it has none).
@@ -120,7 +120,7 @@ pub(crate) fn thread_block() -> usize {
     let array: usize;
     // SAFETY: the thread's own pointer to its array of blocks.
     unsafe { std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags)) };
-    match larp_loader::title_tls_index() {
+    match bwcompat_loader::title_tls_index() {
         // SAFETY: the array has a place for every module with such data.
         Some(slot) if array != 0 => unsafe { ((array + slot as usize * 8) as *const usize).read() },
         _ => 0,
@@ -131,7 +131,7 @@ pub(crate) fn thread_block() -> usize {
 ///
 /// # Safety
 /// As [`install`], and nothing else is put in after it.
-pub unsafe fn finish(base: usize, info: &larp_pe::ImageInfo) {
+pub unsafe fn finish(base: usize, info: &bwcompat_pe::ImageInfo) {
     // Join wake and jobs have checked the original scheduler. The scan's hash
     // includes QueuePop at +0x70, which the spin fix replaces next.
     hotspots::install_priority_scan(base, info);
@@ -210,7 +210,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     watchdog_table::install(crate::title::BUILD, base);
     // SAFETY: by contract.
     unsafe { view_guard::install(crate::title::BUILD, base) };
-    // (Foam and ripples of small waters, on unless `LARP_WATER_DISTURBER_ORDER=0`. It compares the lock `spins` replaces in `finish`.)
+    // (Foam and ripples of small waters, on unless `BWCOMPAT_WATER_DISTURBER_ORDER=0`. It compares the lock `spins` replaces in `finish`.)
     // SAFETY: by contract.
     unsafe { water_order::install(crate::title::BUILD, base) };
     Ok(())
@@ -230,13 +230,13 @@ fn external_weather(mods_off: bool) -> bool {
 /// # Safety
 /// Same preconditions as install.
 pub(super) unsafe fn install_weather(base: usize) -> Result<(), String> {
-    if external_weather(larp_modman::env_off()) {
+    if external_weather(bwcompat_modman::env_off()) {
         tracing::info!("weather: DynamicWeatherSeasons.asi loaded, leaving schedule and rain updates to the plugin");
         return Ok(());
     }
     // SAFETY: by contract.
     unsafe { weathers::install(base)? };
-    // (On unless `LARP_WEATHER_FIX=0`, `LARP_RAIN_FIX=0`.)
+    // (On unless `BWCOMPAT_WEATHER_FIX=0`, `BWCOMPAT_RAIN_FIX=0`.)
     weather::install(base);
     rain::install(base, image::BYTES, weather::installed());
     Ok(())

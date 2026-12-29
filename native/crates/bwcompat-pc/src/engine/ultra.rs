@@ -1,4 +1,4 @@
-//! Adapted from VODKA v0.8.0 / larp-more-better v0.7.0, GPL-3.0-or-later.
+//! Adapted from VODKA v0.8.0 / upstream v0.7.0, GPL-3.0-or-later.
 //!
 //! RT Ultra: native tuning and correctness guards for the title's ray-traced reflections,
 //! global illumination, and local shadows (RT Ultra quality preset overrides, GPL-3.0-or-later,
@@ -9,14 +9,14 @@
 //!   roughness/remap vectors (`1 / (e1 - e0) = NaN`), keeps `+0x6B4DF58` (`SR_UPSCALE`) synchronized
 //!   with active GI tier (eliminates the 8x8 blue/purple dot grid on cars/metal), and clears
 //!   aliased tile-list pointers before `SR_DESTROY` (`+0x358D170`) to prevent double-free crashes.
-//! - **Experimental RT (`LARP_RT_EXPERIMENTAL=default|on|off`):** strictly opt-in; off when unset
+//! - **Experimental RT (`BWCOMPAT_RT_EXPERIMENTAL=default|on|off`):** strictly opt-in; off when unset
 //!   or `default`/`auto` (always-on Q3/NaN/SR_DESTROY guards remain active); only `on`/`1`/`true`
 //!   enables Q2+/Q3 experimental RT. Both tiers keep a 16-wide probe atlas unless
-//!   `LARP_RT_PROBE_ATLAS_32=1` explicitly opts into the risk of blown-out mirrors.
-//! - **Live denoiser preset (`LARP_RT_ULTRA=auto|crisp|max|raw|rr|off`):** off when unset (always-on
+//!   `BWCOMPAT_RT_PROBE_ATLAS_32=1` explicitly opts into the risk of blown-out mirrors.
+//! - **Live denoiser preset (`BWCOMPAT_RT_ULTRA=auto|crisp|max|raw|rr|off`):** off when unset (always-on
 //!   Q3/SR_DESTROY crash guards remain active).
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/rtultra.rs`). What is different here:
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/rtultra.rs`). What is different here:
 //! - The three Q3 remap ranges and the limit of the probes' spacing are `small.rs`'s
 //!   (`reflections`, `probes`). The guard here only rewrites a vector that is still
 //!   degenerate ([`degenerate`]), so the two compose: the two Q3 roughness rows and the six
@@ -25,8 +25,8 @@
 //!   (`render::rr`, `filters_off`), and then their numbers are left alone ([`filters_off`]).
 //! - The second reflection tile list gets its own objects back before every setup and before
 //!   `SR_DESTROY` ([`with_own_tiles`], from VK v0.9.2, GPL-3.0-or-later), so global illumination
-//!   that leaves Ultra does not leave both lists on one buffer. `LARP_RT_OWN_TILES=0` turns it off.
-//! - `LARP_RR_DENOISER` is not here: it needs to know picture by picture whether Ray
+//!   that leaves Ultra does not leave both lists on one buffer. `BWCOMPAT_RT_OWN_TILES=0` turns it off.
+//! - `BWCOMPAT_RR_DENOISER` is not here: it needs to know picture by picture whether Ray
 //!   Reconstruction made it. The log says so if it is set.
 
 use std::ffi::c_void;
@@ -50,7 +50,7 @@ const GI_TIER: usize = 0x06B4_DEF4;
 const SR_UPSCALE: usize = 0x06B4_DF58;
 const PROBE_CLAMP: usize = 0x06B4_DC88;
 // The four GI quality rows (Low, Medium, High, Ultra = Q3; stride 0x100, the table
-// `apps/larp/src/gi_ultra.rs` repairs). Each row's +0x00 is its Screen Probes spacing.
+// `apps/bwcompat/src/gi_ultra.rs` repairs). Each row's +0x00 is its Screen Probes spacing.
 const GI_ROWS: usize = Q3 - 3 * 0x100;
 const GI_ROW: usize = 0x100;
 // 250 ms worker ticks a spacing mismatch must last before it is reported (2 s), so a
@@ -170,7 +170,7 @@ const RAW: Tune = Tune {
 
 const NAMES: [&str; 5] = ["off", "crisp", "max", "raw", "auto"];
 
-/// Parses `LARP_RT_ULTRA`: 0 off/stock/keep (default when unset), 1 crisp, 2 max, 3 raw/rr, 4 auto (Crisp).
+/// Parses `BWCOMPAT_RT_ULTRA`: 0 off/stock/keep (default when unset), 1 crisp, 2 max, 3 raw/rr, 4 auto (Crisp).
 fn parse_mode(value: Option<&str>) -> u32 {
     match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         None | Some("") | Some("off" | "0" | "false" | "stock" | "keep") => 0,
@@ -179,7 +179,7 @@ fn parse_mode(value: Option<&str>) -> u32 {
         Some("max") => 2,
         Some("raw" | "rr") => 3,
         Some(other) => {
-            tracing::warn!("LARP_RT_ULTRA={other}: expected auto, crisp, max, raw, rr, stock, keep, or off; leaving off");
+            tracing::warn!("BWCOMPAT_RT_ULTRA={other}: expected auto, crisp, max, raw, rr, stock, keep, or off; leaving off");
             0
         }
     }
@@ -187,23 +187,23 @@ fn parse_mode(value: Option<&str>) -> u32 {
 
 fn mode() -> u32 {
     static MODE: OnceLock<u32> = OnceLock::new();
-    *MODE.get_or_init(|| parse_mode(std::env::var("LARP_RT_ULTRA").ok().as_deref()))
+    *MODE.get_or_init(|| parse_mode(std::env::var("BWCOMPAT_RT_ULTRA").ok().as_deref()))
 }
 
 fn q3_probes() -> (i32, i32, f32) {
     static P: OnceLock<(i32, i32, f32)> = OnceLock::new();
-    *P.get_or_init(|| match std::env::var("LARP_RT_Q3_PROBES").as_deref().map(str::trim) {
+    *P.get_or_init(|| match std::env::var("BWCOMPAT_RT_Q3_PROBES").as_deref().map(str::trim) {
         Ok("16") => (16, 2, 2.0),
         Ok("8") => (8, 1, 4.0),
         Ok("" | "32") | Err(_) => (32, 4, 2.0),
         Ok(other) => {
-            tracing::warn!("LARP_RT_Q3_PROBES={other}: expected 32, 16, or 8; defaulting to 32");
+            tracing::warn!("BWCOMPAT_RT_Q3_PROBES={other}: expected 32, 16, or 8; defaulting to 32");
             (32, 4, 2.0)
         }
     })
 }
 
-/// Resolves `LARP_RT_EXPERIMENTAL` (`off` | `default` | `on`; strictly opt-in).
+/// Resolves `BWCOMPAT_RT_EXPERIMENTAL` (`off` | `default` | `on`; strictly opt-in).
 /// Only explicit `1`/`on`/`true` enables Q2+/Q3 experimental RT; unset, `default`,
 /// and `auto` all keep experimental RT off while Layer 1 Q3/NaN/SR_DESTROY guards stay active.
 fn experimental_for(env: Option<&str>, _adapter: Option<(u32, u64)>) -> bool {
@@ -211,14 +211,14 @@ fn experimental_for(env: Option<&str>, _adapter: Option<(u32, u64)>) -> bool {
         None | Some("") | Some("0" | "off" | "false" | "default" | "auto") => false,
         Some("1" | "on" | "true") => true,
         Some(other) => {
-            tracing::warn!("LARP_RT_EXPERIMENTAL={other}: expected on, off, or default; leaving off");
+            tracing::warn!("BWCOMPAT_RT_EXPERIMENTAL={other}: expected on, off, or default; leaving off");
             false
         }
     }
 }
 
 fn experimental_asked() -> bool {
-    experimental_for(std::env::var("LARP_RT_EXPERIMENTAL").ok().as_deref(), None)
+    experimental_for(std::env::var("BWCOMPAT_RT_EXPERIMENTAL").ok().as_deref(), None)
 }
 
 static EXPERIMENTAL: AtomicBool = AtomicBool::new(false);
@@ -413,7 +413,7 @@ unsafe fn sync_upscale(base: usize) {
     }
 }
 
-/// Opt-in override (`LARP_RT_PROBE_ATLAS_32=1`) for raising the radiance cache
+/// Opt-in override (`BWCOMPAT_RT_PROBE_ATLAS_32=1`) for raising the radiance cache
 /// probe atlas from stock 16 to 32. Off by default because 32 breaks interior
 /// mirror reflections (render phase 43 neon pink/blue blowout).
 fn parse_probe_atlas_32(raw: Option<&str>) -> bool {
@@ -423,7 +423,7 @@ fn parse_probe_atlas_32(raw: Option<&str>) -> bool {
 
 fn probe_atlas_32_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_probe_atlas_32(std::env::var("LARP_RT_PROBE_ATLAS_32").ok().as_deref()))
+    *ON.get_or_init(|| parse_probe_atlas_32(std::env::var("BWCOMPAT_RT_PROBE_ATLAS_32").ok().as_deref()))
 }
 
 unsafe fn write_q2_row(base: usize, atlas_32: bool) {
@@ -460,7 +460,7 @@ unsafe fn write_q3_row(base: usize) {
     }
 }
 
-unsafe extern "C" fn on_sr_reset(_regs: *mut larp_loader::callhook::Regs) {
+unsafe extern "C" fn on_sr_reset(_regs: *mut bwcompat_loader::callhook::Regs) {
     // SAFETY: called at the entry of the title's setup, with `BASE` set.
     unsafe { before_sr_reset(BASE.load(Relaxed)) };
 }
@@ -522,7 +522,7 @@ fn separate_tiles(lists: &TileLists) -> usize {
 /// each list from the object its slot holds: a second list that still shared the first's would
 /// be made from it too, and below Ultra, where both are in use, the passes would read each
 /// other's tiles. An object of its own that `setup` replaces by the first list's is kept for the
-/// next time. How many slots were shared. (VK v0.9.2 `apps/larp/src/hooks.rs`, GPL-3.0-or-later.)
+/// next time. How many slots were shared. (VK v0.9.2 `apps/bwcompat/src/hooks.rs`, GPL-3.0-or-later.)
 fn with_own_tiles(lists: &TileLists, setup: impl FnOnce()) -> usize {
     let n = separate_tiles(lists);
     let mut before = [0; 2 * TILE_KINDS];
@@ -541,7 +541,7 @@ fn with_own_tiles(lists: &TileLists, setup: impl FnOnce()) -> usize {
 /// In place of the title's setup of the reflections (its frame reset's, and once at its start).
 extern "system" fn sr_setup(reset: *const c_void) {
     let base = BASE.load(Relaxed);
-    // SAFETY: `larp_loader::detour` stored the function as it was before this could be called.
+    // SAFETY: `bwcompat_loader::detour` stored the function as it was before this could be called.
     let original: extern "system" fn(*const c_void) = unsafe { std::mem::transmute(SR_SETUP.load(Acquire)) };
     // SAFETY: the title's image; nothing is drawn while its setup, which writes the slots itself, runs.
     let n = unsafe {
@@ -553,9 +553,9 @@ extern "system" fn sr_setup(reset: *const c_void) {
     }
 }
 
-unsafe extern "C" fn on_sr_destroy(_regs: *mut larp_loader::callhook::Regs) {
+unsafe extern "C" fn on_sr_destroy(_regs: *mut bwcompat_loader::callhook::Regs) {
     // The second list's own objects go back into its slots, so that the title releases each object
-    // once. (With LARP_RT_OWN_TILES=0 none were kept, and the shared slots are only cleared.)
+    // once. (With BWCOMPAT_RT_OWN_TILES=0 none were kept, and the shared slots are only cleared.)
     // SAFETY: as in `sr_setup`.
     let cleared = separate_tiles(&unsafe { tile_lists(BASE.load(Relaxed)) });
     if cleared > 0 && DOUBLE_FREES.fetch_add(1, Relaxed) < 4 {
@@ -577,13 +577,13 @@ pub(super) fn install(base: usize) {
     }
     // SAFETY: the title's own code of this build, before it runs; both check the bytes at the entry.
     let reset = unsafe {
-        if super::enabled("LARP_RT_OWN_TILES") {
-            larp_loader::detour(base + SR_RESET, &SR_RESET_ENTRY, &[], sr_setup as *const () as usize, &SR_SETUP).map_err(|e| e.to_string())
+        if super::enabled("BWCOMPAT_RT_OWN_TILES") {
+            bwcompat_loader::detour(base + SR_RESET, &SR_RESET_ENTRY, &[], sr_setup as *const () as usize, &SR_SETUP).map_err(|e| e.to_string())
         } else {
-            larp_loader::callhook::hook_entry(base + SR_RESET, &SR_RESET_ENTRY, on_sr_reset).map_err(|e| e.to_string())
+            bwcompat_loader::callhook::hook_entry(base + SR_RESET, &SR_RESET_ENTRY, on_sr_reset).map_err(|e| e.to_string())
         }
     };
-    let destroy = unsafe { larp_loader::callhook::hook_entry(base + SR_DESTROY, &SR_DESTROY_ENTRY, on_sr_destroy) };
+    let destroy = unsafe { bwcompat_loader::callhook::hook_entry(base + SR_DESTROY, &SR_DESTROY_ENTRY, on_sr_destroy) };
     if let Err(e) = &reset {
         tracing::warn!("RT Ultra: SR_RESET hook not placed ({e}); guards apply per-frame only, and reflections can break into squares after GI leaves Ultra");
     }
@@ -591,8 +591,8 @@ pub(super) fn install(base: usize) {
         tracing::warn!("RT Ultra: SR_DESTROY hook not placed ({e}); GI Ultra stays held at High");
     }
     let m = mode();
-    if std::env::var("LARP_RR_DENOISER").is_ok_and(|v| !v.trim().is_empty()) {
-        tracing::warn!("RT Ultra: LARP_RR_DENOISER does nothing in this version");
+    if std::env::var("BWCOMPAT_RR_DENOISER").is_ok_and(|v| !v.trim().is_empty()) {
+        tracing::warn!("RT Ultra: BWCOMPAT_RR_DENOISER does nothing in this version");
     }
     let q2plus = experimental_asked();
     if m == 0 && !q2plus {
@@ -608,7 +608,7 @@ pub(super) fn install(base: usize) {
         let atlas_32 = probe_atlas_32_enabled();
         if atlas_32 {
             tracing::warn!(
-                "RT Ultra: 32-wide probe atlas can blow out interior mirrors pink or blue. Set LARP_RT_PROBE_ATLAS_32=0 to keep the stock 16."
+                "RT Ultra: 32-wide probe atlas can blow out interior mirrors pink or blue. Set BWCOMPAT_RT_PROBE_ATLAS_32=0 to keep the stock 16."
             );
         }
         unsafe { write_q2_row(base, atlas_32) };
@@ -631,11 +631,11 @@ pub(super) fn install(base: usize) {
     }
     if m != 0 {
         TUNING.store(true, Relaxed);
-        tracing::info!(preset = NAMES[m as usize], "RT Ultra: live denoiser preset enabled (LARP_RT_ULTRA)");
+        tracing::info!(preset = NAMES[m as usize], "RT Ultra: live denoiser preset enabled (BWCOMPAT_RT_ULTRA)");
     }
 }
 
-/// A level's three switches for the half grid, one for each kind of surface: from VK v0.9.2 (`apps/larp/src/gi_ultra.rs`, GPL-3.0-or-later), found by
+/// A level's three switches for the half grid, one for each kind of surface: from VK v0.9.2 (`apps/bwcompat/src/gi_ultra.rs`, GPL-3.0-or-later), found by
 /// Beer. Only the finest quality has none of them.
 const HALF_GRID: usize = 0x20;
 const HALF: [u8; 12] = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
@@ -659,12 +659,12 @@ fn half_grids(table: &[u8]) -> Option<Vec<usize>> {
     Some(places)
 }
 
-/// Reflections are traced on the whole grid at every quality, if the player asks (`full_reflections`, `LARP_FULL_REFLECTIONS`).
+/// Reflections are traced on the whole grid at every quality, if the player asks (`full_reflections`, `BWCOMPAT_FULL_REFLECTIONS`).
 ///
 /// # Safety
 /// The program of this build is mapped at `base` and nothing of it runs yet; the settings are loaded.
 pub(super) unsafe fn full_reflections(base: usize) {
-    if crate::settings::wanted(larp_game::settings::Target::FullReflections) == Some(1.0) {
+    if crate::settings::wanted(bwcompat_game::settings::Target::FullReflections) == Some(1.0) {
         // SAFETY: by contract.
         unsafe { trace_whole_grid(base) };
     }
@@ -682,7 +682,7 @@ pub(super) unsafe fn trace_whole_grid(base: usize) {
     };
     // (One level alone may change: each is whole by itself.)
     // SAFETY: as above; the bytes are compared.
-    match places.iter().try_for_each(|at| unsafe { larp_loader::patch(start + at, &HALF, &WHOLE) }) {
+    match places.iter().try_for_each(|at| unsafe { bwcompat_loader::patch(start + at, &HALF, &WHOLE) }) {
         Ok(()) => tracing::info!("reflections: full detail at every quality level"),
         Err(e) => tracing::warn!("reflections: full detail not set at every level: {e}"),
     }
@@ -881,7 +881,7 @@ mod tests {
 
     #[test]
     fn gi_ultra_repaired_ranges_are_left_alone() {
-        // `apps/larp/src/gi_ultra.rs` copies Medium's finite ranges over the Q3 remap rows
+        // `apps/bwcompat/src/gi_ultra.rs` copies Medium's finite ranges over the Q3 remap rows
         // in the prepared image; the always-on guard must not rewrite them a second time.
         let medium = [0.75f32, 1.0, 0.75, 0.75];
         assert!(!degenerate(medium));

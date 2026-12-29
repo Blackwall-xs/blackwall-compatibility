@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{E_INVALIDARG, S_OK};
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::core::{HRESULT, HSTRING};
 
-use larp_core::patience::{Patience, of_windows};
+use bwcompat_core::patience::{Patience, of_windows};
 
 use super::story_events::{self, Of};
 use super::tasks::{self, Block, Outcome, answered, lock, outcome};
@@ -327,11 +327,11 @@ pub(super) fn free_on_disk(folder: &Path) -> u64 {
     free
 }
 
-/// How much of a disk stays free of what is kept only to save time, in bytes: what the player says (`LARP_KEEP_MIN_FREE_MB`, at least 2048 of them),
+/// How much of a disk stays free of what is kept only to save time, in bytes: what the player says (`BWCOMPAT_KEEP_MIN_FREE_MB`, at least 2048 of them),
 /// else `usual`. The last of it belongs to the saves, and to Windows.
 pub(super) fn stays(usual: u64) -> u64 {
     static ASKED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    ASKED.get_or_init(|| asked_to_stay(std::env::var("LARP_KEEP_MIN_FREE_MB").ok().as_deref())).unwrap_or(usual)
+    ASKED.get_or_init(|| asked_to_stay(std::env::var("BWCOMPAT_KEEP_MIN_FREE_MB").ok().as_deref())).unwrap_or(usual)
 }
 
 fn asked_to_stay(asked: Option<&str>) -> Option<u64> {

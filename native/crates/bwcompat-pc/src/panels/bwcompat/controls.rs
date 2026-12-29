@@ -1,5 +1,5 @@
-//! The menu's page "Controls": the mouse, the keyboard and what keys do (`crates/larp-hle/src/settings/menu.rs`, there from VODKA and
-//! larp-more-better, GPL-3.0-or-later). All of it is kept in `bindings.ini` by [`bwcompat_input::mnk`].
+//! The menu's page "Controls": the mouse, the keyboard and what keys do (`crates/bwcompat-hle/src/settings/menu.rs`, there from VODKA and
+//! upstream, GPL-3.0-or-later). All of it is kept in `bindings.ini` by [`bwcompat_input::mnk`].
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
@@ -35,8 +35,8 @@ pub(super) fn all() -> Vec<Control> {
     [Aim, Stick, InvertY, Sprint, Driving, Center, Actions, Wheel, Layout, Prompts].into_iter().chain(self::Pad::ALL.map(Pad)).chain(binds).chain([Reset]).collect()
 }
 
-/// What a pad does, for as long as the game runs: the launcher keeps these. (`larp-hle` `gameinput.rs`, `PadControl`, there from VODKA and
-/// larp-more-better, GPL-3.0-or-later; the speaker is this program's.)
+/// What a pad does, for as long as the game runs: the launcher keeps these. (`bwcompat-hle` `gameinput.rs`, `PadControl`, there from VODKA and
+/// upstream, GPL-3.0-or-later; the speaker is this program's.)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Pad {
     // The controller as GIN TONIC AMERICA / VODKA 0.9.2 play it. Live, and kept in the F1 menu's file.
@@ -121,15 +121,15 @@ impl Pad {
     /// What the launcher said at the start.
     fn began(self) -> Option<String> {
         let name = match self {
-            Self::HapticsBoost => "LARP_HAPTICS_BOOST",
-            Self::TriggerBoost => "LARP_DS_TRIGGER_BOOST",
-            Self::Touchpad => "LARP_DS_TOUCHPAD",
-            Self::TouchSpeed => "LARP_DS_TOUCH_SPEED",
-            Self::Background => "LARP_PAD_BACKGROUND",
-            Self::OtherLight => "LARP_XBOX_LED",
-            Self::LightBar => "LARP_DS_LIGHTBAR",
-            Self::Triggers => "LARP_DS_TRIGGER_STRENGTH",
-            Self::Speaker => "LARP_DS_SPEAKER_GAIN_DB",
+            Self::HapticsBoost => "BWCOMPAT_HAPTICS_BOOST",
+            Self::TriggerBoost => "BWCOMPAT_DS_TRIGGER_BOOST",
+            Self::Touchpad => "BWCOMPAT_DS_TOUCHPAD",
+            Self::TouchSpeed => "BWCOMPAT_DS_TOUCH_SPEED",
+            Self::Background => "BWCOMPAT_PAD_BACKGROUND",
+            Self::OtherLight => "BWCOMPAT_XBOX_LED",
+            Self::LightBar => "BWCOMPAT_DS_LIGHTBAR",
+            Self::Triggers => "BWCOMPAT_DS_TRIGGER_STRENGTH",
+            Self::Speaker => "BWCOMPAT_DS_SPEAKER_GAIN_DB",
         };
         std::env::var(name).ok().map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty())
     }
@@ -469,7 +469,7 @@ impl Menu {
         rows.extend(wrapped(&effect, EFFECT_ROWS, tone));
         let status = self.note.clone().unwrap_or_else(|| match mnk::bindings_path() {
             Some(path) => format!("File: {}", path.display()),
-            None => "Inactive: Mouse & Keyboard disabled (LARP_MNK=0, Enabled=0, or invalid bindings.ini).".into(),
+            None => "Inactive: Mouse & Keyboard disabled (BWCOMPAT_MNK=0, Enabled=0, or invalid bindings.ini).".into(),
         });
         rows.push(row(Band::Plain, vec![span(1, tail(&status, usize::from(COLUMNS - 2)), Tone::Later)]));
         rows.push(rule());

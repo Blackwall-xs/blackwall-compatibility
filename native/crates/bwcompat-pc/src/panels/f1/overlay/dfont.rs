@@ -52,15 +52,15 @@ pub(in crate::panels) mod theme {
 }
 
 /// The scale of every box in percent for a picture `height` lines high: 100 at about 920
-/// lines, never under 95 nor over 275. `over` (`LARP_UI_PCT`, 50 or more) replaces it.
+/// lines, never under 95 nor over 275. `over` (`BWCOMPAT_UI_PCT`, 50 or more) replaces it.
 pub(in crate::panels) fn scale_for(height: u32, over: Option<u32>) -> u32 {
     over.filter(|&pct| pct >= 50).map_or_else(|| (height * 117 / 1080).clamp(95, 275), |pct| pct.min(400))
 }
 
-/// [`scale_for`] with `LARP_UI_PCT` as it was at the start.
+/// [`scale_for`] with `BWCOMPAT_UI_PCT` as it was at the start.
 pub(in crate::panels) fn ui_scale(height: u32) -> u32 {
     static OVER: OnceLock<Option<u32>> = OnceLock::new();
-    scale_for(height, *OVER.get_or_init(|| std::env::var("LARP_UI_PCT").ok().and_then(|v| v.trim().parse().ok())))
+    scale_for(height, *OVER.get_or_init(|| std::env::var("BWCOMPAT_UI_PCT").ok().and_then(|v| v.trim().parse().ok())))
 }
 
 /// `base` pixels (at 100%) at `pct` percent.

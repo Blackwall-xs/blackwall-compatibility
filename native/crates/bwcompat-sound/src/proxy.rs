@@ -5,7 +5,7 @@
 //! Windows. Nothing of ours is between the engine and a stream that plays, with one exception: on a 5.1 output whose surround loudspeakers stand
 //! behind the listener, Windows is asked for those in the place of the ones at the sides, which such an output does not have.
 //!
-//! An output is only wrapped where one of these is wanted ([`around`]). `LARP_AUDIO_PROXY=0`: never. `LARP_AUDIO_51_REMAP=0`: a 5.1 output like that
+//! An output is only wrapped where one of these is wanted ([`around`]). `BWCOMPAT_AUDIO_PROXY=0`: never. `BWCOMPAT_AUDIO_51_REMAP=0`: a 5.1 output like that
 //! gets the loudspeakers at the sides, as before.
 //!
 //! After COROQ 1.5.1 (rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U, `coroq-hle/src/modules/media/audio_endpoint.rs`, GPL-3.0-or-later).
@@ -269,7 +269,7 @@ mod spatial {
                 return answer;
             }
             if behind {
-                once!(info, "sound: the surround loudspeakers of this 5.1 output are behind the listener and play what is at the sides (LARP_AUDIO_51_REMAP)");
+                once!(info, "sound: the surround loudspeakers of this 5.1 output are behind the listener and play what is at the sides (BWCOMPAT_AUDIO_51_REMAP)");
             }
             guard((), || {
                 if let Some(stream) = ISpatialAudioObjectRenderStream::from_raw_borrowed(&*out) {
@@ -412,13 +412,13 @@ fn not_off(value: Option<&str>) -> bool {
 
 fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| not_off(std::env::var("LARP_AUDIO_PROXY").ok().as_deref()))
+    *ON.get_or_init(|| not_off(std::env::var("BWCOMPAT_AUDIO_PROXY").ok().as_deref()))
 }
 
 /// Whether the output is a 5.1 one whose surround loudspeakers are behind, and those are to be asked for.
 fn behind(output: &IMMDevice) -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| not_off(std::env::var("LARP_AUDIO_51_REMAP").ok().as_deref())) && crate::endpoint::mask_of(output) == Some(FIVE_ONE_BEHIND)
+    *ON.get_or_init(|| not_off(std::env::var("BWCOMPAT_AUDIO_51_REMAP").ok().as_deref())) && crate::endpoint::mask_of(output) == Some(FIVE_ONE_BEHIND)
 }
 
 /// `KSAUDIO_SPEAKER_5POINT1`: front, center, low and back.

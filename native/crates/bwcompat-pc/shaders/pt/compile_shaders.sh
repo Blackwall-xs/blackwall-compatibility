@@ -66,7 +66,7 @@ export here dxc dxv stage
 export -f compile_pass
 printf '%s\0' "${passes[@]}" | xargs -0 -n1 -P8 bash -c 'compile_pass "$1"' _
 if [[ "$mode" == --only ]]; then
-    cp "$stage/$stem.dxil" "${LARP_PT_SHADER_OUT_DIR:-$here}/"
+    cp "$stage/$stem.dxil" "${BWCOMPAT_PT_SHADER_OUT_DIR:-$here}/"
     exit 0
 fi
 if [[ "$mode" != --reuse-only ]]; then

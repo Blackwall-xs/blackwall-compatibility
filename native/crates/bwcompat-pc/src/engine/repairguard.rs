@@ -19,10 +19,10 @@
 //! option off and back with it on. Which step of the repair drops the pose is
 //! not known.
 //!
-//! Off with `LARP_VEHICLE_REPAIR_GUARD=0`. RVAs are from the preferred base
+//! Off with `BWCOMPAT_VEHICLE_REPAIR_GUARD=0`. RVAs are from the preferred base
 //! `0x140000000`; the first bytes of each function are checked before anything
-//! uses it. From Blackwall Compatibility (`crates/larp-hle/src/repairguard.rs`); its
-//! `LARP_TEST_REPAIR_MS`, a tool to see the jump, is not here.
+//! uses it. From Blackwall Compatibility (`crates/bwcompat-hle/src/repairguard.rs`); its
+//! `BWCOMPAT_TEST_REPAIR_MS`, a tool to see the jump, is not here.
 
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -149,8 +149,8 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
         }
         same
     };
-    if !guard_enabled(std::env::var("LARP_VEHICLE_REPAIR_GUARD").ok().as_deref()) {
-        tracing::info!("vehicle repair guard: off (LARP_VEHICLE_REPAIR_GUARD=0)");
+    if !guard_enabled(std::env::var("BWCOMPAT_VEHICLE_REPAIR_GUARD").ok().as_deref()) {
+        tracing::info!("vehicle repair guard: off (BWCOMPAT_VEHICLE_REPAIR_GUARD=0)");
         return;
     }
     if !is(VEHICLE, &VEHICLE_ENTRY) || !HEALTH.iter().all(|&(rva, entry)| is(rva, entry)) {
@@ -161,10 +161,10 @@ pub(super) unsafe fn install(blake3_hex: &str, base: usize) {
     // aims into its first two instructions (`detour` compares them), and the
     // title has not started.
     match unsafe {
-        larp_loader::detour(base + REPAIR, &REPAIR_ENTRY, &[], repair as *const () as usize, &ORIGINAL)
+        bwcompat_loader::detour(base + REPAIR, &REPAIR_ENTRY, &[], repair as *const () as usize, &ORIGINAL)
     } {
         Ok(()) => tracing::info!(
-            "vehicle repair guard: repeated repairs of a whole vehicle are left out (LARP_VEHICLE_REPAIR_GUARD=0 turns it off)"
+            "vehicle repair guard: repeated repairs of a whole vehicle are left out (BWCOMPAT_VEHICLE_REPAIR_GUARD=0 turns it off)"
         ),
         Err(error) => tracing::warn!(%error, "vehicle repair guard: not installed"),
     }
@@ -238,7 +238,7 @@ fn needless(vehicle: usize, whole: impl FnOnce() -> bool) -> bool {
             gap_ms,
             "vehicle repair guard: something repairs a whole vehicle again and again (a mod's automatic repair?); \
              each repair makes the phone and the arm of a player in it jump for a frame, so they are left out until \
-             it is damaged (LARP_VEHICLE_REPAIR_GUARD=0 lets them through)"
+             it is damaged (BWCOMPAT_VEHICLE_REPAIR_GUARD=0 lets them through)"
         );
     }
     answer != Answer::Repair

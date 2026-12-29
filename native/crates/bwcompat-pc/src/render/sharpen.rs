@@ -71,7 +71,7 @@ fn which(kind: Kind, hdr: bool, tile: bool) -> usize {
 
 fn tiled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_SHARPEN_RCAS_TILE") && super::dlss_inputs::says("LARP_SHARPEN_RCAS_TILE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_SHARPEN_RCAS_TILE") && super::dlss_inputs::says("BWCOMPAT_SHARPEN_RCAS_TILE"))
 }
 
 /// What the programs take: the size and the strength, NIS a good deal more ([`of_nis`]).

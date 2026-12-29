@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 use super::{config, frontdoor, lights, reservoir, reuse, scene};
 use std::sync::{
     OnceLock,
@@ -31,15 +31,15 @@ impl Switch {
     }
 }
 
-static GI_ONLY: Switch = Switch::new("LARP_PT_GI_ONLY");
-static REAL_BOUNCE: Switch = Switch::new("LARP_PT_REAL_BOUNCE");
-static UNCAPPED_LIGHTS: Switch = Switch::new("LARP_PT_UNCAPPED_LIGHTS");
-static RTAO_HALF_RES: Switch = Switch::new("LARP_RTAO_HALF_RES");
+static GI_ONLY: Switch = Switch::new("BWCOMPAT_PT_GI_ONLY");
+static REAL_BOUNCE: Switch = Switch::new("BWCOMPAT_PT_REAL_BOUNCE");
+static UNCAPPED_LIGHTS: Switch = Switch::new("BWCOMPAT_PT_UNCAPPED_LIGHTS");
+static RTAO_HALF_RES: Switch = Switch::new("BWCOMPAT_RTAO_HALF_RES");
 static RTAO_HALF_EPOCH: AtomicU64 = AtomicU64::new(1);
-static BOUNCE_FULL_ESTIMATOR: Switch = Switch::new("LARP_PT_BOUNCE_FULL_ESTIMATOR");
-static RETIRE_PROBE_RESOLVE: Switch = Switch::new("LARP_PT_RETIRE_PROBE_RESOLVE");
+static BOUNCE_FULL_ESTIMATOR: Switch = Switch::new("BWCOMPAT_PT_BOUNCE_FULL_ESTIMATOR");
+static RETIRE_PROBE_RESOLVE: Switch = Switch::new("BWCOMPAT_PT_RETIRE_PROBE_RESOLVE");
 static RETIRE_PROBE_RESOLVE_EPOCH: AtomicU64 = AtomicU64::new(1);
-static SUN_STATS: Switch = Switch::new("LARP_PT_SUN_STATS");
+static SUN_STATS: Switch = Switch::new("BWCOMPAT_PT_SUN_STATS");
 static HIT_SCENE_HOOKED: AtomicBool = AtomicBool::new(false);
 static LIGHTS_HOOKED: AtomicBool = AtomicBool::new(false);
 
@@ -176,10 +176,10 @@ pub fn set_sun_stats_enabled(on: bool) {
     SUN_STATS.cell().store(on, Release);
 }
 
-/// Records the tracing passes without redundant copies, clears and barrier calls. The picture is the same. `LARP_PC_PT_GPU_OPT=0`: as before.
+/// Records the tracing passes without redundant copies, clears and barrier calls. The picture is the same. `BWCOMPAT_PC_PT_GPU_OPT=0`: as before.
 pub(super) fn gpu_opt_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| gpu_opt_asked(std::env::var("LARP_PC_PT_GPU_OPT").ok().as_deref()))
+    *ON.get_or_init(|| gpu_opt_asked(std::env::var("BWCOMPAT_PC_PT_GPU_OPT").ok().as_deref()))
 }
 
 pub(super) fn gpu_opt_asked(value: Option<&str>) -> bool {
@@ -189,7 +189,7 @@ pub(super) fn gpu_opt_asked(value: Option<&str>) -> bool {
 pub fn gi_spp_env_override() -> Option<u32> {
     static SPP: OnceLock<Option<u32>> = OnceLock::new();
     *SPP.get_or_init(|| {
-        std::env::var("LARP_PT_GI_SPP")
+        std::env::var("BWCOMPAT_PT_GI_SPP")
             .ok()
             .and_then(|v| v.trim().parse::<u32>().ok())
             .map(|v| v.clamp(1, 8))

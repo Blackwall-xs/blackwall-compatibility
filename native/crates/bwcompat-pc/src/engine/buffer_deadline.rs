@@ -1,6 +1,6 @@
 //! Retail save-buffer requests have a timeout in 30 Hz frames. Express the same
 //! allowance in unpaused title milliseconds. No changes to disk I/O or save data.
-//! Ported from LMB v0.9.0 buffer_deadline.rs and larp-game/hooks.rs (GPL-3.0-or-later).
+//! Ported from LMB v0.9.0 buffer_deadline.rs and bwcompat-game/hooks.rs (GPL-3.0-or-later).
 use std::sync::atomic::{AtomicUsize, Ordering::*};
 
 use super::{image, patch_pair};
@@ -28,7 +28,7 @@ macro_rules! title {
 /// # Safety
 /// The image of this build is mapped at base and no title thread has started.
 pub(super) unsafe fn install(hash: &str, base: usize) -> Result<(), String> {
-    if !super::enabled("LARP_BUFFER_DEADLINE") {
+    if !super::enabled("BWCOMPAT_BUFFER_DEADLINE") {
         return Ok(());
     }
     // SAFETY: verified retail image, still idle.

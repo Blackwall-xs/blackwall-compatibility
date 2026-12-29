@@ -17,7 +17,7 @@ use windows_sys::Win32::System::LibraryLoader::{
 };
 use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};
 
-use larp_pe::{
+use bwcompat_pe::{
     ImageInfo,
     layout::{data_directory_offset, read_u32},
 };

@@ -461,7 +461,7 @@ mod tests {
     use super::*;
 
     fn folder(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("larp-save-share-{name}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("bwcompat-save-share-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p
@@ -480,8 +480,8 @@ mod tests {
 
     #[test]
     fn a_failed_import_keeps_the_pending_save() {
-        let data = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
-        let share = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
+        let data = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
+        let share = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
         put(&share.path().join("first").join(SLOT), "first progress");
         put(&share.path().join("first/storage/cache"), "first storage");
         put(&share.path().join("second").join(SLOT), "second progress");
@@ -507,8 +507,8 @@ mod tests {
 
     #[test]
     fn a_file_named_saves_is_not_a_save_folder() {
-        let data = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
-        let share = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
+        let data = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
+        let share = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
         let entries = [("saves".to_owned(), b"not a folder".to_vec())];
         let bytes = zip::write(&entries, (0, 0)).unwrap();
         std::fs::write(share.path().join("invalid.zip"), bytes).unwrap();
@@ -526,8 +526,8 @@ mod tests {
             FILE_FLAG_BACKUP_SEMANTICS, FILE_SHARE_READ, FILE_SHARE_WRITE,
         };
 
-        let data = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
-        let share = Scratch::new_in(&std::env::temp_dir(), "larp-save-share-t").unwrap();
+        let data = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
+        let share = Scratch::new_in(&std::env::temp_dir(), "bwcompat-save-share-t").unwrap();
         let settings = format!("saves/{USER}/{SCID}/{SETTINGS}~0123456789abcdef/v1/0");
         let live_storage = data.path().join("storage/cache");
         put(&data.path().join(SLOT), "current progress");

@@ -66,7 +66,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Places {
     pub(crate) fn new(count: u32) -> Places {
-        let padded = super::dlss_inputs::says("LARP_PC_PLACES_OPT");
+        let padded = super::dlss_inputs::says("BWCOMPAT_PC_PLACES_OPT");
         Places {
             from: (0..count).map(|_| AtomicU64::new(0)).collect(),
             of: (0..count).map(|_| AtomicU32::new(0)).collect(),

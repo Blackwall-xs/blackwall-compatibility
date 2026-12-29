@@ -231,7 +231,7 @@ fn builds_beside_the_graphics_queue_are_of_what_was_there() {
 fn a_structure_asked_for_twice_is_built_in_order() {
     let Some(mut s) = Scene::new("rays-twice") else { return };
     let floats = |c: [[f32; 3]; 3]| c.iter().flatten().map(|f| f.to_bits()).collect::<Vec<_>>();
-    // (With `LARP_PC_RT_ASYNC_BUILD=0`, as players have it, nothing waits: then only what rays hit is looked at.)
+    // (With `BWCOMPAT_PC_RT_ASYNC_BUILD=0`, as players have it, nothing waits: then only what rays hit is looked at.)
     let counts = |s: &Scene, want: [u64; 2]| {
         let c = &s.d.r.rays.counts;
         let got = [&c.apart, &c.in_line].map(|c| c.load(Relaxed));
@@ -339,7 +339,7 @@ fn a_burst_of_builds_is_what_was_asked_for_every_frame() {
     s.d.quiet();
 }
 
-/// The lists a frame's builds are described in serve the next frame, with and without `LARP_PC_STRUCTURES_OPT2`, and rays hit the same.
+/// The lists a frame's builds are described in serve the next frame, with and without `BWCOMPAT_PC_STRUCTURES_OPT2`, and rays hit the same.
 #[test]
 fn staging_is_reused_from_frame_to_frame() {
     use crate::render::recorder::structures::Opt2;

@@ -13,7 +13,7 @@
 //! the scene, the one that chooses again, the bounds' and the distances the
 //! drawables give.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/tree_quality.rs`), after larp-more-better v0.8.1
+//! From Blackwall Compatibility (`apps/bwcompat/src/tree_quality.rs`), after upstream v0.8.1
 //! ("tree v10", GPL-3.0-or-later). Blackwall Compatibility puts it in only when the settings ask
 //! for more than the title's own quality at the start. Here it is always in,
 //! because the quality can be chosen while the game runs: at the title's own
@@ -229,7 +229,7 @@ unsafe fn restore(at: usize, old: &[u8]) -> Result<(), String> {
     unsafe {
         if !matches(at, old) {
             let now = std::slice::from_raw_parts(at as Ptr, old.len()).to_vec();
-            let _ = larp_loader::patch(at, &now, old);
+            let _ = bwcompat_loader::patch(at, &now, old);
             if !(matches(at, old)) {
                     return Err(format!("trees: could not restore {at:#x}"));
                 }
@@ -278,7 +278,7 @@ unsafe fn install_at(base: usize) -> Result<bool, String> {
         }
     }
     unsafe {
-        if larp_loader::patch(base + HANDOFF, &STOCK, &FIXED).is_err() || !check(HANDOFF, &FIXED) {
+        if bwcompat_loader::patch(base + HANDOFF, &STOCK, &FIXED).is_err() || !check(HANDOFF, &FIXED) {
             restore(base + HANDOFF, &STOCK)?;
             tracing::warn!("trees: left alone, the hand-over could not be held");
             return Ok(false);
@@ -329,7 +329,7 @@ unsafe fn install_at(base: usize) -> Result<bool, String> {
         let result = (|| -> Result<(), String> {
             for (at, old, target) in &calls {
                 undo.push((base + at, old));
-                larp_loader::call_site(base + at, old, *target).map_err(|e| e.to_string())?;
+                bwcompat_loader::call_site(base + at, old, *target).map_err(|e| e.to_string())?;
                 if !(!check(*at, old)) {
                     return Err(format!("trees: unchanged call at {at:#x}"));
                 }
@@ -337,7 +337,7 @@ unsafe fn install_at(base: usize) -> Result<bool, String> {
             for (at, old, target) in &slots {
                 undo.push((base + at, old));
                 let new = target.to_le_bytes();
-                larp_loader::patch(base + at, old, &new).map_err(|e| e.to_string())?;
+                bwcompat_loader::patch(base + at, old, &new).map_err(|e| e.to_string())?;
                 if !(check(*at, &new)) {
                     return Err(format!("trees: slot not written at {at:#x}"));
                 }

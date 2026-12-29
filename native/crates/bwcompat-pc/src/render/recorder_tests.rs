@@ -582,7 +582,7 @@ fn transient_words_match_the_general_walk_through_rebinds() {
 #[test]
 fn ordinary_words_match_across_layout_changes_and_holes() {
     let Some(mut d) = Desk::new("ordinary-words", &[], &[]) else { return };
-    assert_eq!(d.rec.recorder_opt, super::super::dlss_inputs::says("LARP_PC_RECORDER_OPT"));
+    assert_eq!(d.rec.recorder_opt, super::super::dlss_inputs::says("BWCOMPAT_PC_RECORDER_OPT"));
     persistent(&d);
     d.bind(0, 2, d.record(7));
     d.bind(0, 4, d.record(8));
@@ -624,7 +624,7 @@ fn ordinary_words_match_across_layout_changes_and_holes() {
 
 #[test]
 fn overread_copies_keep_zeroes_and_count_only_new_uploads() {
-    if std::env::var("LARP_CBV_PAD").is_ok_and(|v| matches!(v.trim(), "0" | "off")) {
+    if std::env::var("BWCOMPAT_CBV_PAD").is_ok_and(|v| matches!(v.trim(), "0" | "off")) {
         return;
     }
     let Some(mut d) = Desk::new("constant-padding", &[], &[]) else { return };
@@ -1327,7 +1327,7 @@ fn state_dedup_tracks_live_values_signatures_and_list_boundaries() {
 fn state_dedup_zero_replays_every_setter_and_keeps_every_call() {
     use super::super::smooth::tests::{available, clean};
     let Some((mut d, _, _)) = available(state_fixture()) else { return };
-    let option = std::env::var("LARP_PC_RECORDER_STATE_DEDUP").ok();
+    let option = std::env::var("BWCOMPAT_PC_RECORDER_STATE_DEDUP").ok();
     assert_eq!(d.rec.dedup, super::super::dlss_inputs::unless_off(option.as_deref()));
     assert!(super::super::dlss_inputs::unless_off(None));
     // Exercise the same parser without mutating the process environment of other tests.
@@ -1771,7 +1771,7 @@ fn buffer_shadows_are_invalidated_by_recorded_copies_and_timestamps() {
             buffers.unlocked(lock);
             let before = written();
             buffers.unlocked(lock);
-            let enabled = super::super::dlss_inputs::says("LARP_PC_BUFFER_DIFF");
+            let enabled = super::super::dlss_inputs::says("BWCOMPAT_PC_BUFFER_DIFF");
             assert_eq!(written() - before, if enabled { 0 } else { len as u64 });
             let stamp = space.stamp(address, len as u64);
             if clock {
@@ -2421,7 +2421,7 @@ mod prove;
 #[path = "keep_draws_tests.rs"]
 mod keep_draws;
 
-/// The cases of Blackwall Compatibility's own test (`crates/larp-gpu/src/draw.rs`).
+/// The cases of Blackwall Compatibility's own test (`crates/bwcompat-gpu/src/draw.rs`).
 #[test]
 fn constants_are_copied_longer_where_a_program_reads_past_them() {
     assert_eq!([padded(256, 260), padded(16, 16), padded(16, 256), padded(32, 0x1_0000)], [512, 0, 256, 0x1_0000]);

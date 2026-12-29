@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use larp_pe::{ImageInfo, ImportSymbol};
+use bwcompat_pe::{ImageInfo, ImportSymbol};
 use tracing::field::{Field, Visit};
 use tracing::span;
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc};
@@ -133,8 +133,8 @@ fn what_is_replaced_is_there_and_nothing_else_comes_to_the_library() {
         assert!(others.is_empty(), "+{function:x} is used at {others:x?} too");
     }
 
-    // What `larp_game` changes for the prompts: a function's beginning, and a pointer to another function.
-    let prompts = larp_game::identify(BUILD).unwrap().key_prompts;
+    // What `bwcompat_game` changes for the prompts: a function's beginning, and a pointer to another function.
+    let prompts = bwcompat_game::identify(BUILD).unwrap().key_prompts;
     assert_eq!(program.at(prompts.class_lookup.0 as usize, prompts.class_lookup_entry.len()), prompts.class_lookup_entry);
     let pointer = u64::from_le_bytes(program.at(prompts.movie_address_builder.0 as usize, 8).try_into().unwrap());
     let builder = (pointer - program.info.image_base) as u32;
@@ -226,7 +226,7 @@ fn everything_finds_its_place_in_the_program() {
     let this = concat!(module_path!(), "::everything_finds_its_place_in_the_program");
     let ours = |speaker: &str| {
         let asked: [(&str, &dyn AsRef<std::ffi::OsStr>); 5] =
-            [("LARP_MNK", &"1"), ("LARP_MNK_BINDINGS", &ini), ("LARP_DS_TRIGGERS", &"1"), ("LARP_DS_PS5_FEEL", &"1"), ("LARP_DS_SPEAKER", &speaker)];
+            [("BWCOMPAT_MNK", &"1"), ("BWCOMPAT_MNK_BINDINGS", &ini), ("BWCOMPAT_DS_TRIGGERS", &"1"), ("BWCOMPAT_DS_PS5_FEEL", &"1"), ("BWCOMPAT_DS_SPEAKER", &speaker)];
         alone(this, &asked)
     };
     if !["1", "police"].into_iter().any(ours) {
@@ -254,7 +254,7 @@ fn everything_finds_its_place_in_the_program() {
     assert!(vehicle::auto_center_hook_active() && native_actions::installed());
     let replaced = engine::replaced().into_iter().map(|function| (function.rva, function.entry.len(), "the engine's own function"));
     let mut wanted: Vec<_> = replaced.chain([(engine::UNUSED_CALL.0, 5, "the unused call")]).chain(CHANGED_TOO).collect();
-    if std::env::var("LARP_DS_SPEAKER").unwrap() == "police" {
+    if std::env::var("BWCOMPAT_DS_SPEAKER").unwrap() == "police" {
         wanted.retain(|&(rva, ..)| rva != 0x4DE_6BC0);
         wanted.extend(RADIO_ALONE);
     }
@@ -289,7 +289,7 @@ const TRUEKEYS: [(usize, usize); 34] = [
 fn truekeys_finds_its_places_as_the_program_has_them() {
     let ini = std::env::temp_dir().join(format!("bwcompat-program-truekeys-{}.ini", std::process::id()));
     let this = concat!(module_path!(), "::truekeys_finds_its_places_as_the_program_has_them");
-    if !alone(this, &[("LARP_MNK", &"1"), ("LARP_MNK_BINDINGS", &ini), ("LARP_DS_TRIGGERS", &"1"), ("LARP_DS_PS5_FEEL", &"1")]) {
+    if !alone(this, &[("BWCOMPAT_MNK", &"1"), ("BWCOMPAT_MNK_BINDINGS", &ini), ("BWCOMPAT_DS_TRIGGERS", &"1"), ("BWCOMPAT_DS_PS5_FEEL", &"1")]) {
         assert!(!ini.exists());
         return;
     }

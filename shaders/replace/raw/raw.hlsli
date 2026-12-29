@@ -1,7 +1,7 @@
 // Adapted from NEAT v0.2.0 (clemthohere/NEAT-Xbox-compatibility-layer), GPL-3.0-or-later.
 // Skin/SSS-only separable bilateral pre-filter + raw passthrough for the sun's shadows: the body
 // of the raw versions of the game's two blurs (c256ba4a5ae07ebe, X, and 58eaf4a171102e0a, Y),
-// which run in place of those while DLSS Ray Reconstruction upscales (crates/larp-gpu/src/raw_shadows.rs).
+// which run in place of those while DLSS Ray Reconstruction upscales (crates/bwcompat-gpu/src/raw_shadows.rs).
 //
 // Non-SSS surfaces (cloth, concrete, foliage, vehicles, etc.) pass through completely untouched
 // so DLSS Ray Reconstruction receives raw 1 px MC shadow samples.

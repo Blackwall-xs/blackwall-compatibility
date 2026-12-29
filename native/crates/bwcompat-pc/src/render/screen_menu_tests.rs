@@ -13,7 +13,7 @@ static MENU: Mutex<Vec<Arc<Pane>>> = Mutex::new(Vec::new());
 /// The menu again and again, while the card has as much to do as in play: as large as ours, painted anew by a thread of its own, which has the card's
 /// lists timed from then on, as the real one does. As [`streamline_makes_pictures_between_those_of_a_window`]: alone in its process, and only with
 /// `BWCOMPAT_STREAMLINE=1`. `BWCOMPAT_F10_TIMES`: so often it is opened; `BWCOMPAT_F10_LOAD`: how much the card has to copy for a frame.
-/// `BWCOMPAT_F10_WARP=1`: with Frame Warp. `LARP_FG_BACKEND=ngx`: with the pictures of [`generated`], for comparison.
+/// `BWCOMPAT_F10_WARP=1`: with Frame Warp. `BWCOMPAT_FG_BACKEND=ngx`: with the pictures of [`generated`], for comparison.
 #[test]
 fn a_menu_opens_over_streamlines_pictures() {
     if std::env::var("BWCOMPAT_STREAMLINE").map_or(true, |v| v != "1") {
@@ -23,13 +23,13 @@ fn a_menu_opens_over_streamlines_pictures() {
     const SIZE: [u32; 2] = [1280, 720];
     const BYTES: u64 = 32 << 20;
     const AHEAD: u64 = 8;
-    larp_core::logging::init();
+    bwcompat_core::logging::init();
     unlock::before_the_device();
     let gpu = Gpu::get().unwrap();
     streamline::init(&gpu.device);
     // (As the renderer does as it starts: without the clock no list is timed.)
     work::start(&gpu.device);
-    let through_ngx = std::env::var("LARP_FG_BACKEND").is_ok_and(|v| v == "ngx");
+    let through_ngx = std::env::var("BWCOMPAT_FG_BACKEND").is_ok_and(|v| v == "ngx");
     assert!(streamline::active() != through_ngx, "its line in the log says why");
     if !through_ngx {
         [None, Some("sl.common.dll"), Some("sl.pcl.dll")].into_iter().for_each(asks_us);

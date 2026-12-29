@@ -8,15 +8,15 @@
 //! So a worker looks on for a moment ([`Look`]) before it sleeps. It counts as awake meanwhile, so nobody wakes another one for what it will find.
 //! What follows is the engine's own again: it says that it sleeps, looks once more, and sleeps.
 //!
-//! `LARP_PC_JOB_LOOK=<microseconds>[x<workers>]` says for how long, and how many of them at the same time; `0` leaves it as the engine has it. Several
+//! `BWCOMPAT_PC_JOB_LOOK=<microseconds>[x<workers>]` says for how long, and how many of them at the same time; `0` leaves it as the engine has it. Several
 //! of these with commas between them take turns of [`TURN`] each, so that one run tells them apart. The log says what each of them did.
-//! `LARP_PC_JOB_ADAPTIVE=1` keeps that budget for the first workers looking for a job. Once several are idle the rest may sleep after 15 us.
+//! `BWCOMPAT_PC_JOB_ADAPTIVE=1` keeps that budget for the first workers looking for a job. Once several are idle the rest may sleep after 15 us.
 //!
 //! How many look on is only counted when something asks for it, a limit of workers or adaptive polling. All of them write that count, and without
-//! either nobody reads it. `LARP_PC_JOBS_OPT2=0` counts them always, as before.
+//! either nobody reads it. `BWCOMPAT_PC_JOBS_OPT2=0` counts them always, as before.
 //!
 //! With the default look and futex, after 15 us with no queue progress one worker per pool keeps looking for the full 30 us.
-//! Explicit polling settings take precedence. `LARP_PC_JOB_OPT=0` restores the original polls and wake scan.
+//! Explicit polling settings take precedence. `BWCOMPAT_PC_JOB_OPT=0` restores the original polls and wake scan.
 use std::arch::x86_64::{_mm_pause, _rdtsc};
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -82,7 +82,7 @@ const _: () = assert!(size_of::<Queue>() == 0x6008);
 // cannot protect its borrowed slots. Stop sampling before teardown starts.
 static WATCH_POOLS: Mutex<bool> = Mutex::new(false);
 
-unsafe extern "C" fn before_pool_shutdown(_: *mut larp_loader::callhook::Regs) {
+unsafe extern "C" fn before_pool_shutdown(_: *mut bwcompat_loader::callhook::Regs) {
     *WATCH_POOLS.lock().unwrap_or_else(PoisonError::into_inner) = false;
 }
 
@@ -93,7 +93,7 @@ pub(super) unsafe fn enable_pool_watch(base: usize) {
     // push rsi, rdi, rbx; sub rsp, 20h; mov dword ptr [rcx+20h], 0
     const ENTRY: [u8; 14] = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0xC7, 0x41, 0x20, 0, 0, 0, 0];
     // SAFETY: whole position-independent instructions at the function entry.
-    match unsafe { larp_loader::callhook::hook_entry(base + SHUTDOWN, &ENTRY, before_pool_shutdown) } {
+    match unsafe { bwcompat_loader::callhook::hook_entry(base + SHUTDOWN, &ENTRY, before_pool_shutdown) } {
         Ok(()) => *WATCH_POOLS.lock().unwrap_or_else(PoisonError::into_inner) = true,
         Err(error) => tracing::warn!(%error, "SysDependency: cannot guard pool lifetime, stall recovery disabled"),
     }
@@ -228,7 +228,7 @@ fn quiet_position(pool: &Pool, second: Option<&Pool>) -> Option<u32> {
 
 pub(super) fn job_opt_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::enabled("LARP_PC_JOB_OPT"))
+    *ON.get_or_init(|| super::enabled("BWCOMPAT_PC_JOB_OPT"))
 }
 
 /// How long a worker looks on, and how many may at the same time.
@@ -350,7 +350,7 @@ struct State {
     now: AtomicUsize,
     /// Since when, and what had been taken out of each queue then.
     since: Mutex<(Instant, Vec<u32>)>,
-    /// Count those that look on even if nothing asks how many there are (`LARP_PC_JOBS_OPT2=0`).
+    /// Count those that look on even if nothing asks how many there are (`BWCOMPAT_PC_JOBS_OPT2=0`).
     always_counted: bool,
     /// How many look on just now, of those that are counted ([`State::counts_lookers`]).
     looking: Alone,
@@ -685,19 +685,19 @@ unsafe extern "system" fn wake(event: usize) -> i32 {
 /// # Safety
 /// See [`super::install`].
 pub(super) unsafe fn install(base: usize) -> Result<(), String> {
-    let asked = std::env::var("LARP_PC_JOB_LOOK").ok();
+    let asked = std::env::var("BWCOMPAT_PC_JOB_LOOK").ok();
     let looks = asked.as_deref().and_then(looks).unwrap_or_else(|| {
         if let Some(asked) = &asked {
-            tracing::warn!("the engine: LARP_PC_JOB_LOOK={asked} says nothing: microseconds[xworkers], up to {MOST} of them");
+            tracing::warn!("the engine: BWCOMPAT_PC_JOB_LOOK={asked} says nothing: microseconds[xworkers], up to {MOST} of them");
         }
         vec![USUAL]
     });
     tracing::info!("the engine: its workers look on before they sleep: {looks:?}");
     let mut state = State::new(base, looks);
     state.optimized = job_opt_enabled();
-    state.always_counted = !super::enabled("LARP_PC_JOBS_OPT2");
+    state.always_counted = !super::enabled("BWCOMPAT_PC_JOBS_OPT2");
     if state.looks.iter().any(|l| l.micros > SHORT_US)
-        && std::env::var("LARP_PC_JOB_ADAPTIVE").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
+        && std::env::var("BWCOMPAT_PC_JOB_ADAPTIVE").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
     {
         let full = full_looks(super::placement::frame_threads());
         state.full = Some(full);
@@ -705,8 +705,8 @@ pub(super) unsafe fn install(base: usize) -> Result<(), String> {
     }
     // (Or they sleep at a word of ours, and are woken there: then these two calls are not theirs any more.)
     let at_a_word = super::futex::install(crate::title::BUILD, base);
-    state.share_tail = state.optimized && at_a_word && asked.is_none() && std::env::var_os("LARP_PC_JOB_ADAPTIVE").is_none();
-    tracing::info!(optimized = state.optimized, share_tail = state.share_tail, "the engine: job polling and wakes (LARP_PC_JOB_OPT)");
+    state.share_tail = state.optimized && at_a_word && asked.is_none() && std::env::var_os("BWCOMPAT_PC_JOB_ADAPTIVE").is_none();
+    tracing::info!(optimized = state.optimized, share_tail = state.share_tail, "the engine: job polling and wakes (BWCOMPAT_PC_JOB_OPT)");
     let _ = STATE.set(state);
     // (With a mod: it may change these places itself.)
     if asked.is_some_and(|v| v.trim() == "0") {
@@ -718,7 +718,7 @@ pub(super) unsafe fn install(base: usize) -> Result<(), String> {
         }
         engines.store(base + call.to, Release);
         // SAFETY: by contract; the bytes are compared, and ours take and give what the engine's do.
-        unsafe { larp_loader::call_site(base + call.at, &call.is, ours) }.map_err(|e| format!("the engine: its workers at +{:#x}: {e}", call.at))?;
+        unsafe { bwcompat_loader::call_site(base + call.at, &call.is, ours) }.map_err(|e| format!("the engine: its workers at +{:#x}: {e}", call.at))?;
     }
     Ok(())
 }
@@ -1023,7 +1023,7 @@ mod tests {
         state.full = Some(2);
         assert!(state.counts_lookers(USUAL), "adaptive polling reads the count");
         (state.full, state.always_counted) = (None, true);
-        assert!(state.counts_lookers(USUAL), "LARP_PC_JOBS_OPT2=0");
+        assert!(state.counts_lookers(USUAL), "BWCOMPAT_PC_JOBS_OPT2=0");
 
         // The job and what is counted for the log are the same either way, and the count comes out even.
         for always_counted in [false, true] {

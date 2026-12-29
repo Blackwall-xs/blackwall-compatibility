@@ -3,17 +3,17 @@
 //! A `Sleep` of one or two milliseconds takes up to twice that, for it ends with the next tick of Windows' clock. A timer of its own for each thread
 //! ends in time. Three kinds of places in the engine's code are known by where they are:
 //!
-//! - the mixer's two, whose waits of up to 10 ms go by the timer too (`LARP_AUDIO_PACER_HIRES=0`: not);
+//! - the mixer's two, whose waits of up to 10 ms go by the timer too (`BWCOMPAT_AUDIO_PACER_HIRES=0`: not);
 //! - the loops in which the main thread looks and sleeps while it loads. Set to 1000 microseconds the timer takes 1.57 ms there, for it ends at the
-//!   clock's half milliseconds, and to 800 it takes 1.02 (`LARP_LOAD_POLL_US`; 0: as the others);
+//!   clock's half milliseconds, and to 800 it takes 1.02 (`BWCOMPAT_LOAD_POLL_US`; 0: as the others);
 //! - the two sides of the hand-over that every tick of a loading screen goes through: the main thread posts it to the render thread and looks each
 //!   millisecond whether that has answered, and the render thread looks for a post only after each sleep of two towards the next picture. So the main
 //!   thread slept 0.8 to 1.6 s of a load. Each of the two sleeps now also ends when the other side comes to its own; a wake too many only makes it look
-//!   again (`LARP_LOAD_HAND_OVER=0`: they run their time).
+//!   again (`BWCOMPAT_LOAD_HAND_OVER=0`: they run their time).
 //!
-//! `LARP_SHORT_SLEEP_HIRES=0` leaves all other sleeps and waits of one or two milliseconds to Windows. Longer ones are never touched.
+//! `BWCOMPAT_SHORT_SLEEP_HIRES=0` leaves all other sleeps and waits of one or two milliseconds to Windows. Longer ones are never touched.
 //!
-//! From Blackwall Compatibility's `crates/larp-hle/src/modules/waits.rs` (GPL-3.0-or-later), there in part after larp-more-better v0.7.0.
+//! From Blackwall Compatibility's `crates/bwcompat-hle/src/modules/waits.rs` (GPL-3.0-or-later), there in part after upstream v0.7.0.
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr::null;
 use std::sync::OnceLock;
@@ -52,11 +52,11 @@ fn settings() -> &'static Settings {
         let said = |name: &str| std::env::var(name).ok();
         let not_off = |name: &str| said(name).is_none_or(|v| v.trim() != "0");
         Settings {
-            short: short(said("LARP_SHORT_SLEEP_HIRES").as_deref()),
-            mixer: not_off("LARP_AUDIO_PACER_HIRES"),
-            load_us: load_us(said("LARP_LOAD_POLL_US").as_deref()),
-            fast_poll: said("LARP_LOAD_POLL_US").is_none(),
-            hand_over: not_off("LARP_LOAD_HAND_OVER").then(two_events).flatten(),
+            short: short(said("BWCOMPAT_SHORT_SLEEP_HIRES").as_deref()),
+            mixer: not_off("BWCOMPAT_AUDIO_PACER_HIRES"),
+            load_us: load_us(said("BWCOMPAT_LOAD_POLL_US").as_deref()),
+            fast_poll: said("BWCOMPAT_LOAD_POLL_US").is_none(),
+            hand_over: not_off("BWCOMPAT_LOAD_HAND_OVER").then(two_events).flatten(),
         }
     })
 }

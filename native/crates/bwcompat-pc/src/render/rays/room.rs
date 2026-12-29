@@ -1,5 +1,5 @@
 //! From Nerr 7.1 (5bf70b4, GPL-3.0-or-later).
-//! Room for ray-tracing structures below Ultra (`LARP_RT_ROOM`, from Fidelity-Hustler `c87610f7`).
+//! Room for ray-tracing structures below Ultra (`BWCOMPAT_RT_ROOM`, from Fidelity-Hustler `c87610f7`).
 //!
 //! Levels 1 and 2 get 384 new entries per frame and 500 MiB from the engine, where Ultra (level 3)
 //! gets 1,024 and 700 MiB. In busy streets at high resolutions, what comes last gets no entry and
@@ -14,7 +14,7 @@
 //! Medium and High for three times that, Ultra for six. The
 //! engine makes its two buffers from the same number right after [`SETUP`]: 12 bytes a corner and twice 4, so 40 MiB more.
 //!
-//! `LARP_RT_ROOM=0` keeps engine defaults; `LARP_RT_ROOM=1` forces Ultra room on every card.
+//! `BWCOMPAT_RT_ROOM=0` keeps engine defaults; `BWCOMPAT_RT_ROOM=1` forces Ultra room on every card.
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 const SETUP: usize = 0x0325_E740;
@@ -121,7 +121,7 @@ unsafe extern "system" fn setup(level: u32) {
     let base = IMAGE.load(Ordering::Acquire);
     // SAFETY: the engine function whose call site we replaced.
     let original: unsafe extern "system" fn(u32) = unsafe { std::mem::transmute(base + SETUP) };
-    let is_roomy = roomy(level, crate::render::card_memory(), std::env::var("LARP_RT_ROOM").ok().as_deref());
+    let is_roomy = roomy(level, crate::render::card_memory(), std::env::var("BWCOMPAT_RT_ROOM").ok().as_deref());
     // SAFETY: `base + WAY` is verified retail build address.
     unsafe { sized(level, is_roomy, (base + WAY) as *mut u8, |lvl| original(lvl)) };
     if is_roomy {
@@ -160,7 +160,7 @@ pub(in crate::render) unsafe fn install(base: usize) -> Result<(), String> {
     }
     CORNERS_KNOWN.store(other.is_none(), Ordering::Release);
     // SAFETY: verified call bytes and unstarted image; `call_site` handles >2 GiB trampolines.
-    unsafe { larp_loader::call_site(at, &CALL_BYTES, setup as *const () as usize) }
+    unsafe { bwcompat_loader::call_site(at, &CALL_BYTES, setup as *const () as usize) }
         .map_err(|e| format!("RT room: hook at +{CALL:#x}: {e}"))
 }
 

@@ -15,7 +15,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::compiled::{HEAD, Name};
 
-/// The list, in the folder of what is kept. (`apps/larp`'s `native/prepare.rs` reads it, too.)
+/// The list, in the folder of what is kept. (`apps/bwcompat`'s `native/prepare.rs` reads it, too.)
 pub(super) const FILE: &str = "broken.txt";
 const TITLE: &str = "pipelines this driver's compiler crashes on, for ";
 /// So many of the list the log names one by one.

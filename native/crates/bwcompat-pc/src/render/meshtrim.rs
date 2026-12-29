@@ -7,7 +7,7 @@
 //!
 //! This edits the finished containers: the stores of such outputs go, the outputs behind them get their new numbers, and the tables that describe
 //! the interface follow. Every other instruction stays as it is, and so does a pair with anything in it that is not known here. (The classic
-//! version has the same in `larp-gpu/src/pipeline/meshtrim.rs`, where it is off by itself.)
+//! version has the same in `bwcompat-gpu/src/pipeline/meshtrim.rs`, where it is off by itself.)
 
 use std::borrow::Cow;
 use std::cell::OnceCell;
@@ -18,11 +18,11 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use super::fast::Map;
 
-/// Pairs that hold fewer groups at a time than this take part. `LARP_MESH_TRIM`: those below [`ENOUGH`] unset or with `1`, none with `0`, every
+/// Pairs that hold fewer groups at a time than this take part. `BWCOMPAT_MESH_TRIM`: those below [`ENOUGH`] unset or with `1`, none with `0`, every
 /// pair that gets more of them with `all`. NVIDIA only: [`groups`] was measured there.
 fn below() -> u32 {
     static BELOW: OnceLock<u32> = OnceLock::new();
-    *BELOW.get_or_init(|| wanted("LARP_MESH_TRIM"))
+    *BELOW.get_or_init(|| wanted("BWCOMPAT_MESH_TRIM"))
 }
 
 fn wanted(switch: &str) -> u32 {
@@ -38,11 +38,11 @@ fn asked(value: &str) -> u32 {
     }
 }
 
-/// `LARP_PC_RENDER_MESH_VERTICES=1`, to measure: every mesh program says that it gives out as many primitives as it has vertices (and draws
+/// `BWCOMPAT_PC_RENDER_MESH_VERTICES=1`, to measure: every mesh program says that it gives out as many primitives as it has vertices (and draws
 /// nonsense), so that the counts of a listing tell how many vertices the groups have.
 fn says_vertices() -> bool {
     static SAYS: OnceLock<bool> = OnceLock::new();
-    *SAYS.get_or_init(|| std::env::var("LARP_PC_RENDER_MESH_VERTICES").is_ok_and(|v| v.trim() == "1"))
+    *SAYS.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_MESH_VERTICES").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Pipelines made with fewer outputs.
@@ -160,10 +160,10 @@ fn room_of(mesh: &[u8], pixel: &[u8]) -> Option<u32> {
     Some(holds(&mut read.iter().map(|r| r.1)))
 }
 
-/// Whether a pair has so little room that its packed form is worth a look. `LARP_MESH_PACK` has the values of `LARP_MESH_TRIM` ([`below`]).
+/// Whether a pair has so little room that its packed form is worth a look. `BWCOMPAT_MESH_PACK` has the values of `BWCOMPAT_MESH_TRIM` ([`below`]).
 pub(super) fn packs(mesh: &[u8], pixel: &[u8]) -> bool {
     static BELOW: OnceLock<u32> = OnceLock::new();
-    let below = *BELOW.get_or_init(|| wanted("LARP_MESH_PACK"));
+    let below = *BELOW.get_or_init(|| wanted("BWCOMPAT_MESH_PACK"));
     below != 0 && !says_vertices() && room(mesh, pixel).is_some_and(|room| room < below)
 }
 
@@ -1911,7 +1911,7 @@ mod tests {
         assert!(Module::parse(&out.bytes[..out.bytes.len() - 4]).is_none());
     }
 
-    /// Pairs of the game's programs, from the list of its pipelines: what is trimmed and how long it takes. With `LARP_TEST_MESH_PAIRS=<folder>`
+    /// Pairs of the game's programs, from the list of its pipelines: what is trimmed and how long it takes. With `BWCOMPAT_TEST_MESH_PAIRS=<folder>`
     /// some of them go there, for the SDK's validator to look at.
     #[test]
     #[ignore = "needs the pack of the game's programs"]
@@ -1919,8 +1919,8 @@ mod tests {
         use super::super::desc::Stage;
         use super::super::pack::{Pack, tests::real};
         let pack = Pack::open(&real()).unwrap();
-        let folder = std::env::var_os("LARP_TEST_MESH_PAIRS").map(std::path::PathBuf::from);
-        let list = std::fs::read_to_string(std::env::var_os("LARP_TEST_MESH_LIST").expect("lines of two hashes")).unwrap();
+        let folder = std::env::var_os("BWCOMPAT_TEST_MESH_PAIRS").map(std::path::PathBuf::from);
+        let list = std::fs::read_to_string(std::env::var_os("BWCOMPAT_TEST_MESH_LIST").expect("lines of two hashes")).unwrap();
         let (mut asked, mut can, mut new, mut time, mut looking) = (0, 0, 0, std::time::Duration::ZERO, std::time::Duration::ZERO);
         for line in list.lines() {
             let mut hashes = line.split_whitespace().map(|h| u64::from_str_radix(h, 16).unwrap());

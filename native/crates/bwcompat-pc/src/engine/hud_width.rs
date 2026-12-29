@@ -182,30 +182,30 @@ unsafe fn put(base: usize, least: f32) -> Result<(), String> {
     if let Some((at, _)) = places.into_iter().find(|(at, is)| unsafe { std::slice::from_raw_parts((base + at) as *const u8, is.len()) } != *is) {
         return Err(format!("the engine: its safe zone is another at +{at:#x}"));
     }
-    let said = |e: larp_loader::DetourError| format!("the engine: its safe zone: {e}");
+    let said = |e: bwcompat_loader::DetourError| format!("the engine: its safe zone: {e}");
     // SAFETY: by contract; the bytes were compared. The stubs do what stood there, and leave alone what is needed after it.
     unsafe {
         // (The lists come first: without them a narrow zone would cut them off.)
         ENGINE_MEASURE.store(base + MEASURE, Release);
         ENGINE_ARRANGE.store(base + ARRANGE, Release);
         for (at, call) in &MEASURES {
-            larp_loader::call_stub(base + at, call, &go(measure as *const () as usize)).map_err(said)?;
+            bwcompat_loader::call_stub(base + at, call, &go(measure as *const () as usize)).map_err(said)?;
         }
-        larp_loader::patch(base + ARRANGES.0, &ARRANGES.1, &go(arrange as *const () as usize)).map_err(said)?;
-        larp_loader::call_stub(base + LAYS_OUT.0, &LAYS_OUT.1, &frame_stub()).map_err(said)?;
-        larp_loader::call_stub(base + MADE.0, &MADE.1, &zone_stub(&MADE.1, ZONE.as_ptr() as usize)).map_err(said)?;
-        larp_loader::call_stub(base + CHANGED.0, &CHANGED.1, &zone_stub(&CHANGED.1, ZONE.as_ptr() as usize)).map_err(said)?;
+        bwcompat_loader::patch(base + ARRANGES.0, &ARRANGES.1, &go(arrange as *const () as usize)).map_err(said)?;
+        bwcompat_loader::call_stub(base + LAYS_OUT.0, &LAYS_OUT.1, &frame_stub()).map_err(said)?;
+        bwcompat_loader::call_stub(base + MADE.0, &MADE.1, &zone_stub(&MADE.1, ZONE.as_ptr() as usize)).map_err(said)?;
+        bwcompat_loader::call_stub(base + CHANGED.0, &CHANGED.1, &zone_stub(&CHANGED.1, ZONE.as_ptr() as usize)).map_err(said)?;
         if least < FRAME_LEAST {
             let refuses = base + REFUSES.0;
-            let ours = larp_loader::near_data(refuses, 4).map_err(said)?;
+            let ours = bwcompat_loader::near_data(refuses, 4).map_err(said)?;
             (ours as *mut f32).write(least);
             let mut code = REFUSES.1;
             let far = i32::try_from(ours as i64 - (refuses + code.len()) as i64).map_err(|e| format!("the engine: its safe zone: {e}"))?;
             code[4..].copy_from_slice(&far.to_le_bytes());
-            larp_loader::patch(refuses, &REFUSES.1, &code).map_err(said)?;
+            bwcompat_loader::patch(refuses, &REFUSES.1, &code).map_err(said)?;
         }
-        larp_loader::call_stub(base + ENDS.0, &ENDS.1, &ends_stub(least)).map_err(said)?;
-        larp_loader::patch(base + LEAST.0, &LEAST.1, &least.to_le_bytes()).map_err(said)?;
+        bwcompat_loader::call_stub(base + ENDS.0, &ENDS.1, &ends_stub(least)).map_err(said)?;
+        bwcompat_loader::patch(base + LEAST.0, &LEAST.1, &least.to_le_bytes()).map_err(said)?;
     }
     Ok(())
 }

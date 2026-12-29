@@ -1,18 +1,18 @@
 //! The lighting's recording job in up to four, each on a thread of its own. Automatic with at least six recording
-//! workers lending async contexts on a discrete adapter. `LARP_LIGHTING_SPLIT=0` disables it, `=1` requests it explicitly.
+//! workers lending async contexts on a discrete adapter. `BWCOMPAT_LIGHTING_SPLIT=0` disables it, `=1` requests it explicitly.
 //!
 //! It is by far the longest of a frame's jobs, and with it first (`order.rs`) a frame can be recorded no faster than this one. Here it is cut at places
 //! where no pass is open, its parts go into the ring one behind the other, so the card runs them as before, and each waits for what it reads of the
-//! others. It comes with the order of jobs that knows the parts, which then stands in place of `order.rs`: `LARP_SUBRENDER_LPT`,
-//! `LARP_LPT_DYNAMIC_POP`, `LARP_SUBRENDER_FIFO_RESERVE`, `LARP_LIGHTING_SPLIT_3WAY`, `_4WAY`, `LARP_LIGHTING_BOOST`, `LARP_RT_PHASE_BOOST`,
-//! `LARP_SUBRENDER_BOOST_PRIORITY`, `LARP_P11_SPLIT` (off) and the rest work as in Blackwall Compatibility.
+//! others. It comes with the order of jobs that knows the parts, which then stands in place of `order.rs`: `BWCOMPAT_SUBRENDER_LPT`,
+//! `BWCOMPAT_LPT_DYNAMIC_POP`, `BWCOMPAT_SUBRENDER_FIFO_RESERVE`, `BWCOMPAT_LIGHTING_SPLIT_3WAY`, `_4WAY`, `BWCOMPAT_LIGHTING_BOOST`, `BWCOMPAT_RT_PHASE_BOOST`,
+//! `BWCOMPAT_SUBRENDER_BOOST_PRIORITY`, `BWCOMPAT_P11_SPLIT` (off) and the rest work as in Blackwall Compatibility.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/subrender.rs`), after larp-more-better and cuddlyblanket/larp-frontier (GPL-3.0-or-later).
+//! From Blackwall Compatibility (`apps/bwcompat/src/subrender.rs`), after upstream and cuddlyblanket/bwcompat-frontier (GPL-3.0-or-later).
 use std::cell::{Cell, UnsafeCell};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
-use larp_game::subrender::Subrender;
+use bwcompat_game::subrender::Subrender;
 
 /// The build's recording threads.
 const BUILT: usize = 5;
@@ -25,7 +25,7 @@ pub(super) fn active() -> bool {
 }
 
 pub(super) fn wanted() -> bool {
-    asked_for(std::env::var("LARP_LIGHTING_SPLIT").ok().as_deref(), super::threads::discrete_lending_workers())
+    asked_for(std::env::var("BWCOMPAT_LIGHTING_SPLIT").ok().as_deref(), super::threads::discrete_lending_workers())
 }
 
 fn asked_for(value: Option<&str>, discrete_lending_workers: Option<usize>) -> bool {
@@ -60,7 +60,7 @@ pub(super) fn end() {
     }
 }
 
-/// Retail `1.0.2.1` executable BLAKE3 digest (`larp_game::hooks`).
+/// Retail `1.0.2.1` executable BLAKE3 digest (`bwcompat_game::hooks`).
 const RETAIL_1_0_2_1_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 const RETAIL_RUN_PHASES_RVA: usize = 0x43C_38A0;
 
@@ -179,7 +179,7 @@ const SITE_WAKE: CallSitePatch = CallSitePatch { name: "lpt_defer_wake", rva: 0x
 const SITE_POP_LOCK: CallSitePatch = CallSitePatch { name: "lpt_worker_lock_and_pick", rva: 0x43C_42AC, expected: [0xE8, 0x8F, 0x73, 0xAD, 0x00] };
 const SITE_EXEC: CallSitePatch = CallSitePatch { name: "lpt_exec_task", rva: 0x43C_430F, expected: [0xE8, 0x5C, 0x00, 0x00, 0x00] };
 /// The two `call 0x4e9b630` (`unlock(queue_mutex)`) that end the flush loop
-/// begun at `SITE_LOCK` (larp-more-better v0.6.3, `LARP_SUBRENDER_UNLOCK_WAKE`).
+/// begun at `SITE_LOCK` (upstream v0.6.3, `BWCOMPAT_SUBRENDER_UNLOCK_WAKE`).
 const SITE_UNLOCK: CallSitePatch = CallSitePatch { name: "lpt_unlock_and_wake", rva: 0x43C_3B96, expected: [0xE8, 0x95, 0x7A, 0xAD, 0x00] };
 const SITE_UNLOCK_FULL: CallSitePatch =
     CallSitePatch { name: "lpt_unlock_and_wake (full ring)", rva: 0x43C_3C08, expected: [0xE8, 0x23, 0x7A, 0xAD, 0x00] };
@@ -187,7 +187,7 @@ const SITE_UNLOCK_FULL: CallSitePatch =
 const QUEUE_LOCK_RVA: usize = 0x4E9_B640;
 const QUEUE_UNLOCK_RVA: usize = 0x4E9_B630;
 
-// The end of a wave in `run_phases` (`LARP_SUBRENDER_DEFER_WAKE`). For each
+// The end of a wave in `run_phases` (`BWCOMPAT_SUBRENDER_DEFER_WAKE`). For each
 // worker it woke, the render thread takes the queue mutex (`SITE_LOCK`),
 // queues one NULL sentinel, leaves the mutex and releases the queue's
 // semaphore (`0x43c3b3e..0x43c3bf1`); a full ring skips the sentinel. Then
@@ -324,7 +324,7 @@ const LIGHT_2WAY_TARGET_CHECKS: [ByteCheck; 7] = [
     ByteCheck { name: "lighting epilog", rva: 0x015B_6D84, expected: &[0xE8, 0xF7, 0x65, 0xA7, 0x00, 0xE8, 0xD2, 0xD3, 0xA4, 0x03] },
 ];
 /// `0x15b5c3c`: `mov eax, [rip + 0x5852eea]` (strict), then the title's TLS
-/// array load at `0x15b5c42`, which `larp_loader::tls` rewrites when the
+/// array load at `0x15b5c42`, which `bwcompat_loader::tls` rewrites when the
 /// image's TLS index is not 0.
 const LIGHT_49_TARGET_CHECK: TlsLoadCheck =
     TlsLoadCheck { name: "lighting 0x49 target", rva: 0x015B_5C3C, prefix: &[0x8B, 0x05, 0xEA, 0x2E, 0x85, 0x05] };
@@ -341,9 +341,9 @@ struct TlsLoadCheck {
 const TLS_LOAD_LEN: usize = 9;
 /// Exact retail `mov rcx, gs:[0x58]` at `0x15b5c42`.
 const TLS_RCX_LOAD: [u8; TLS_LOAD_LEN] = [0x65, 0x48, 0x8B, 0x0C, 0x25, 0x58, 0x00, 0x00, 0x00];
-/// What `larp_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
+/// What `bwcompat_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
 const TLS_LOAD_RELOCATED_TAIL: [u8; 4] = [0x0F, 0x1F, 0x40, 0x00];
-/// `lea rcx, [rcx + disp32]` emitted by `larp_loader::tls::thunks` for `rcx` (`reg = 1`).
+/// `lea rcx, [rcx + disp32]` emitted by `bwcompat_loader::tls::thunks` for `rcx` (`reg = 1`).
 const TLS_RCX_THUNK_LEA: [u8; 3] = [0x48, 0x8D, 0x89];
 /// Exact length of the `rcx` thunk: `mov rcx, gs:[0x58]` (9) + `lea rcx, [rcx + disp32]` (7) + `ret` (1).
 const TLS_RCX_THUNK_LEN: usize = 17;
@@ -387,7 +387,7 @@ fn is_readable_range(_addr: usize, _len: usize) -> bool {
     false
 }
 
-/// True when `bytes` is the exact `rcx` thunk generated by `larp_loader::tls::thunks`:
+/// True when `bytes` is the exact `rcx` thunk generated by `bwcompat_loader::tls::thunks`:
 /// `mov rcx, gs:[0x58]; lea rcx, [rcx + index*8]; ret` (`index >= 1`).
 fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_RCX_THUNK_LEN]>::try_from(bytes) else {
@@ -401,7 +401,7 @@ fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
         && bytes[16] == 0xC3
 }
 
-/// True for the exact retail `mov rcx, gs:[0x58]` or for `larp_loader::tls::patch`'s
+/// True for the exact retail `mov rcx, gs:[0x58]` or for `bwcompat_loader::tls::patch`'s
 /// `call thunks[rcx]; nop4` pointing to a validated `rcx` TLS thunk.
 fn is_tls_rcx_load_at(load_addr: usize, bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_LOAD_LEN]>::try_from(bytes) else {
@@ -513,7 +513,7 @@ const P11_TARGET_CHECKS: [ByteCheck; 7] = [
     },
 ];
 
-/// Subrender worker-queue scheduling mode (`LARP_SUBRENDER_LPT`):
+/// Subrender worker-queue scheduling mode (`BWCOMPAT_SUBRENDER_LPT`):
 /// - `Off`: passthrough FIFO (baseline).
 /// - `TopN(n)`: hoist the `n` heaviest ready phases to the front of the
 ///   parallel batch while keeping remaining tasks in original FIFO order.
@@ -551,10 +551,10 @@ fn parse_lpt_mode(val: Option<&str>) -> LptMode {
 
 fn lpt_mode() -> LptMode {
     static MODE: OnceLock<LptMode> = OnceLock::new();
-    *MODE.get_or_init(|| parse_lpt_mode(std::env::var("LARP_SUBRENDER_LPT").ok().as_deref()))
+    *MODE.get_or_init(|| parse_lpt_mode(std::env::var("BWCOMPAT_SUBRENDER_LPT").ok().as_deref()))
 }
 
-/// Parses `LARP_LPT_HOIST_DEP`:
+/// Parses `BWCOMPAT_LPT_HOIST_DEP`:
 /// - `"0"` / `"off"` -> never hoist `dep_sem != 0` phases
 /// - `"cap5"` / `"cap6"` (default) / `"cap7"` -> hoist ready `dep_sem != 0`
 ///   phases up to the hoist cap (further bounded by the wave's FIFO reserve)
@@ -571,11 +571,11 @@ fn parse_hoist_dep_mode(val: Option<&str>) -> (bool, usize, &'static str) {
     }
 }
 
-/// `LARP_LPT_HOIST_DEP` as parsed once, shared by the wave reorder
+/// `BWCOMPAT_LPT_HOIST_DEP` as parsed once, shared by the wave reorder
 /// (`lpt_lock_and_wake`) and the dynamic worker pop (`lpt_worker_lock_and_pick`).
 fn hoist_dep_cfg() -> (bool, usize, &'static str) {
     static DEP_CFG: OnceLock<(bool, usize, &'static str)> = OnceLock::new();
-    *DEP_CFG.get_or_init(|| parse_hoist_dep_mode(std::env::var("LARP_LPT_HOIST_DEP").ok().as_deref()))
+    *DEP_CFG.get_or_init(|| parse_hoist_dep_mode(std::env::var("BWCOMPAT_LPT_HOIST_DEP").ok().as_deref()))
 }
 
 /// Whether a ready phase may be moved ahead of FIFO order: a phase with a
@@ -598,7 +598,7 @@ static DEFERRED_WAVES: AtomicU64 = AtomicU64::new(0);
 static DEFER_WAKE_FALLBACKS: AtomicU64 = AtomicU64::new(0);
 
 /// Lock-free EMA duration table (microseconds) for dynamic full-wave LPT.
-/// Slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `LARP_LPT_DYNAMIC_POP=0`);
+/// Slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `BWCOMPAT_LPT_DYNAMIC_POP=0`);
 /// `500..506` = split sub-phases.
 const EMA_LIGHT_A: usize = 500;
 const EMA_LIGHT_A2: usize = 501;
@@ -644,42 +644,42 @@ fn parse_default_on(val: Option<&str>) -> bool {
     )
 }
 
-/// O(1) `SEGMENT_BOUND` fast path in the worker pop (`LARP_SUBRENDER_FAST_POP`,
+/// O(1) `SEGMENT_BOUND` fast path in the worker pop (`BWCOMPAT_SUBRENDER_FAST_POP`,
 /// default on; `0`/`off` scans the whole segment on every pop).
 fn fast_pop_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     CREDIT_HOOKS_READY.load(Ordering::Relaxed)
         && *ENABLED.get_or_init(|| {
-            let on = parse_default_on(std::env::var("LARP_SUBRENDER_FAST_POP").ok().as_deref());
-            tracing::info!("perf: O(1) segment-bound subrender pop (LARP_SUBRENDER_FAST_POP) on={on}");
+            let on = parse_default_on(std::env::var("BWCOMPAT_SUBRENDER_FAST_POP").ok().as_deref());
+            tracing::info!("perf: O(1) segment-bound subrender pop (BWCOMPAT_SUBRENDER_FAST_POP) on={on}");
             on
         })
 }
 
-/// Orders four-way Part A2 ahead of Part B (`LARP_SUBRENDER_A2_FIRST`,
+/// Orders four-way Part A2 ahead of Part B (`BWCOMPAT_SUBRENDER_A2_FIRST`,
 /// default on). B (~7.5 ms) outweighs A2 (~6 ms), so weight order alone
 /// pops B first and parks its worker on `LIGHT_SYNC` until A2 reaches
 /// Marker 0x46; producer-first keeps every lighting worker busy.
 fn a2_first_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        let on = parse_default_on(std::env::var("LARP_SUBRENDER_A2_FIRST").ok().as_deref());
-        tracing::info!("perf: four-way lighting A2-before-B producer ordering (LARP_SUBRENDER_A2_FIRST) on={on}");
+        let on = parse_default_on(std::env::var("BWCOMPAT_SUBRENDER_A2_FIRST").ok().as_deref());
+        tracing::info!("perf: four-way lighting A2-before-B producer ordering (BWCOMPAT_SUBRENDER_A2_FIRST) on={on}");
         on
     })
 }
 
-// Adapted from larp-more-better v0.7.0, GPL-3.0-or-later (PR #245).
+// Adapted from upstream v0.7.0, GPL-3.0-or-later (PR #245).
 // Heavy-first scheduling can leave the short A1 behind C. Start it early
 // so C rarely has to park while A1 finishes the tiled sun-shadow mask.
 fn a1_first_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_default_on(std::env::var("LARP_SUBRENDER_A1_FIRST").ok().as_deref()))
+    *ON.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_SUBRENDER_A1_FIRST").ok().as_deref()))
 }
 
 fn c_after_a1_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_default_on(std::env::var("LARP_LIGHTING_4WAY_C_AFTER_A1").ok().as_deref()))
+    *ON.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_LIGHTING_4WAY_C_AFTER_A1").ok().as_deref()))
 }
 
 /// The three-way producer is the exact Part A instance, until a worker takes it.
@@ -693,7 +693,7 @@ struct LightingOrder {
 
 impl LightingOrder {
     /// The ordering still owed this frame: a consumer whose wait the producer
-    /// has already released (B on `PAST_46`, C on its `LARP_LIGHTING_3WAY_SYNC`
+    /// has already released (B on `PAST_46`, C on its `BWCOMPAT_LIGHTING_3WAY_SYNC`
     /// condition) no longer needs it. Once both are released and A1 has
     /// been claimed, the remaining phases can take the O(1) fast pop again.
     fn current(split_3way: bool, split_4way: bool) -> Option<Self> {
@@ -812,7 +812,7 @@ fn order_lighting_producer(hoists: &mut [usize], producer: usize, consumer: usiz
 /// Legacy reserve, also used by waves too small for the automatic policy.
 const FIFO_RESERVE_LEGACY: u32 = 2;
 
-/// Strict-FIFO workers a wave keeps (`LARP_SUBRENDER_FIFO_RESERVE`): `auto`
+/// Strict-FIFO workers a wave keeps (`BWCOMPAT_SUBRENDER_FIFO_RESERVE`): `auto`
 /// (default) keeps one on waves of four or more, leaving the other workers
 /// available for LPT hoists, with or without a lighting split in flight.
 /// An explicit count in `1..workers` overrides auto for that wave.
@@ -1088,10 +1088,10 @@ fn lpt_dynamic_pop_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_LPT_DYNAMIC_POP").ok().as_deref().map(str::trim),
+            std::env::var("BWCOMPAT_LPT_DYNAMIC_POP").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         );
-        tracing::info!("perf: dynamic ready-aware subrender pop + collision-free EMA (LARP_LPT_DYNAMIC_POP) on={on}");
+        tracing::info!("perf: dynamic ready-aware subrender pop + collision-free EMA (BWCOMPAT_LPT_DYNAMIC_POP) on={on}");
         on
     })
 }
@@ -1565,17 +1565,17 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
     res
 }
 
-/// The unlock sites of the flush loop are hooked (`LARP_SUBRENDER_UNLOCK_WAKE`).
+/// The unlock sites of the flush loop are hooked (`BWCOMPAT_SUBRENDER_UNLOCK_WAKE`).
 static UNLOCK_WAKE_READY: AtomicBool = AtomicBool::new(false);
 
-/// `LARP_SUBRENDER_UNLOCK_WAKE` (default on; `0`/`off`/`false`/`no` keeps
+/// `BWCOMPAT_SUBRENDER_UNLOCK_WAKE` (default on; `0`/`off`/`false`/`no` keeps
 /// the wakes under `queue_mutex`): the deferred worker wakes fire after the
 /// flush loop releases `queue_mutex` instead of while it still holds it,
-/// where every woken worker first queued on that lock (from larp-more-better
+/// where every woken worker first queued on that lock (from upstream
 /// v0.6.3, GPL-3.0-or-later).
 fn unlock_wake_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| default_on_flag(std::env::var("LARP_SUBRENDER_UNLOCK_WAKE").ok().as_deref()))
+    *ON.get_or_init(|| default_on_flag(std::env::var("BWCOMPAT_SUBRENDER_UNLOCK_WAKE").ok().as_deref()))
 }
 
 fn default_on_flag(raw: Option<&str>) -> bool {
@@ -1617,7 +1617,7 @@ extern "system" fn lpt_unlock_and_wake(mutex: usize) -> usize {
     release_then_flush(|| unlock_fn(mutex), lpt_flush_pending_wakes)
 }
 
-/// Computes the ready status, whether it may be hoisted (`LARP_LPT_HOIST_DEP`
+/// Computes the ready status, whether it may be hoisted (`BWCOMPAT_LPT_HOIST_DEP`
 /// honored: with `off` a phase with a dependency semaphore is never hoisted),
 /// and the EMA/seed weight (microseconds) for a queued phase object.
 ///
@@ -1783,7 +1783,7 @@ fn lighting_boost_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         !matches!(
-            std::env::var("LARP_LIGHTING_BOOST").ok().as_deref().map(str::trim),
+            std::env::var("BWCOMPAT_LIGHTING_BOOST").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         )
     })
@@ -1792,11 +1792,11 @@ fn lighting_boost_enabled() -> bool {
 /// Wake workers outside the queue mutex once every sentinel is queued.
 fn subrender_defer_wake_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| default_on_flag(std::env::var("LARP_SUBRENDER_DEFER_WAKE").ok().as_deref()))
+    *ON.get_or_init(|| default_on_flag(std::env::var("BWCOMPAT_SUBRENDER_DEFER_WAKE").ok().as_deref()))
 }
 
 /// Adapted from VODKA v0.8.0, GPL-3.0-or-later: a request for no wait
-/// (`LARP_LIGHTING_3WAY_SYNC=none`) disables the dependent split, since
+/// (`BWCOMPAT_LIGHTING_3WAY_SYNC=none`) disables the dependent split, since
 /// running C concurrently with the pre-`0x47` writes is never safe.
 fn allow_three_way(sync: ThreeWaySync, toggle: Option<&str>) -> bool {
     sync != ThreeWaySync::None && !matches!(toggle.map(str::trim), Some("0" | "false" | "off" | "no"))
@@ -1806,7 +1806,7 @@ fn lighting_split_3way_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         wanted()
-            && allow_three_way(lighting_3way_sync(), std::env::var("LARP_LIGHTING_SPLIT_3WAY").ok().as_deref())
+            && allow_three_way(lighting_3way_sync(), std::env::var("BWCOMPAT_LIGHTING_SPLIT_3WAY").ok().as_deref())
     })
 }
 
@@ -1815,7 +1815,7 @@ fn lighting_split_4way_enabled() -> bool {
     *ON.get_or_init(|| {
         lighting_split_3way_enabled()
             && !matches!(
-                std::env::var("LARP_LIGHTING_SPLIT_4WAY").ok().as_deref().map(str::trim),
+                std::env::var("BWCOMPAT_LIGHTING_SPLIT_4WAY").ok().as_deref().map(str::trim),
                 Some("0" | "false" | "off" | "no")
             )
     })
@@ -1825,10 +1825,10 @@ fn rt_phase_boost_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_RT_PHASE_BOOST").ok().as_deref().map(str::trim),
+            std::env::var("BWCOMPAT_RT_PHASE_BOOST").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         );
-        tracing::info!("perf: critical-path priority boost for RT phase=78 (LARP_RT_PHASE_BOOST) on={on}");
+        tracing::info!("perf: critical-path priority boost for RT phase=78 (BWCOMPAT_RT_PHASE_BOOST) on={on}");
         on
     })
 }
@@ -1843,7 +1843,7 @@ fn parse_p11_split(value: Option<&str>) -> bool {
 
 fn p11_split_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_p11_split(std::env::var("LARP_P11_SPLIT").ok().as_deref()))
+    *ON.get_or_init(|| parse_p11_split(std::env::var("BWCOMPAT_P11_SPLIT").ok().as_deref()))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1871,14 +1871,14 @@ fn parse_three_way_sync(val: Option<&str>) -> ThreeWaySync {
 
 fn lighting_3way_sync() -> ThreeWaySync {
     static MODE: OnceLock<ThreeWaySync> = OnceLock::new();
-    *MODE.get_or_init(|| parse_three_way_sync(std::env::var("LARP_LIGHTING_3WAY_SYNC").ok().as_deref()))
+    *MODE.get_or_init(|| parse_three_way_sync(std::env::var("BWCOMPAT_LIGHTING_3WAY_SYNC").ok().as_deref()))
 }
 
 fn lighting_prof_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         matches!(
-            std::env::var("LARP_LIGHTING_PROF").ok().as_deref().map(str::trim),
+            std::env::var("BWCOMPAT_LIGHTING_PROF").ok().as_deref().map(str::trim),
             Some("1" | "true" | "on" | "yes")
         )
     })
@@ -2044,7 +2044,7 @@ const PAST_46: u8 = 1;
 const PAST_47: u8 = 2;
 const PART_A_DONE: u8 = 4;
 const PART_B_DONE: u8 = 8;
-// Adapted from larp-more-better v0.7.0, GPL-3.0-or-later (PR #245).
+// Adapted from upstream v0.7.0, GPL-3.0-or-later (PR #245).
 // A1 never publishes A2's marker or completion.
 const PART_A1_DONE: u8 = 16;
 static LIGHT_MARKERS: AtomicU8 = AtomicU8::new(u8::MAX);
@@ -2063,7 +2063,7 @@ static ORIG_FREE_PHASE: AtomicUsize = AtomicUsize::new(0);
 static TITLE_TLS_INDEX: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
 static LIGHT_MARKER_TARGET: AtomicUsize = AtomicUsize::new(0);
-/// The lighting viewport setter `0x5003ee0` (`larp_light_vp` tail-jumps there).
+/// The lighting viewport setter `0x5003ee0` (`bwcompat_light_vp` tail-jumps there).
 #[unsafe(no_mangle)]
 static LIGHT_SET_VP_TARGET: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
@@ -2085,7 +2085,7 @@ static P11_58_RESUME: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
 static P11_6D_RESUME: AtomicUsize = AtomicUsize::new(0);
 
-// Lightweight optional profiler counters (`LARP_LIGHTING_PROF=1`)
+// Lightweight optional profiler counters (`BWCOMPAT_LIGHTING_PROF=1`)
 static LIGHT_PROF_FRAMES: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A_US: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A2_US: AtomicU64 = AtomicU64::new(0);
@@ -2286,7 +2286,7 @@ static P11_B_CALLS: AtomicU64 = AtomicU64::new(0);
 
 /// Entry point of the injected Part A2 `RagePhase` (4-way lighting): invokes
 /// `0x15b4ab0` directly so Prolog runs on Part A2's worker thread and
-/// `larp_light_at_3f` redirects to `0x15b5120` (after depth copy + `UnlockRT`).
+/// `bwcompat_light_at_3f` redirects to `0x15b5120` (after depth copy + `UnlockRT`).
 #[inline(never)]
 extern "system" fn lighting_part_a2_entry(this_ptr: usize, arg_u32: u32) -> u64 {
     PART_A2_CALLS.fetch_add(1, Ordering::Relaxed);
@@ -2297,7 +2297,7 @@ extern "system" fn lighting_part_a2_entry(this_ptr: usize, arg_u32: u32) -> u64 
 }
 
 /// Entry point of the injected Part B `RagePhase`: invokes `0x15b4ab0` directly
-/// so Prolog runs on Part B's worker thread and `larp_light_at_3f` redirects to
+/// so Prolog runs on Part B's worker thread and `bwcompat_light_at_3f` redirects to
 /// `0x15b5c3c` (`Marker 0x49`). Distinct static counter prevents `/OPT:ICF`
 /// folding with `lighting_part_c_entry`.
 #[inline(never)]
@@ -2310,7 +2310,7 @@ extern "system" fn lighting_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
 }
 
 /// Entry point of the injected Part C `RagePhase`: invokes `0x15b4ab0` directly
-/// so Prolog runs on Part C's worker thread and `larp_light_at_3f` redirects to
+/// so Prolog runs on Part C's worker thread and `bwcompat_light_at_3f` redirects to
 /// `0x15b63ab` (`LockRT(1)` + `Marker 0x4e..0x53`).
 #[inline(never)]
 extern "system" fn lighting_part_c_entry(this_ptr: usize, arg_u32: u32) -> u64 {
@@ -2322,7 +2322,7 @@ extern "system" fn lighting_part_c_entry(this_ptr: usize, arg_u32: u32) -> u64 {
 }
 
 /// Entry point of the injected `phase=11` Part B `RagePhase`: invokes `0x1258ae0`
-/// directly so Prolog runs on Part B's worker thread and `larp_p11_at_58`
+/// directly so Prolog runs on Part B's worker thread and `bwcompat_p11_at_58`
 /// redirects to `0x12590b2` (`Marker 0x6d..0x6f` + Epilog).
 #[inline(never)]
 extern "system" fn p11_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
@@ -2349,7 +2349,7 @@ extern "system" fn safe_free_phase(mgr: usize, phase: usize) -> u64 {
         }
         return 0;
     }
-    // SAFETY: original trampoline stored by `larp_loader::detour`.
+    // SAFETY: original trampoline stored by `bwcompat_loader::detour`.
     let orig: extern "system" fn(usize, usize) -> u64 = unsafe { std::mem::transmute(ORIG_FREE_PHASE.load(Ordering::Acquire)) };
     orig(mgr, phase)
 }
@@ -2617,7 +2617,7 @@ struct LightViewport(UnsafeCell<[u8; LIGHT_VIEWPORT_SIZE]>);
 unsafe impl Sync for LightViewport {}
 static LIGHT_VIEWPORTS: [LightViewport; 4] = [const { LightViewport(UnsafeCell::new([0; LIGHT_VIEWPORT_SIZE])) }; 4];
 
-/// Called by `larp_light_vp` (`0x15b4b3a: call 0x5003ee0`, the lighting
+/// Called by `bwcompat_light_vp` (`0x15b4b3a: call 0x5003ee0`, the lighting
 /// viewport setter). A split part (`role` 1..=4) gets its own aligned copy of
 /// the phase's viewport; an unsplit frame (`role == 0`) passes through.
 extern "C" fn on_light_vp(original: usize) -> usize {
@@ -2644,7 +2644,7 @@ static PART_A2_DIL: AtomicBool = AtomicBool::new(false);
 ///
 /// Taken on the Render thread before the 4-way fan-out (`#125`): A2 can run
 /// before A1 and concurrently with the title mutating this object, so it must
-/// not read it from the worker. Ported from larp-more-better
+/// not read it from the worker. Ported from upstream
 /// (GPL-3.0-or-later) `lighting_dil_snapshot`.
 #[inline]
 unsafe fn lighting_dil_snapshot(ptr_slot: *const usize) -> Option<bool> {
@@ -2680,7 +2680,7 @@ unsafe fn clear_p11_rt_active_flag(gctx: usize) {
     }
 }
 
-/// Called by `larp_light_at_3f` (`0x15b4b71`). For Part A2 (`role == 4`),
+/// Called by `bwcompat_light_at_3f` (`0x15b4b71`). For Part A2 (`role == 4`),
 /// Part B (`role == 2`), or Part C (`role == 3`), binds the pure per-thread
 /// `gctx` deferred lighting globals (zero draws), writes the exact `rdi`
 /// value the target block expects to `out_rdi`, and returns the target jump address.
@@ -2741,7 +2741,7 @@ extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
     }
 }
 
-/// Called by `larp_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
+/// Called by `bwcompat_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
 /// depth copy + `UnlockRT(0x4fa7ab0)`, at exact RT-depth=0, crossing=0).
 /// In 4-way split mode, Part A1 (`role == 1`) jumps directly to Epilog.
 extern "C" fn on_light_at_5120() -> usize {
@@ -2755,7 +2755,7 @@ extern "C" fn on_light_at_5120() -> usize {
     0
 }
 
-/// Called by `larp_light_at_49` (`0x15b5c66`). For Part A (`role == 1` in 2/3-way)
+/// Called by `bwcompat_light_at_49` (`0x15b5c66`). For Part A (`role == 1` in 2/3-way)
 /// or Part A2 (`role == 4` in 4-way), signals `PART_A_DONE` and returns Epilog.
 extern "C" fn on_light_at_49() -> usize {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
@@ -2766,7 +2766,7 @@ extern "C" fn on_light_at_49() -> usize {
     LPT_BASE.load(Ordering::Relaxed) + 0x015B_6D84
 }
 
-/// Called by `larp_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
+/// Called by `bwcompat_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
 /// For P11 Part B (`role == 2`), binds the per-worker viewport (`0x5003ee0`)
 /// and depth/color global (`0x50cc3c0(0)`), then jumps to `0x12590b2` (`0x6d`).
 extern "C" fn on_p11_at_58(this_ptr: usize) -> usize {
@@ -2840,7 +2840,7 @@ unsafe fn p11_track_scene_uav(gctx: usize, view: usize, limit: u16, track: Track
     }
 }
 
-/// Called by `larp_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
+/// Called by `bwcompat_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
 /// For P11 Part A (`role == 1`), closes the render-target active flag set at
 /// `0x1258f70` (`EndRenderTargets`, `0x4addf0`), then resumes at the
 /// `0x200f610` call before the epilog ([`P11_CLEANUP`]): it flushes the
@@ -2860,7 +2860,7 @@ extern "C" fn on_p11_at_6d() -> usize {
     0
 }
 
-/// Called by `larp_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
+/// Called by `bwcompat_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
 /// `LockRT(1)` + `Marker 0x4e..0x53`, at exact RT-depth=0).
 /// - In 3/4-way split mode, Part B (`role == 2`) signals `PART_B_DONE` and jumps
 ///   directly to Epilog (`0x15b6d84`).
@@ -3032,11 +3032,11 @@ extern "system" fn light_at_49b(a: usize, b: usize, c: usize, d: usize) -> u64 {
     result
 }
 
-/// `LARP_LIGHTING_REFLECTION_SYNC` (default on; `0`/`off`/`false`/`no`: Part B
+/// `BWCOMPAT_LIGHTING_REFLECTION_SYNC` (default on; `0`/`off`/`false`/`no`: Part B
 /// lights the reflection rays without waiting for Part A / A2).
 fn reflection_sync_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_default_on(std::env::var("LARP_LIGHTING_REFLECTION_SYNC").ok().as_deref()))
+    *ON.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_LIGHTING_REFLECTION_SYNC").ok().as_deref()))
 }
 
 fn light_wait_at_62eb(sync: bool) {
@@ -3100,7 +3100,7 @@ fn deferred_mirror_blend(
 
 /// Rebinds the deferred mirror UAV (`0x0202_E7D0(gctx, 0)`) and both mirror
 /// CBVs onto the calling worker's `gctx` (Part B). Ported from
-/// larp-more-better (GPL-3.0-or-later) `rebind_deferred_mirror_state`.
+/// upstream (GPL-3.0-or-later) `rebind_deferred_mirror_state`.
 /// `exact` is a CBV id Part B already bound from A's exact bytes.
 unsafe fn rebind_deferred_mirror_state(base: usize, exact: Option<u32>) {
     // SAFETY: called on a subrender worker with live TLS; the UAV binder is a
@@ -3118,7 +3118,7 @@ unsafe fn rebind_deferred_mirror_state(base: usize, exact: Option<u32>) {
 }
 
 /// Uploads + binds the deferred mirror flags (`0x0765_8A00` / `0x0765_8974`)
-/// and blend (`0x0765_8A02`) CBVs on `gctx`. Ported from larp-more-better
+/// and blend (`0x0765_8A02`) CBVs on `gctx`. Ported from upstream
 /// (GPL-3.0-or-later) `rebind_deferred_mirror_cbvs`. Skips the CBV `exact`
 /// names (already bound from Part A's exact bytes, `#3543`).
 unsafe fn rebind_deferred_mirror_cbvs(base: usize, gctx: usize, exact: Option<u32>) {
@@ -3154,7 +3154,7 @@ unsafe fn rebind_deferred_mirror_cbvs(base: usize, gctx: usize, exact: Option<u3
 
 /// Replaces `0x15b644a: call 0x369a50` (`Marker 0x4e`). In 2-way mode, Part B
 /// waits for `PART_A_DONE`; in 3/4-way mode, Part C syncs at `0x15b63b4` via
-/// `LARP_LIGHTING_3WAY_SYNC` (default `past46`).
+/// `BWCOMPAT_LIGHTING_3WAY_SYNC` (default `past46`).
 extern "system" fn light_at_4e(ctx: usize, marker_id: u32) -> u64 {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
     if role == 2 || role == 3 {
@@ -3166,13 +3166,13 @@ extern "system" fn light_at_4e(ctx: usize, marker_id: u32) -> u64 {
 }
 
 unsafe extern "C" {
-    fn larp_light_vp();
-    fn larp_light_at_3f();
-    fn larp_light_at_5120();
-    fn larp_light_at_49();
-    fn larp_light_at_63b4();
-    fn larp_p11_at_58();
-    fn larp_p11_at_6d();
+    fn bwcompat_light_vp();
+    fn bwcompat_light_at_3f();
+    fn bwcompat_light_at_5120();
+    fn bwcompat_light_at_49();
+    fn bwcompat_light_at_63b4();
+    fn bwcompat_p11_at_58();
+    fn bwcompat_p11_at_6d();
 }
 
 // Adapted from VODKA v0.8.0, GPL-3.0-or-later (#3051).
@@ -3181,8 +3181,8 @@ unsafe extern "C" {
 // and to later reloads. Tail-jump so the original setter returns to the title.
 std::arch::global_asm!(
     "
-    .globl larp_light_vp
-larp_light_vp:
+    .globl bwcompat_light_vp
+bwcompat_light_vp:
     push rcx
     sub rsp, 0x20
     call {on_vp}
@@ -3214,8 +3214,8 @@ larp_light_vp:
 // and `sub rsp, 0x60` reserves the 32-byte shadow space plus xmm0..xmm3.
 std::arch::global_asm!(
     "
-    .globl larp_light_at_3f
-larp_light_at_3f:
+    .globl bwcompat_light_at_3f
+bwcompat_light_at_3f:
     push rcx
     push rdx
     push r8
@@ -3246,8 +3246,8 @@ larp_light_at_3f:
     mov rdi, r10
     jmp rax
 
-    .globl larp_light_at_5120
-larp_light_at_5120:
+    .globl bwcompat_light_at_5120
+bwcompat_light_at_5120:
     push rcx
     push rdx
     push r8
@@ -3274,8 +3274,8 @@ larp_light_at_5120:
 1:
     jmp rax
 
-    .globl larp_light_at_49
-larp_light_at_49:
+    .globl bwcompat_light_at_49
+bwcompat_light_at_49:
     push rcx
     push rdx
     push r8
@@ -3302,8 +3302,8 @@ larp_light_at_49:
 1:
     jmp rax
 
-    .globl larp_light_at_63b4
-larp_light_at_63b4:
+    .globl bwcompat_light_at_63b4
+bwcompat_light_at_63b4:
     push rcx
     push rdx
     push r8
@@ -3330,8 +3330,8 @@ larp_light_at_63b4:
 1:
     jmp rax
 
-    .globl larp_p11_at_58
-larp_p11_at_58:
+    .globl bwcompat_p11_at_58
+bwcompat_p11_at_58:
     push rcx
     push rdx
     push r8
@@ -3359,8 +3359,8 @@ larp_p11_at_58:
 1:
     jmp rax
 
-    .globl larp_p11_at_6d
-larp_p11_at_6d:
+    .globl bwcompat_p11_at_6d
+bwcompat_p11_at_6d:
     push rcx
     push rdx
     push r8
@@ -3404,7 +3404,7 @@ larp_p11_at_6d:
     resume_p11_6d = sym P11_6D_RESUME,
 );
 
-/// Parses `LARP_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
+/// Parses `BWCOMPAT_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
 /// (see [`BoostScope`]) run at. Defaults to `above` (+1) so
 /// critical recording stays ahead of background work while staying strictly
 /// below Opus/DSP audio workers (`HIGHEST`, +2) and XMA/mixer (`TIME_CRITICAL`,
@@ -3428,9 +3428,9 @@ enum BoostScope {
     /// the 2/3-way Part A (the `PAST_46` producer when there is no A2),
     /// unsplit lighting (its whole critical path on one thread) and RT
     /// `phase=78`. Four-way A1 and Part B run at `NORMAL`, so at most two
-    /// boosted subrender threads preempt `Host::submit` / `larp-list-*`.
+    /// boosted subrender threads preempt `Host::submit` / `bwcompat-list-*`.
     Producers,
-    /// Every lighting part but C, plus RT `phase=78` (`LARP_SUBRENDER_BOOST_PRIORITY=all`).
+    /// Every lighting part but C, plus RT `phase=78` (`BWCOMPAT_SUBRENDER_BOOST_PRIORITY=all`).
     All,
 }
 
@@ -3452,15 +3452,15 @@ fn boost_scope() -> BoostScope {
 fn boost_config() -> (Option<i32>, BoostScope) {
     static CONFIG: OnceLock<(Option<i32>, BoostScope)> = OnceLock::new();
     *CONFIG.get_or_init(|| {
-        let val = std::env::var("LARP_SUBRENDER_BOOST_PRIORITY").ok();
+        let val = std::env::var("BWCOMPAT_SUBRENDER_BOOST_PRIORITY").ok();
         let (priority, scope) = (parse_boost_priority(val.as_deref()), parse_boost_scope(val.as_deref()));
-        tracing::info!(?priority, ?scope, "perf: critical-path subrender priority boost (LARP_SUBRENDER_BOOST_PRIORITY)");
+        tracing::info!(?priority, ?scope, "perf: critical-path subrender priority boost (BWCOMPAT_SUBRENDER_BOOST_PRIORITY)");
         (priority, scope)
     })
 }
 
 /// Whether a worker about to run `kind` (lighting set tier `tier`) boosts.
-/// `lighting` / `rt` are `LARP_LIGHTING_BOOST` / `LARP_RT_PHASE_BOOST`.
+/// `lighting` / `rt` are `BWCOMPAT_LIGHTING_BOOST` / `BWCOMPAT_RT_PHASE_BOOST`.
 fn boost_wanted(kind: ExecKind, tier: u8, lighting: bool, rt: bool, scope: BoostScope) -> bool {
     if kind.rt_bvh {
         return rt;
@@ -3593,7 +3593,7 @@ fn split_part_bits(kind: ExecKind) -> (u32, u32) {
 
 /// Replaces `0x43c430f: call 0x43c4370` in the subrender worker loop so the
 /// critical-path producers (`Part A2`, or Part A without A2, and RT BVH
-/// `phase=78`; every part but C with `LARP_SUBRENDER_BOOST_PRIORITY=all`)
+/// `phase=78`; every part but C with `BWCOMPAT_SUBRENDER_BOOST_PRIORITY=all`)
 /// run at the boost priority (`THREAD_PRIORITY_ABOVE_NORMAL` by default), track
 /// split roles / profiling cleanly, release each split part's in-flight bit
 /// after its last signal, and feed the live dynamic EMA LPT table.
@@ -3789,7 +3789,7 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
 
     LPT_THREADS.store(threads as u32, Ordering::Relaxed);
     LPT_BASE.store(base, Ordering::Release);
-    let tls_ok = match larp_loader::title_tls_index() {
+    let tls_ok = match bwcompat_loader::title_tls_index() {
         Some(tls_idx) => {
             TITLE_TLS_INDEX.store(tls_idx as usize, Ordering::Release);
             true
@@ -3853,7 +3853,7 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
             match placed {
                 Ok(()) => {
                     DEFER_WAKE_READY.store(true, Ordering::Release);
-                    tracing::info!("subrender wake: a wave's workers wake after its sentinels (LARP_SUBRENDER_DEFER_WAKE)");
+                    tracing::info!("subrender wake: a wave's workers wake after its sentinels (BWCOMPAT_SUBRENDER_DEFER_WAKE)");
                 }
                 Err(e) => tracing::warn!("subrender wake: not deferred, using first-sentinel wakes: {e}"),
             }
@@ -3864,9 +3864,9 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
         if lpt_wave_ok {
             // Resolve the environment and log once, outside the queue mutex.
             FIFO_RESERVE_OVERRIDE.get_or_init(|| {
-                let fixed = parse_fifo_reserve(std::env::var("LARP_SUBRENDER_FIFO_RESERVE").ok().as_deref());
+                let fixed = parse_fifo_reserve(std::env::var("BWCOMPAT_SUBRENDER_FIFO_RESERVE").ok().as_deref());
                 let legacy = fixed == Some(FIFO_RESERVE_LEGACY);
-                tracing::info!("perf: subrender FIFO reserve (LARP_SUBRENDER_FIFO_RESERVE) legacy_two={legacy} fixed={fixed:?}");
+                tracing::info!("perf: subrender FIFO reserve (BWCOMPAT_SUBRENDER_FIFO_RESERVE) legacy_two={legacy} fixed={fixed:?}");
                 fixed
             });
             match install_sites(base, &[(SITE_POP_LOCK, call(lpt_worker_lock_and_pick as *const () as usize))]) {
@@ -3880,12 +3880,12 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
                 match install_sites(base, &[(SITE_UNLOCK, call(unlock)), (SITE_UNLOCK_FULL, call(unlock))]) {
                     Ok(()) => {
                         UNLOCK_WAKE_READY.store(true, Ordering::Release);
-                        tracing::info!("subrender LPT: first-sentinel wakes fire after queue_mutex unlock (LARP_SUBRENDER_UNLOCK_WAKE=1)");
+                        tracing::info!("subrender LPT: first-sentinel wakes fire after queue_mutex unlock (BWCOMPAT_SUBRENDER_UNLOCK_WAKE=1)");
                     }
                     Err(e) => tracing::warn!("subrender LPT: unlock hooks not placed ({e}); first-sentinel wakes stay under queue_mutex"),
                 }
             } else {
-                tracing::info!("subrender LPT: first-sentinel wakes fire under queue_mutex (LARP_SUBRENDER_UNLOCK_WAKE=0)");
+                tracing::info!("subrender LPT: first-sentinel wakes fire under queue_mutex (BWCOMPAT_SUBRENDER_UNLOCK_WAKE=0)");
             }
         }
 
@@ -3894,7 +3894,7 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
         let splits_eligible = exec_ok && tls_ok;
         let free_ok = if splits_eligible && (want_light_split || want_p11_split) {
             match verify_byte_checks(base, &FREE_PHASE_CHECKS) {
-                Ok(()) => match larp_loader::detour(
+                Ok(()) => match bwcompat_loader::detour(
                     base + FREE_PHASE_RVA,
                     &FREE_PHASE_ENTRY,
                     &[],
@@ -3927,11 +3927,11 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
                     install_sites(
                         base,
                         &[
-                            (SITE_LIGHT_VP, call(larp_light_vp as *const () as usize)),
-                            (SITE_LIGHT_3F, jump(larp_light_at_3f as *const () as usize)),
+                            (SITE_LIGHT_VP, call(bwcompat_light_vp as *const () as usize)),
+                            (SITE_LIGHT_3F, jump(bwcompat_light_at_3f as *const () as usize)),
                             (SITE_MIRROR_WEIGHTS, call(light_mirror_weights as *const () as usize)),
                             (SITE_LIGHT_47, call(light_at_47 as *const () as usize)),
-                            (SITE_LIGHT_49, jump(larp_light_at_49 as *const () as usize)),
+                            (SITE_LIGHT_49, jump(bwcompat_light_at_49 as *const () as usize)),
                             (SITE_LIGHT_49B, call(light_at_49b as *const () as usize)),
                             (SITE_LIGHT_62EB, call(light_at_62eb as *const () as usize)),
                             (SITE_LIGHT_4E, call(light_at_4e as *const () as usize)),
@@ -3949,7 +3949,7 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
                                 base,
                                 &[
                                     (SITE_LIGHT_48, call(light_at_48 as *const () as usize)),
-                                    (SITE_LIGHT_63B4, jump(larp_light_at_63b4 as *const () as usize)),
+                                    (SITE_LIGHT_63B4, jump(bwcompat_light_at_63b4 as *const () as usize)),
                                 ],
                             )
                         });
@@ -3963,7 +3963,7 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
                     }
                     if three_way_ok && lighting_split_4way_enabled() {
                         let four_way = verify_byte_checks(base, &LIGHT_4WAY_TARGET_CHECKS).and_then(|()| {
-                            install_sites(base, &[(SITE_LIGHT_5120, jump(larp_light_at_5120 as *const () as usize))])
+                            install_sites(base, &[(SITE_LIGHT_5120, jump(bwcompat_light_at_5120 as *const () as usize))])
                         });
                         match four_way {
                             Ok(()) => {
@@ -3989,8 +3989,8 @@ pub(super) fn install(blake3_hex: &str, s: &Subrender, base: usize, threads: usi
                 install_sites(
                     base,
                     &[
-                        (SITE_P11_58, jump(larp_p11_at_58 as *const () as usize)),
-                        (SITE_P11_6D, jump(larp_p11_at_6d as *const () as usize)),
+                        (SITE_P11_58, jump(bwcompat_p11_at_58 as *const () as usize)),
+                        (SITE_P11_6D, jump(bwcompat_p11_at_6d as *const () as usize)),
                     ],
                 )
             });
@@ -4028,18 +4028,18 @@ enum SiteHook {
 ///
 /// # Safety
 /// As [`install_sites`].
-unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Result<(), larp_loader::DetourError> {
+unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Result<(), bwcompat_loader::DetourError> {
     let at = base + site.rva;
     match hook {
         // SAFETY: as this function's contract.
-        SiteHook::Call(f) => unsafe { larp_loader::call_site(at, &site.expected, f) },
+        SiteHook::Call(f) => unsafe { bwcompat_loader::call_site(at, &site.expected, f) },
         // `replace` writes `jmp rel32` (through a relay of its own when the
         // stub is out of reach) over exactly these five bytes after
         // comparing them: one whole instruction that no branch enters but at
         // its first byte, never run again, which is all it needs. The
         // jumped-to stub replays the call.
         // SAFETY: as this function's contract.
-        SiteHook::Jump(f) => unsafe { larp_loader::replace(at, &site.expected, f) },
+        SiteHook::Jump(f) => unsafe { bwcompat_loader::replace(at, &site.expected, f) },
     }
 }
 
@@ -4047,12 +4047,12 @@ unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Resul
 ///
 /// # Safety
 /// As [`install_sites`]; the site holds what `place_site` wrote.
-unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), larp_loader::DetourError> {
+unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), bwcompat_loader::DetourError> {
     let at = base + site.rva;
     // SAFETY: the five bytes `place_site` wrote, in mapped code.
     let now: [u8; 5] = unsafe { std::ptr::read_unaligned(at as *const [u8; 5]) };
     // SAFETY: as this function's contract.
-    unsafe { larp_loader::patch(at, &now, &site.expected) }
+    unsafe { bwcompat_loader::patch(at, &now, &site.expected) }
 }
 
 /// Places every hook of one feature tier, or none: all its call sites are
@@ -5348,7 +5348,7 @@ mod tests {
         let mut image = vec![0xCCu8; 0x80];
         image[0x10..0x16].copy_from_slice(check.prefix);
         image[0x16..0x1F].copy_from_slice(&original);
-        // Valid `larp_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
+        // Valid `bwcompat_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
         let mut rcx_thunk = [0u8; TLS_RCX_THUNK_LEN];
         rcx_thunk[..TLS_LOAD_LEN].copy_from_slice(&TLS_RCX_LOAD);
         rcx_thunk[TLS_LOAD_LEN..TLS_LOAD_LEN + 3].copy_from_slice(&TLS_RCX_THUNK_LEA);
@@ -5361,7 +5361,7 @@ mod tests {
         // SAFETY: `image` covers offsets 0..0x80 in every call below.
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Relocated exactly as `larp_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
+        // Relocated exactly as `bwcompat_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
         let rel = ((0x40isize - (0x16isize + 5)) as i32).to_le_bytes();
         image[0x16] = 0xE8;
         image[0x17..0x1B].copy_from_slice(&rel);
@@ -5800,20 +5800,20 @@ mod tests {
         P11_IN_FLIGHT.store(0, Ordering::Release);
     }
 
-    // Stands in for a title function whose `call larp_light_at_5120_target`
+    // Stands in for a title function whose `call bwcompat_light_at_5120_target`
     // was replaced by a `jmp` to the split stub (`SiteHook::Jump`): the stub
     // must make the call itself, with the arguments and stack of the call
     // site, and come back to the instruction after it with the result.
     std::arch::global_asm!(
         "
-        .globl larp_test_site_5120
-    larp_test_site_5120:
+        .globl bwcompat_test_site_5120
+    bwcompat_test_site_5120:
         push rbx
         sub rsp, 0x20
         mov rbx, rsp
-        jmp larp_light_at_5120
-        .globl larp_test_resume_5120
-    larp_test_resume_5120:
+        jmp bwcompat_light_at_5120
+        .globl bwcompat_test_resume_5120
+    bwcompat_test_resume_5120:
         cmp rbx, rsp
         jne 2f
         add rsp, 0x20
@@ -5825,8 +5825,8 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_5120(a: u64, b: u64) -> u64;
-        fn larp_test_resume_5120();
+        fn bwcompat_test_site_5120(a: u64, b: u64) -> u64;
+        fn bwcompat_test_resume_5120();
     }
 
     extern "C" fn fake_5120_callee(a: u64, b: u64) -> u64 {
@@ -5836,18 +5836,18 @@ mod tests {
     #[test]
     fn jumped_split_stub_makes_the_original_call_and_resumes_after_the_site() {
         LIGHT_5120_TARGET.store(fake_5120_callee as *const () as usize, Ordering::Release);
-        LIGHT_5120_RESUME.store(larp_test_resume_5120 as *const () as usize, Ordering::Release);
+        LIGHT_5120_RESUME.store(bwcompat_test_resume_5120 as *const () as usize, Ordering::Release);
         assert_eq!(TLS_LIGHT_TIER.with(Cell::get), 0);
         for (a, b) in [(1u64, 2u64), (0xDEAD_BEEF, 0x1234_5678_9ABC), (u64::MAX, 7)] {
             // SAFETY: the stub passes through (no split tier on this thread).
-            assert_eq!(unsafe { larp_test_site_5120(a, b) }, a.wrapping_mul(3) ^ b);
+            assert_eq!(unsafe { bwcompat_test_site_5120(a, b) }, a.wrapping_mul(3) ^ b);
         }
     }
 
     std::arch::global_asm!(
         "
-        .globl larp_test_site_3f
-    larp_test_site_3f:
+        .globl bwcompat_test_site_3f
+    bwcompat_test_site_3f:
         push rbx
         push rdi
         push rbp
@@ -5857,9 +5857,9 @@ mod tests {
         mov rbx, r8
         mov rdi, r9
         mov r12, r9
-        jmp larp_light_at_3f
-        .globl larp_test_resume_3f
-    larp_test_resume_3f:
+        jmp bwcompat_light_at_3f
+        .globl bwcompat_test_resume_3f
+    bwcompat_test_resume_3f:
         cmp rbp, rsp
         jne 2f
         cmp rdi, r12
@@ -5876,33 +5876,33 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_3f(a: u64, b: u64, fake_rbx: u64, fake_rdi: u64) -> u64;
-        fn larp_test_resume_3f();
+        fn bwcompat_test_site_3f(a: u64, b: u64, fake_rbx: u64, fake_rdi: u64) -> u64;
+        fn bwcompat_test_resume_3f();
     }
 
     #[test]
     fn light_3f_stub_passthrough_preserves_stack_and_rdi() {
         LIGHT_MARKER_TARGET.store(fake_5120_callee as *const () as usize, Ordering::Release);
-        LIGHT_3F_RESUME.store(larp_test_resume_3f as *const () as usize, Ordering::Release);
+        LIGHT_3F_RESUME.store(bwcompat_test_resume_3f as *const () as usize, Ordering::Release);
         assert_eq!(TLS_LIGHT_ROLE.with(Cell::get), 0);
         for (a, b, rbx_v, rdi_v) in [
             (7u64, 11u64, 0x1000_0100, 0xCAFE_BABE_0000_0001),
             (0xDEAD_BEEF, 42, 0x2000_0000, 0x0),
         ] {
-            // SAFETY: `TLS_LIGHT_ROLE == 0`, so `larp_light_at_3f` takes the passthrough path.
-            assert_eq!(unsafe { larp_test_site_3f(a, b, rbx_v, rdi_v) }, a.wrapping_mul(3) ^ b);
+            // SAFETY: `TLS_LIGHT_ROLE == 0`, so `bwcompat_light_at_3f` takes the passthrough path.
+            assert_eq!(unsafe { bwcompat_test_site_3f(a, b, rbx_v, rdi_v) }, a.wrapping_mul(3) ^ b);
         }
     }
 
     std::arch::global_asm!(
         "
-        .globl larp_test_site_vp
-    larp_test_site_vp:
+        .globl bwcompat_test_site_vp
+    bwcompat_test_site_vp:
         push rbx
         sub rsp, 0xa0
         mov rbx, rdx
         mov [rsp + 0x98], rcx
-        call larp_light_vp
+        call bwcompat_light_vp
         mov rdx, [rsp + 0x98]
         mov [rbx], rdx
         add rsp, 0xa0
@@ -5912,7 +5912,7 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_vp(original: usize, saved: *mut usize) -> usize;
+        fn bwcompat_test_site_vp(original: usize, saved: *mut usize) -> usize;
     }
 
     #[test]
@@ -5926,13 +5926,13 @@ mod tests {
         let mut saved = 0;
         // SAFETY: the stub's caller has the checked stack layout and the
         // source covers a full viewport. Role zero must pass through.
-        assert_eq!(unsafe { larp_test_site_vp(source, &mut saved) }, source);
+        assert_eq!(unsafe { bwcompat_test_site_vp(source, &mut saved) }, source);
         assert_eq!(saved, source);
         let mut copies = [0usize; 4];
         for role in 1..=4u8 {
             TLS_LIGHT_ROLE.with(|r| r.set(role));
             // SAFETY: this test alone invokes the stub with split roles.
-            let vp = unsafe { larp_test_site_vp(source, &mut saved) };
+            let vp = unsafe { bwcompat_test_site_vp(source, &mut saved) };
             TLS_LIGHT_ROLE.with(|r| r.set(0));
             assert_eq!(vp, saved);
             assert_ne!(vp, source);

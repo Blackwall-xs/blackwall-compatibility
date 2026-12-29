@@ -1,4 +1,4 @@
-//! Mouse and keyboard as a pad, from `bindings.ini` (`LARP_MNK_BINDINGS`,
+//! Mouse and keyboard as a pad, from `bindings.ini` (`BWCOMPAT_MNK_BINDINGS`,
 //! the file's path); a line that does not read is left out, the others count.
 //! Ported from
 //! Darner's `mnk.rs` (v2026.12.04.01): keys and mouse buttons press the
@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Ac
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_core::text::read as text_of;
+use bwcompat_core::text::read as text_of;
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
@@ -545,7 +545,7 @@ struct FlightControls {
     gear: u8,
     consumed: Vec<u8>,
     fire_fallback: u8,
-    caps: larp_game::prompts::KeyCapLayout,
+    caps: bwcompat_game::prompts::KeyCapLayout,
 }
 
 impl FlightControls {
@@ -630,7 +630,7 @@ impl FlightControls {
             if first(X) == Some(0x20) && first(RIGHT_SHOULDER) == Some(b.aircraft_yaw_left)
                 && flight.remaining(0x20) != 0 && flight.remaining(b.aircraft_yaw_left) != 0
             {
-                flight.caps = larp_game::prompts::KeyCapLayout::foot(|source| match source {
+                flight.caps = bwcompat_game::prompts::KeyCapLayout::foot(|source| match source {
                     7 => 11, 11 => 7, other => other,
                 });
             }
@@ -860,9 +860,9 @@ fn save_by(path: &Path, text: &str, replace: impl FnOnce(&Path) -> std::io::Resu
 const SAVE_RETRIES: u32 = 5;
 const SAVE_PAUSE: Duration = Duration::from_millis(10);
 
-/// `LARP_BINDINGS_SAVE_RETRY` (default on; `0`: a save is tried once, and does not look whether the file changed meanwhile).
+/// `BWCOMPAT_BINDINGS_SAVE_RETRY` (default on; `0`: a save is tried once, and does not look whether the file changed meanwhile).
 fn save_retry_enabled() -> bool {
-    std::env::var("LARP_BINDINGS_SAVE_RETRY").ok().and_then(|v| flag(&v)) != Some(false)
+    std::env::var("BWCOMPAT_BINDINGS_SAVE_RETRY").ok().and_then(|v| flag(&v)) != Some(false)
 }
 
 // Adapted from VK v0.9.1 (`save_ini`, `retry_persist`), GPL-3.0-or-later.
@@ -1314,7 +1314,7 @@ struct LiveStore {
 }
 
 /// Resolves an existing `bindings.ini` (env override -> package root -> exe dir ->
-/// `%LOCALAPPDATA%\larp`), or picks where to auto-create one when none exists.
+/// `%LOCALAPPDATA%\bwcompat`), or picks where to auto-create one when none exists.
 fn resolve_bindings_path(
     env_path: Option<PathBuf>,
     exe_dir: Option<&Path>,
@@ -1338,7 +1338,7 @@ fn resolve_bindings_path(
         candidates.push(dir.join("bindings.ini"));
     }
     if let Some(lad) = local_app_data {
-        candidates.push(lad.join("larp").join("bindings.ini"));
+        candidates.push(lad.join("bwcompat").join("bindings.ini"));
     }
     for cand in &candidates {
         if cand.is_file() {
@@ -1346,7 +1346,7 @@ fn resolve_bindings_path(
         }
     }
     // None exist yet: prefer package root if `hustler.exe` lives in `bin\` beside
-    // `options.ini` or `series-x.cmd`, else beside `hustler.exe`, else `%LOCALAPPDATA%\larp`.
+    // `options.ini` or `series-x.cmd`, else beside `hustler.exe`, else `%LOCALAPPDATA%\bwcompat`.
     if let Some(root) = parent_root
         && (root.join("options.ini").is_file() || root.join("series-x.cmd").is_file())
     {
@@ -1356,19 +1356,19 @@ fn resolve_bindings_path(
         return (dir.join("bindings.ini"), false);
     }
     if let Some(lad) = local_app_data {
-        return (lad.join("larp").join("bindings.ini"), false);
+        return (lad.join("bwcompat").join("bindings.ini"), false);
     }
     (PathBuf::from("bindings.ini"), false)
 }
 
 fn fallback_base() -> Option<PathBuf> {
-    std::env::var_os("LARP_DATA_DIR")
+    std::env::var_os("BWCOMPAT_DATA_DIR")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
 }
 
 fn configured_path() -> (PathBuf, bool) {
-    let env_path = std::env::var_os("LARP_MNK_BINDINGS").map(PathBuf::from);
+    let env_path = std::env::var_os("BWCOMPAT_MNK_BINDINGS").map(PathBuf::from);
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
     resolve_bindings_path(env_path, exe_dir.as_deref(), fallback_base().as_deref())
 }
@@ -1380,11 +1380,11 @@ fn controller_prompts(b: &Bindings) -> PromptMode {
     }
 }
 
-/// `LARP_MNK=0` disables our mouse and keyboard bindings and the fallback pad.
+/// `BWCOMPAT_MNK=0` disables our mouse and keyboard bindings and the fallback pad.
 /// The engine's keyboard and GameInput clients can still read the raw keys.
 pub(crate) fn refused() -> bool {
     static REFUSED: OnceLock<bool> = OnceLock::new();
-    *REFUSED.get_or_init(|| std::env::var("LARP_MNK").is_ok_and(|v| flag(&v) == Some(false)))
+    *REFUSED.get_or_init(|| std::env::var("BWCOMPAT_MNK").is_ok_and(|v| flag(&v) == Some(false)))
 }
 
 fn store() -> Option<&'static LiveStore> {
@@ -1393,7 +1393,7 @@ fn store() -> Option<&'static LiveStore> {
     STORE
         .get_or_init(|| {
             if refused() {
-                tracing::info!("mouse and keyboard: off (LARP_MNK=0)");
+                tracing::info!("mouse and keyboard: off (BWCOMPAT_MNK=0)");
                 return None;
             }
             if crate::truekeys() {
@@ -1449,7 +1449,7 @@ fn begin(path: &mut PathBuf, exists: bool) -> std::io::Result<String> {
     if exists {
         return read(path);
     }
-    let elsewhere = fallback_base().map(|base| base.join("larp").join("bindings.ini"));
+    let elsewhere = fallback_base().map(|base| base.join("bwcompat").join("bindings.ini"));
     let first = crate::controls_ini::first_bindings(DEFAULT_BINDINGS_INI);
     let mut why = None;
     for place in std::iter::once(path.clone()).chain(elsewhere) {
@@ -1678,13 +1678,13 @@ pub fn set_prompt_mode(mode: PromptMode) -> Result<PathBuf, String> {
 }
 
 /// Maps `bindings.ini` bindings to `PadControl` (first choice first) for
-/// `larp_game::prompts::use_bound_keys`. Right-stick directions are omitted
+/// `bwcompat_game::prompts::use_bound_keys`. Right-stick directions are omitted
 /// so camera-look prompts keep the stick/mouse picture.
-pub fn bound_keys() -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
+pub fn bound_keys() -> Vec<(bwcompat_core::pad::PadControl, Vec<u8>)> {
     let Some(b) = load_bindings() else {
         return Vec::new();
     };
-    larp_game::prompts::use_driving_keys(driving_keys_of(&b));
+    bwcompat_game::prompts::use_driving_keys(driving_keys_of(&b));
     bound_keys_of(&b)
 }
 
@@ -1699,22 +1699,22 @@ fn on_foot_layout(b: &Bindings, layout: PadLayout) -> PadLayout {
 }
 
 // Invert the snapshot selected for this poll, including any held-key deferral.
-fn foot_caps(layout: PadLayout) -> larp_game::prompts::KeyCapLayout {
-    use larp_game::prompts::KeyCapLayout;
+fn foot_caps(layout: PadLayout) -> bwcompat_game::prompts::KeyCapLayout {
+    use bwcompat_game::prompts::KeyCapLayout;
     if layout == PadLayout::default() {
         return KeyCapLayout::default();
     }
     KeyCapLayout::foot(|source| layout.source(source))
 }
 
-fn driving_caps(b: &Bindings, seat: Seat, layout: PadLayout) -> larp_game::prompts::KeyCapLayout {
+fn driving_caps(b: &Bindings, seat: Seat, layout: PadLayout) -> bwcompat_game::prompts::KeyCapLayout {
     // Boats free the handbrake binding. If it becomes the first usable fire
     // key, reuse its prebuilt cap at the actual fire destination.
     let boat_fire = seat == Seat::BoatDriver && b.handbrake != 0
         && driving_fire_keys(b, 0).next() == Some(b.handbrake);
     // The inverse considers these only after reserving all action destinations.
     let literal = if seat == Seat::Driver { &b.land_literals } else { &b.boat_literals };
-    larp_game::prompts::KeyCapLayout::driving_with_literals(|source| match source {
+    bwcompat_game::prompts::KeyCapLayout::driving_with_literals(|source| match source {
         6 if boat_fire => Some(layout.source(11)),
         11 if boat_fire => None,
         // Raw stick bindings are not routed through the dedicated Horn action.
@@ -1747,8 +1747,8 @@ fn literal_keys(b: &Bindings, bit: u32) -> impl Iterator<Item = u8> + '_ {
     })
 }
 
-fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
-    use larp_core::pad::PadControl as C;
+fn driving_keys_of(b: &Bindings) -> Vec<(bwcompat_core::pad::PadControl, Vec<u8>)> {
+    use bwcompat_core::pad::PadControl as C;
     let key = |vk| if vk == 0 { Vec::new() } else { vec![vk] };
     let mut horn = key(b.horn);
     if horn.is_empty() {
@@ -1766,7 +1766,7 @@ fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     vec![
         (C::LeftStick, horn),
         (C::A, key(b.handbrake)),
-        (larp_game::prompts::LITERAL_A_SLOT, literal(A)),
+        (bwcompat_game::prompts::LITERAL_A_SLOT, literal(A)),
         (C::X, literal(X)),
         (C::B, literal(B)),
         (C::LeftTrigger, b.axes[4].clone()),
@@ -1775,8 +1775,8 @@ fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     ]
 }
 
-fn bound_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
-    use larp_core::pad::PadControl as C;
+fn bound_keys_of(b: &Bindings) -> Vec<(bwcompat_core::pad::PadControl, Vec<u8>)> {
+    use bwcompat_core::pad::PadControl as C;
     let dedup = |iter: Vec<u8>| -> Vec<u8> {
         let mut out = Vec::new();
         for vk in iter {
@@ -2193,7 +2193,7 @@ impl AnalogTriggers {
         }
         let dt = self.last.replace(now).map_or(0.0, |t| now.duration_since(t).as_secs_f32().min(0.1));
         for i in 0..2 {
-            // As in larpcity/larp #1579, a complete sweep takes 800 ms.
+            // As in upstream #1579, a complete sweep takes 800 ms.
             // Always start at half, even if a trim key is already down.
             self.pressure[i] = trim[i].map(|dir| match self.pressure[i] {
                 None => 0.5,
@@ -2702,17 +2702,17 @@ fn eval_pad(
     }
 }
 
-/// How far keys push the sticks while a menu or the map is up, as the bits of 0.1 to 1. 0: `LARP_KEY_STICK_MENU` was not looked at yet.
+/// How far keys push the sticks while a menu or the map is up, as the bits of 0.1 to 1. 0: `BWCOMPAT_KEY_STICK_MENU` was not looked at yet.
 static KEY_STICK_MENU: AtomicU32 = AtomicU32::new(0);
 
 fn key_stick_menu() -> f32 {
     if KEY_STICK_MENU.load(Relaxed) == 0 {
-        set_key_stick_menu(&std::env::var("LARP_KEY_STICK_MENU").unwrap_or_default());
+        set_key_stick_menu(&std::env::var("BWCOMPAT_KEY_STICK_MENU").unwrap_or_default());
     }
     f32::from_bits(KEY_STICK_MENU.load(Relaxed))
 }
 
-/// From now on, as `LARP_KEY_STICK_MENU` would say it. (Nothing is kept.)
+/// From now on, as `BWCOMPAT_KEY_STICK_MENU` would say it. (Nothing is kept.)
 pub fn set_key_stick_menu(said: &str) {
     KEY_STICK_MENU.store(menu_push(Some(said)).to_bits(), Relaxed);
 }
@@ -2978,7 +2978,7 @@ pub(super) fn sample(window: Option<HWND>, lost: bool, mut keys: Keys, physical:
     } else if in_world && seat == Seat::AircraftPilot && !quick_nav && !radial_wheel {
         b.flight.caps
     } else {
-        larp_game::prompts::KeyCapLayout::default()
+        bwcompat_game::prompts::KeyCapLayout::default()
     };
     caps.show();
     if gameplay && !mode.paired() {
@@ -3201,7 +3201,7 @@ fn map_cursor_hidden(ui: UiMode, map_cursor_hooked: bool, held_out: bool, unlock
     ui == UiMode::Map && map_cursor_hooked && !held_out && !unlocked && foreground
 }
 
-/// With `LARP_MNK=0` the mouse does nothing in the game: no arrow over it, except for a panel of ours (`free`) and while another program
+/// With `BWCOMPAT_MNK=0` the mouse does nothing in the game: no arrow over it, except for a panel of ours (`free`) and while another program
 /// is in front.
 fn refused_cursor_hidden(refused: bool, free: bool, in_front: bool) -> bool {
     refused && !free && in_front
@@ -3226,7 +3226,7 @@ pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
         return;
     }
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    if !*ENABLED.get_or_init(|| std::env::var("LARP_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true))) {
+    if !*ENABLED.get_or_init(|| std::env::var("BWCOMPAT_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true))) {
         return;
     }
     // A held stick must not take the pointer back immediately after mouse movement.
@@ -3691,12 +3691,12 @@ mod tests {
     fn alone_with_bindings(test: &str, watched: bool) -> Option<PathBuf> {
         let (_, name) = test.rsplit_once("::").unwrap();
         let ini = std::env::temp_dir().join(format!("bwcompat-{name}-{}.ini", std::process::id()));
-        let mut variables: Vec<(&str, &dyn AsRef<std::ffi::OsStr>)> = vec![("LARP_MNK", &"1"), ("LARP_MNK_BINDINGS", &ini)];
+        let mut variables: Vec<(&str, &dyn AsRef<std::ffi::OsStr>)> = vec![("BWCOMPAT_MNK", &"1"), ("BWCOMPAT_MNK_BINDINGS", &ini)];
         if !watched {
             variables.push((UNWATCHED, &"1"));
         }
         if crate::alone(test, &variables) {
-            let ini = PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap());
+            let ini = PathBuf::from(std::env::var_os("BWCOMPAT_MNK_BINDINGS").unwrap());
             assert!(ini.starts_with(std::env::temp_dir()));
             assert_eq!(bindings_path().as_ref(), Some(&ini));
             return Some(ini);
@@ -3713,13 +3713,13 @@ mod tests {
         const MINE: &str = "MoveUp = Z\nHorn = Qx\nLS = C\n";
         let this = concat!(module_path!(), "::a_file_out_of_reach_is_not_written_over");
         let ini = std::env::temp_dir().join(format!("bwcompat-reach-{}.ini", std::process::id()));
-        if !crate::alone(this, &[("LARP_MNK", &"1"), ("LARP_MNK_BINDINGS", &ini)]) {
+        if !crate::alone(this, &[("BWCOMPAT_MNK", &"1"), ("BWCOMPAT_MNK_BINDINGS", &ini)]) {
             for file in [ini.clone(), ini.with_extension("ini.old")] {
                 std::fs::remove_file(file).unwrap();
             }
             return;
         }
-        let ini = PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap());
+        let ini = PathBuf::from(std::env::var_os("BWCOMPAT_MNK_BINDINGS").unwrap());
         assert!(ini.starts_with(std::env::temp_dir()));
         std::fs::write(&ini, MINE).unwrap();
         let held = std::fs::File::options().read(true).share_mode(0).open(&ini).unwrap();
@@ -4383,7 +4383,7 @@ mod tests {
 
     #[test]
     fn scripted_mouse_release_decays_and_hands_back_each_trigger() {
-        use larp_core::pad::PadControl;
+        use bwcompat_core::pad::PadControl;
         for (lt, binding) in [(2, "Mouse2"), (5, "Mouse4")] {
             let b = parse(&format!(
                 "NativeAim = 1\nNativeActions = 1\nKeyboardDriving = 1\nLT = {binding}\nRT = Mouse1"
@@ -4448,7 +4448,7 @@ mod tests {
         let a_keys = |b: &Bindings| {
             bound_keys_of(b)
                 .into_iter()
-                .find(|(control, _)| *control == larp_core::pad::PadControl::A)
+                .find(|(control, _)| *control == bwcompat_core::pad::PadControl::A)
                 .unwrap()
                 .1
         };
@@ -4571,7 +4571,7 @@ mod tests {
                 assert_eq!(caps.foot_label(10), Some(6));
                 assert_eq!(caps.foot_label(6), Some(7));
             } else {
-                assert_eq!(caps, larp_game::prompts::KeyCapLayout::default());
+                assert_eq!(caps, bwcompat_game::prompts::KeyCapLayout::default());
             }
         }
     }
@@ -4582,7 +4582,7 @@ mod tests {
         let standard = PadLayout::with_routes(&[(6, 10), (10, 5), (7, 6), (5, 7)]);
         let layout = on_foot_layout(&b, standard);
         assert_eq!(layout, PadLayout::default());
-        assert_eq!(foot_caps(layout), larp_game::prompts::KeyCapLayout::default());
+        assert_eq!(foot_caps(layout), bwcompat_game::prompts::KeyCapLayout::default());
         assert_eq!(route_bits(layout, X), X);
     }
 
@@ -4695,7 +4695,7 @@ mod tests {
     fn keyboard_labels_and_input_agree_for_swapped_triggers_and_bumpers() {
         let layout = PadLayout::with_routes(&[(12, 11), (11, 12), (9, 8)]);
         let controls = GameplayControls { layout, ..Default::default() };
-        let caps = larp_game::prompts::KeyCapLayout::foot(|source| layout.source(source));
+        let caps = bwcompat_game::prompts::KeyCapLayout::foot(|source| layout.source(source));
         assert_eq!(controls.route(0, 0.0, 1.0), (RIGHT_SHOULDER, 0.0, 0.0));
         assert_eq!(caps.foot_label(11), Some(12));
         assert_eq!(controls.route(RIGHT_SHOULDER, 0.0, 0.0), (0, 0.0, 1.0));
@@ -4731,7 +4731,7 @@ mod tests {
 
     #[test]
     fn driving_partner_prompts_send_distinct_dpad_right_chords() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let driving = driving_keys_of(&b);
@@ -4739,7 +4739,7 @@ mod tests {
             let caps = if seat == Seat::Driver {
                 driving_caps(&b, seat, PadLayout::default())
             } else {
-                larp_game::prompts::KeyCapLayout::default()
+                bwcompat_game::prompts::KeyCapLayout::default()
             };
             let prompt = |source, control| {
                 let keys = if caps.driving_label(source) == Some(source) { &driving } else { &normal };
@@ -4816,7 +4816,7 @@ mod tests {
 
     #[test]
     fn driving_radial_wheel_uses_literal_buttons_without_lean_or_fire() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let sample = |seat, wheel, ui, held: &[u8]| {
@@ -4845,7 +4845,7 @@ mod tests {
 
     #[test]
     fn motorcycle_x_prompt_holds_through_throttle_and_releases_independently() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         // Motorcycles use the land driver seat. The hold ring doesn't
         // change the button, and W must keep driving throughout the hold.
         for (text, expected) in [
@@ -4900,8 +4900,8 @@ mod tests {
 
     #[test]
     fn moving_the_handbrake_frees_a_for_its_literal_key() {
-        use larp_core::pad::{PadControl as C, VK_RETURN};
-        use larp_game::prompts::LITERAL_A_SLOT;
+        use bwcompat_core::pad::{PadControl as C, VK_RETURN};
+        use bwcompat_game::prompts::LITERAL_A_SLOT;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let layout = PadLayout::with_routes(&[(6, 7)]);
         let drive = |b: &Bindings, seat, ui, vk| {
@@ -4917,7 +4917,7 @@ mod tests {
         let caps = driving_caps(&b, Seat::Driver, layout);
         assert_eq!(caps.driving_label(7), Some(6));
         assert_eq!(caps.driving_label(6), Some(6));
-        assert_eq!(caps, larp_game::prompts::KeyCapLayout::driving_with_literals(
+        assert_eq!(caps, bwcompat_game::prompts::KeyCapLayout::driving_with_literals(
             |from| Some(layout.source(from)), &[6],
         ));
         assert_eq!(drive(&b, Seat::Driver, UiMode::None, 0x20).buttons, X);
@@ -4953,7 +4953,7 @@ mod tests {
 
     #[test]
     fn literal_driving_prompts_skip_lean_and_horn_even_without_a_handbrake() {
-        use larp_core::pad::{PadControl as C, VK_RETURN};
+        use bwcompat_core::pad::{PadControl as C, VK_RETURN};
         for (seat, text) in [
             (Seat::BoatDriver, DEFAULT_BINDINGS_INI),
             (Seat::Driver, "Handbrake = none\nA = Shift, Enter\nX = Space, X"),
@@ -4963,7 +4963,7 @@ mod tests {
             assert_eq!(caps.driving_label(6), Some(6));
             assert_eq!(caps.driving_label(7), None); // Space remains usable
             let keys = driving_keys_of(&b);
-            let shown = keys.iter().find(|(c, _)| *c == larp_game::prompts::LITERAL_A_SLOT).unwrap().1[0];
+            let shown = keys.iter().find(|(c, _)| *c == bwcompat_game::prompts::LITERAL_A_SLOT).unwrap().1[0];
             assert_eq!(shown, VK_RETURN);
             for (vk, buttons, lean) in [(0xA0, 0, 1.0), (shown, A, 0.0), (0x20, X, 0.0)] {
                 let pad = flight_pad(&b, &[vk], seat, UiMode::None);
@@ -4985,7 +4985,7 @@ mod tests {
 
     #[test]
     fn land_handbrake_fallbacks_respect_custom_bindings_and_explicit_routes() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse("Handbrake = J\nHorn = H\nX = J, Shift, H, WheelUp, K, L\nB = J, R\n").unwrap();
         let keys = driving_keys_of(&b);
         assert!(keys.contains(&(C::X, vec![b'K', b'L'])));
@@ -5012,7 +5012,7 @@ mod tests {
 
     #[test]
     fn driving_caps_are_sourced_from_the_players_bindings() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse("Horn = none\nLS = Ctrl, Num2\nHandbrake = Z\nMoveUp = I\nMoveDown = K\nRT = P, Mouse5\n").unwrap();
         let caps = driving_keys_of(&b);
         let keys = |control| caps.iter().find(|(c, _)| *c == control).unwrap().1.clone();
@@ -5037,7 +5037,7 @@ mod tests {
 
     #[test]
     fn boat_fire_can_use_the_land_handbrake_key_and_its_cap() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse("RT = P\nRB = Space\nHandbrake = Space\n").unwrap();
         let drive = |seat, layout| {
             let pad = eval_pad(
@@ -5564,7 +5564,7 @@ mod tests {
 
     #[test]
     fn pilot_yaw_and_fire_prompts_match_the_keys_during_throttle() {
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let key = |control| normal.iter().find(|(c, _)| *c == control).unwrap().1[0];
@@ -5583,7 +5583,7 @@ mod tests {
         }
         for text in ["X = J, Space\nRB = Q", "X = Space\nRB = P", "X = Space\nRB = Q\nY = Space"] {
             let custom = parse(text).unwrap();
-            assert_eq!(custom.flight.caps, larp_game::prompts::KeyCapLayout::default());
+            assert_eq!(custom.flight.caps, bwcompat_game::prompts::KeyCapLayout::default());
         }
     }
 
@@ -5673,7 +5673,7 @@ mod tests {
         assert!(!cleared.buttons.iter().any(|&(_, bit)| bit == X));
         assert!(cleared.axes[1].is_empty());
 
-        use larp_core::pad::PadControl as C;
+        use bwcompat_core::pad::PadControl as C;
         let bound = bound_keys_of(&parsed);
         let keys_of = |c: C| bound.iter().find(|(k, _)| *k == c).map(|(_, v)| v.clone()).unwrap_or_default();
         assert_eq!(keys_of(C::A), vec![16, 13], "A prompts show Shift first, then Enter");
@@ -5708,7 +5708,7 @@ mod tests {
         assert!(!disabled.enabled);
 
         // Fallback path resolution checks package root, exe dir, and auto-create target.
-        let tmp = std::env::temp_dir().join(format!("larp-mnk-resolve-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("bwcompat-mnk-resolve-{}", std::process::id()));
         let bin = tmp.join("bin");
         let lad = tmp.join("lad");
         let _ = std::fs::remove_dir_all(&tmp);
@@ -5719,7 +5719,7 @@ mod tests {
             resolve_bindings_path(None, Some(&bin), Some(&lad)),
             (tmp.join("bindings.ini"), false)
         );
-        // Dropping bindings.ini beside bin\larp.exe (old v2026.12.05 habit) is found automatically.
+        // Dropping bindings.ini beside bin\bwcompat.exe (old v2026.12.05 habit) is found automatically.
         std::fs::write(bin.join("bindings.ini"), "A = Shift\n").unwrap();
         assert_eq!(
             resolve_bindings_path(None, Some(&bin), Some(&lad)),

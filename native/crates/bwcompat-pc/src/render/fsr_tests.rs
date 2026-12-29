@@ -123,7 +123,7 @@ fn the_player_s_upscaler_takes_the_place_of_amd_s_in_a_copy() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-/// Alone in its process, with `LARP_FSR_PATH` for the folder with AMD's files: the library is the process's.
+/// Alone in its process, with `BWCOMPAT_FSR_PATH` for the folder with AMD's files: the library is the process's.
 #[test]
 #[ignore = "needs a card and AMD's files"]
 fn the_library_draws_a_picture_larger() {

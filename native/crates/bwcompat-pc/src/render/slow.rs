@@ -184,10 +184,10 @@ impl Drop for Held {
     }
 }
 
-/// How long the card has held up the one that waits longest. (`LARP_PC_PAGING_HOLD=0`: nobody asks, and [`Paging`] does nothing.)
+/// How long the card has held up the one that waits longest. (`BWCOMPAT_PC_PAGING_HOLD=0`: nobody asks, and [`Paging`] does nothing.)
 pub(super) fn card_holds() -> Duration {
     static OFF: OnceLock<bool> = OnceLock::new();
-    if *OFF.get_or_init(|| std::env::var("LARP_PC_PAGING_HOLD").is_ok_and(|v| matches!(v.trim(), "0" | "off"))) {
+    if *OFF.get_or_init(|| std::env::var("BWCOMPAT_PC_PAGING_HOLD").is_ok_and(|v| matches!(v.trim(), "0" | "off"))) {
         return Duration::ZERO;
     }
     let since = HOLDS.iter().map(|place| place.load(Relaxed)).filter(|&since| since != 0).min();
@@ -196,7 +196,7 @@ pub(super) fn card_holds() -> Duration {
 
 /// Where the card's memory is not enough, Windows moves some of it out and in, and that can take longer than the 30 seconds after which the engine
 /// ends itself. As long as it is the card a frame waits for, the engine is told that it gets on, but not for more than two minutes. (From Blackwall Compatibility's
-/// `crates/larp-gpu/src/stall.rs`, GPL-3.0-or-later, which has it from larp-more-better v0.6.3.)
+/// `crates/bwcompat-gpu/src/stall.rs`, GPL-3.0-or-later, which has it from upstream v0.6.3.)
 pub(super) struct Paging {
     /// The frame it is at, and since when.
     at: (u64, Instant),
@@ -267,7 +267,7 @@ fn is_long(took: Duration, usual: Duration) -> bool {
     !usual.is_zero() && took > late(usual)
 }
 
-/// From how long on a long frame is told of at once: `LARP_HITCH_MS`, 0 for never.
+/// From how long on a long frame is told of at once: `BWCOMPAT_HITCH_MS`, 0 for never.
 fn told_from(asked: Option<&str>) -> Option<Duration> {
     match asked.and_then(|v| v.trim().parse().ok()) {
         Some(0) => None,
@@ -296,7 +296,7 @@ impl Slow {
             self.longest.truncate(TOLD);
         }
         static TOLD_FROM: OnceLock<Option<Duration>> = OnceLock::new();
-        let from = *TOLD_FROM.get_or_init(|| told_from(std::env::var("LARP_HITCH_MS").ok().as_deref()));
+        let from = *TOLD_FROM.get_or_init(|| told_from(std::env::var("BWCOMPAT_HITCH_MS").ok().as_deref()));
         from.is_some_and(|from| took > from).then(|| {
             let together = when.each_mut().map(|w| covered(w));
             went_to(number, took, usual, &longest, &together, &of)
@@ -309,7 +309,7 @@ impl Slow {
     }
 }
 
-/// Tells of a game that stands still: nothing is a frame then, and so nothing else says a word. `LARP_STALL_S`: after so many seconds (20; 0: never), as in
+/// Tells of a game that stands still: nothing is a frame then, and so nothing else says a word. `BWCOMPAT_STALL_S`: after so many seconds (20; 0: never), as in
 /// Blackwall Compatibility's `stall.rs`, whose watch this is.
 pub(super) struct Stall {
     after: Duration,
@@ -320,7 +320,7 @@ pub(super) struct Stall {
 
 impl Stall {
     pub(super) fn asked(now: Instant) -> Stall {
-        Self::after(std::env::var("LARP_STALL_S").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(20), now)
+        Self::after(std::env::var("BWCOMPAT_STALL_S").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(20), now)
     }
 
     fn after(seconds: u64, now: Instant) -> Stall {

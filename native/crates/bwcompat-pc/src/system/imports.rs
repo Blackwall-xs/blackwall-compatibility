@@ -1,7 +1,7 @@
 //! The game's address slots: what stands where its program asks for a function of somebody else's.
 use std::ffi::c_void;
 
-use larp_pe::{ImageInfo, ImportSymbol};
+use bwcompat_pe::{ImageInfo, ImportSymbol};
 use windows::Win32::System::Memory::{PAGE_PROTECTION_FLAGS, PAGE_READWRITE, VirtualProtect};
 
 /// A library, a function of it by its name (`#1`: by its number), and ours in its place.
@@ -62,7 +62,7 @@ pub(super) unsafe fn empty(base: usize, info: &ImageInfo) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use larp_pe::{ImportEntry, ImportModule};
+    use bwcompat_pe::{ImportEntry, ImportModule};
 
     fn program() -> ImageInfo {
         ImageInfo::parse(&std::fs::read(std::env::var("BWCOMPAT_TEST_PROGRAM").unwrap()).unwrap()).unwrap()

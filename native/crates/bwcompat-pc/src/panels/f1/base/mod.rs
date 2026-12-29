@@ -26,7 +26,7 @@ pub(crate) mod game {
 
 pub(crate) mod core {
     pub(crate) use super::{folders, live, supersample};
-    pub(crate) use larp_core::i18n;
+    pub(crate) use bwcompat_core::i18n;
 
     pub(crate) mod console {
         /// (No window of text belongs to this program, so there is nobody to ask there.)
@@ -327,7 +327,7 @@ pub(crate) mod console {
 
     /// The console the game believes to be on.
     pub(crate) fn current() -> Console {
-        let small = std::env::var("LARP_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
+        let small = std::env::var("BWCOMPAT_CONSOLE").is_ok_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
         if small { Console::SeriesS } else { Console::SeriesX }
     }
 }

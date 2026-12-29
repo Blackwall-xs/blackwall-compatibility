@@ -80,7 +80,7 @@ fn retail_fast_startup_layout_and_detours() {
         }
     }
     unsafe {
-        larp_loader::taken_for_own_program();
+        bwcompat_loader::taken_for_own_program();
         super::super::threads::recording_threads(base);
         super::super::install(base).unwrap();
         assert!(verified(title::BUILD, size, base));
@@ -136,9 +136,9 @@ fn only_the_controller_modal_is_answered_between_account_and_world() {
 }
 
 #[test]
-#[ignore = "BWCOMPAT_TEST_PROGRAM and LARP_FAST_STARTUP=0, no title execution"]
+#[ignore = "BWCOMPAT_TEST_PROGRAM and BWCOMPAT_FAST_STARTUP=0, no title execution"]
 fn disabled_fast_startup_leaves_the_entire_image_alone() {
-    assert!(!super::super::enabled("LARP_FAST_STARTUP"));
+    assert!(!super::super::enabled("BWCOMPAT_FAST_STARTUP"));
     let laid = super::super::program_tests::lay_out();
     let base = laid.base;
     // SAFETY: the mapped test image runs no code. The shared script hook
@@ -162,7 +162,7 @@ fn startup_idle_waits_are_limited_to_checked_device_calls() {
         assert!(
             CHECKS
                 .iter()
-                .any(|&(site, bytes)| site + 5 == from && larp_loader::callhook::is_call_to(bytes, site, 0x41_E8C0))
+                .any(|&(site, bytes)| site + 5 == from && bwcompat_loader::callhook::is_call_to(bytes, site, 0x41_E8C0))
         );
     }
     assert!(!idle_wait(LOST));

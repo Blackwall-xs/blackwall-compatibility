@@ -37,7 +37,7 @@ use crate::title::get;
 
 pub(super) fn opt2() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_HOOKS_OPT2"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_HOOKS_OPT2"))
 }
 
 // Assign a worker once. Collisions after wrap are safe, and reporting doesn't
@@ -107,7 +107,7 @@ mod place {
 }
 
 /// The log's many lines, put together at the end of a frame every so many. All of them in one frame made that one late, every few seconds, so each
-/// frame puts one part of them together. (`LARP_PC_PACE_OPT2=0`: all at once.)
+/// frame puts one part of them together. (`BWCOMPAT_PC_PACE_OPT2=0`: all at once.)
 #[derive(Default)]
 pub(super) struct Report {
     /// The parts that are still to come.
@@ -159,7 +159,7 @@ pub(super) fn base() -> Option<usize> {
     STATE.get().map(|s| s.base)
 }
 
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 pub(super) fn pt_renderer() -> Option<&'static Renderer> {
     STATE.get().map(|s| s.r.as_ref())
 }
@@ -1354,8 +1354,8 @@ pub(super) unsafe fn install(base: usize, r: Arc<Renderer>, lists: Arc<Submissio
         // SAFETY: the caller's; the entries were just compared, and are whole instructions without branches or operands relative to them.
         unsafe {
             match h.original {
-                Some(o) => larp_loader::detour(base + h.rva, h.entry, &[], h.by, o),
-                None => larp_loader::replace(base + h.rva, h.entry, h.by),
+                Some(o) => bwcompat_loader::detour(base + h.rva, h.entry, &[], h.by, o),
+                None => bwcompat_loader::replace(base + h.rva, h.entry, h.by),
             }
         }
         .map_err(|e| format!("the engine's function for {} at {:#x}: {e}", h.name, h.rva))?;
@@ -1363,9 +1363,9 @@ pub(super) unsafe fn install(base: usize, r: Arc<Renderer>, lists: Arc<Submissio
     // SAFETY: the caller's.
     unsafe {
         for (at, was) in place::HEAPS_TURN_CALLS {
-            larp_loader::call_site(base + at, &was, heaps_turn as *const () as usize).map_err(|e| format!("the turn of the frame heaps: {e}"))?;
+            bwcompat_loader::call_site(base + at, &was, heaps_turn as *const () as usize).map_err(|e| format!("the turn of the frame heaps: {e}"))?;
         }
-        larp_loader::call_site(base + place::DESCRIBE_DRAW_CALLED, &place::DESCRIBE_DRAW_CALL, draw_described as *const () as usize)
+        bwcompat_loader::call_site(base + place::DESCRIBE_DRAW_CALLED, &place::DESCRIBE_DRAW_CALL, draw_described as *const () as usize)
             .map_err(|e| format!("the description of a draw: {e}"))?;
         rays::install(base)?;
         super::rings::install(base)?;

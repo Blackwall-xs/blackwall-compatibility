@@ -3,7 +3,7 @@
 //! The engine takes the size of its window and its back buffers from a list of its own, and of a size that is not in it another that is. So the
 //! entry it takes on an ordinary screen gets the size of this run; the camera and the pictures it draws into follow the size of the settings
 //! ([`crate::settings`]). From Darner's `hooks.rs` (`ultrawide_output`, GPL-3.0-or-later).
-use larp_game::settings::title_lists;
+use bwcompat_game::settings::title_lists;
 
 /// The entry: width, height, and eight bytes that stay.
 const ENTRY: usize = 0x0615_C100;

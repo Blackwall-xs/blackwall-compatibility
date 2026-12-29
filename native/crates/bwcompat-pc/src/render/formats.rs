@@ -51,11 +51,11 @@ impl Formats {
 
 /// A depth bias the engine gives in steps of its depth format, in steps of ours. One of 16 bits is 256 of a 32-bit depth between a half and
 /// one, where one step of those is 2^-24; nearer to zero ours are finer, and the bias is less than the engine's, never more. Blackwall Compatibility has the
-/// same number for the 24-bit depth it takes instead (`crates/larp-gpu/src/pipeline/host.rs`, adapted from larp-more-better v0.8.1 by Beer,
-/// GPL-3.0-or-later). `LARP_D16_BIAS=0`: the engine's number as it is.
+/// same number for the 24-bit depth it takes instead (`crates/bwcompat-gpu/src/pipeline/host.rs`, adapted from upstream v0.8.1 by Beer,
+/// GPL-3.0-or-later). `BWCOMPAT_D16_BIAS=0`: the engine's number as it is.
 pub fn depth_bias(format: DXGI_FORMAT, bias: i32) -> i32 {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let on = || *ON.get_or_init(|| !matches!(std::env::var("LARP_D16_BIAS").as_deref().map(str::trim), Ok("0" | "off")));
+    let on = || *ON.get_or_init(|| !matches!(std::env::var("BWCOMPAT_D16_BIAS").as_deref().map(str::trim), Ok("0" | "off")));
     if format.0 == 118 && bias != 0 && on() { bias.saturating_mul(256) } else { bias }
 }
 

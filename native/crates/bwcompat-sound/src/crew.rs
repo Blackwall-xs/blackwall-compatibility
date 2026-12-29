@@ -7,7 +7,7 @@
 //! An order only says where to look. What there is to do is found there, under that place's own lock: an order too many does no harm, and no
 //! voice ever waits for another one's decoding. The threads run as long as the program does.
 //!
-//! `LARP_XMA_PRIORITY` selects `time_critical`, `highest`, `above_normal` (the default) or `normal`. `LARP_AUDIO_PRIORITY=0` takes precedence and
+//! `BWCOMPAT_XMA_PRIORITY` selects `time_critical`, `highest`, `above_normal` (the default) or `normal`. `BWCOMPAT_AUDIO_PRIORITY=0` takes precedence and
 //! leaves them at normal priority. The mixer has its own scheduling policy, and "Real-time audio" puts these threads beside it ([`crate::scheduling`]).
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -145,7 +145,7 @@ impl Sound {
         let processors = std::thread::available_parallelism().map_or(4, |n| n.get());
         let count = if processors >= 8 { 3 } else { 2 };
         let said = |name| std::env::var(name).ok();
-        let (priority, asked) = priority(said("LARP_AUDIO_PRIORITY").as_deref(), said("LARP_XMA_PRIORITY").as_deref());
+        let (priority, asked) = priority(said("BWCOMPAT_AUDIO_PRIORITY").as_deref(), said("BWCOMPAT_XMA_PRIORITY").as_deref());
         for n in 1..=count {
             if let Err(e) = std::thread::Builder::new().name(format!("bwcompat sound {n}")).spawn(move || self.run(n, priority, asked)) {
                 tracing::error!("sound: thread {n} of {count} did not begin: {e}");

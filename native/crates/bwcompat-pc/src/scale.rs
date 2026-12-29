@@ -1,14 +1,14 @@
-//! How large the title draws its world under its own temporal upscaler (`LARP_PC_SCALE`).
+//! How large the title draws its world under its own temporal upscaler (`BWCOMPAT_PC_SCALE`).
 //!
 //! The title draws at two thirds of the output's width and height and leaves the rest to an upscaler of its own: a number in the code that
 //! sets that upscaler up. A console that shows 3840x2160 draws 2560x1440 that way; a PC that shows 2560x1440 gets 1706x960. With
-//! `LARP_PC_SCALE=1` it draws every pixel of the output, and its upscaler is left with what it does besides, the smoothing of edges. The
+//! `BWCOMPAT_PC_SCALE=1` it draws every pixel of the output, and its upscaler is left with what it does besides, the smoothing of edges. The
 //! title makes its targets for the number it finds, so it is changed before the title runs.
 //!
-//! As in Blackwall Compatibility's larp-hle settings, `scaling_mode` goes to the title's ratio field alone. It must not also change this upscaler or ask for a second reset.
+//! As in Blackwall Compatibility's bwcompat-hle settings, `scaling_mode` goes to the title's ratio field alone. It must not also change this upscaler or ask for a second reset.
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::*};
 
-use larp_game::hooks::Function;
+use bwcompat_game::hooks::Function;
 
 /// The upscaler's settings: `mov dword ptr [rcx + 0x90], 0.6667`, in the image of the one build the crate knows.
 const SETTING: usize = 0x28F_1E78;
@@ -23,12 +23,12 @@ fn sets(scale: f32) -> [u8; 10] {
     code
 }
 
-/// What `LARP_PC_SCALE` asks for; `None`: the title's own.
+/// What `BWCOMPAT_PC_SCALE` asks for; `None`: the title's own.
 fn asked(value: Option<&str>) -> Result<Option<f32>, String> {
     let Some(value) = value.map(str::trim).filter(|v| !v.is_empty()) else { return Ok(None) };
     match value.parse::<f32>() {
         Ok(scale) if (LEAST..=1.0).contains(&scale) => Ok(Some(scale)),
-        _ => Err(format!("LARP_PC_SCALE={value}: a scale is a number from {LEAST} to 1")),
+        _ => Err(format!("BWCOMPAT_PC_SCALE={value}: a scale is a number from {LEAST} to 1")),
     }
 }
 
@@ -72,24 +72,24 @@ extern "system" fn size(upscaler: usize, width: *mut i32, height: *mut i32, of_w
 /// # Safety
 /// The image at `base` is the build this crate is for, mapped, and none of its code runs yet.
 pub unsafe fn install(base: usize) -> Result<(), String> {
-    if let Some(scale) = asked(std::env::var("LARP_PC_SCALE").ok().as_deref())? {
+    if let Some(scale) = asked(std::env::var("BWCOMPAT_PC_SCALE").ok().as_deref())? {
         FIXED.store(scale.to_bits(), Relaxed);
     }
     // (In a picture of a size that is not the title's own, Darner has it draw every pixel. Beyond pixel 4096 of a row it lights nothing.)
-    if let Some((w, _)) = crate::settings::output().filter(|&(w, h)| !larp_game::settings::title_lists(w, h)) {
+    if let Some((w, _)) = crate::settings::output().filter(|&(w, h)| !bwcompat_game::settings::title_lists(w, h)) {
         OTHERWISE.store((4096.0 / w.max(4096) as f32).to_bits(), Relaxed);
     } else if FIXED.load(Relaxed) == 0 {
         return Ok(());
     }
     LEAST_AT.store(base + LEAST_DRAWN, Release);
     // SAFETY: the caller's; the bytes are compared first.
-    unsafe { larp_loader::detour(base + SIZES.rva, SIZES.entry, SIZES.rip_relative, size as *const () as usize, &SIZE) }.map_err(|e| format!("the title's scale: {e}"))?;
+    unsafe { bwcompat_loader::detour(base + SIZES.rva, SIZES.entry, SIZES.rip_relative, size as *const () as usize, &SIZE) }.map_err(|e| format!("the title's scale: {e}"))?;
     let scale = f32::from_bits(wished());
     if scale == TWO_THIRDS {
         return Ok(());
     }
     // SAFETY: the caller's; the bytes are compared first.
-    unsafe { larp_loader::patch(base + SETTING, &sets(TWO_THIRDS), &sets(scale)) }.map_err(|e| format!("the title's scale: {e}"))?;
+    unsafe { bwcompat_loader::patch(base + SETTING, &sets(TWO_THIRDS), &sets(scale)) }.map_err(|e| format!("the title's scale: {e}"))?;
     tracing::info!("the title draws its world at {scale} of the output's width and height (its own: {TWO_THIRDS})");
     Ok(())
 }

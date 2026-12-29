@@ -1,6 +1,6 @@
 // 5a51983c7d66607b, compute. Probe lighting, luminance test and update queue compaction.
 // BINDS: 6b90a23f876ee2f5
-// SWAP_ENV: LARP_PC_W12_5A51983C7D66607B
+// SWAP_ENV: BWCOMPAT_PC_W12_5A51983C7D66607B
 // Scalar v numbers track form-0 rounding points and branch merges.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Fo 5a51983c7d66607b.compute.dxil shaders/native/5a51983c7d66607b.compute.hlsl
 cbuffer Roots : register(b0) { uint4 roots[3]; }

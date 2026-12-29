@@ -4,37 +4,37 @@ use std::path::Path;
 
 /// The rows, the variables, and what the variable gets for a value of the row where that is another text.
 const ROWS: &[(&str, &str, &[(&str, &str)])] = &[
-    ("fg_backend", "LARP_FG_BACKEND", &[]),
-    ("hdr_max_nits", "LARP_HDR_MAX_NITS", &[]),
-    ("perf_overlay", "LARP_PERF_OVERLAY", &[]),
-    ("cutscene_bars", "LARP_CUTSCENE_BARS", &[]),
-    ("aniso", "LARP_ANISO", &[]),
-    ("tearing", "LARP_NO_TEARING", &[("0", "1"), ("1", "0")]),
-    ("achievements", "LARP_ACHIEVEMENTS", &[]),
-    ("dlc_owned", "LARP_DLC_OWNED", &[]),
-    ("record_guard", "LARP_RECORD_GUARD", &[]),
-    ("recording_threads", "LARP_SUBRENDER_WORKERS", &[("title", "5")]),
-    ("stream_budget", "LARP_STREAM_BUDGET_MB", &[]),
-    ("prompts", "LARP_PROMPTS", &[]),
-    ("dualsense", "LARP_DUALSENSE", &[]),
-    ("ds_triggers", "LARP_DS_TRIGGERS", &[]),
-    ("ds_trigger_strength", "LARP_DS_TRIGGER_STRENGTH", &[]),
-    ("ds_trigger_strength_left", "LARP_DS_TRIGGER_STRENGTH_LEFT", &[]),
-    ("ds_trigger_strength_right", "LARP_DS_TRIGGER_STRENGTH_RIGHT", &[]),
-    ("ds_lightbar", "LARP_DS_LIGHTBAR", &[]),
-    ("ds_haptics", "LARP_DS_HAPTICS", &[]),
-    ("haptics_gain", "LARP_HAPTICS_GAIN_DB", &[]),
-    ("haptics_boost", "LARP_HAPTICS_BOOST", &[]),
-    ("ds_trigger_boost", "LARP_DS_TRIGGER_BOOST", &[]),
-    ("ds_touchpad", "LARP_DS_TOUCHPAD", &[]),
-    ("ds_touch_speed", "LARP_DS_TOUCH_SPEED", &[]),
-    ("pad_background", "LARP_PAD_BACKGROUND", &[]),
-    ("map_key_speed", "LARP_KEY_STICK_MENU", &[]),
+    ("fg_backend", "BWCOMPAT_FG_BACKEND", &[]),
+    ("hdr_max_nits", "BWCOMPAT_HDR_MAX_NITS", &[]),
+    ("perf_overlay", "BWCOMPAT_PERF_OVERLAY", &[]),
+    ("cutscene_bars", "BWCOMPAT_CUTSCENE_BARS", &[]),
+    ("aniso", "BWCOMPAT_ANISO", &[]),
+    ("tearing", "BWCOMPAT_NO_TEARING", &[("0", "1"), ("1", "0")]),
+    ("achievements", "BWCOMPAT_ACHIEVEMENTS", &[]),
+    ("dlc_owned", "BWCOMPAT_DLC_OWNED", &[]),
+    ("record_guard", "BWCOMPAT_RECORD_GUARD", &[]),
+    ("recording_threads", "BWCOMPAT_SUBRENDER_WORKERS", &[("title", "5")]),
+    ("stream_budget", "BWCOMPAT_STREAM_BUDGET_MB", &[]),
+    ("prompts", "BWCOMPAT_PROMPTS", &[]),
+    ("dualsense", "BWCOMPAT_DUALSENSE", &[]),
+    ("ds_triggers", "BWCOMPAT_DS_TRIGGERS", &[]),
+    ("ds_trigger_strength", "BWCOMPAT_DS_TRIGGER_STRENGTH", &[]),
+    ("ds_trigger_strength_left", "BWCOMPAT_DS_TRIGGER_STRENGTH_LEFT", &[]),
+    ("ds_trigger_strength_right", "BWCOMPAT_DS_TRIGGER_STRENGTH_RIGHT", &[]),
+    ("ds_lightbar", "BWCOMPAT_DS_LIGHTBAR", &[]),
+    ("ds_haptics", "BWCOMPAT_DS_HAPTICS", &[]),
+    ("haptics_gain", "BWCOMPAT_HAPTICS_GAIN_DB", &[]),
+    ("haptics_boost", "BWCOMPAT_HAPTICS_BOOST", &[]),
+    ("ds_trigger_boost", "BWCOMPAT_DS_TRIGGER_BOOST", &[]),
+    ("ds_touchpad", "BWCOMPAT_DS_TOUCHPAD", &[]),
+    ("ds_touch_speed", "BWCOMPAT_DS_TOUCH_SPEED", &[]),
+    ("pad_background", "BWCOMPAT_PAD_BACKGROUND", &[]),
+    ("map_key_speed", "BWCOMPAT_KEY_STICK_MENU", &[]),
 ];
 
 /// What the row "Controls" asks of the parts that read pads and keys.
 const CONTROLS: &[(&str, &[(&str, &str)])] =
-    &[("mnk", &[("LARP_MNK", "1"), ("LARP_NO_PADS", "1")]), ("pad", &[("LARP_MNK", "0")]), ("dualsense", &[("LARP_MNK", "0"), ("LARP_DUALSENSE", "1"), ("LARP_PROMPTS", "playstation")])];
+    &[("mnk", &[("BWCOMPAT_MNK", "1"), ("BWCOMPAT_NO_PADS", "1")]), ("pad", &[("BWCOMPAT_MNK", "0")]), ("dualsense", &[("BWCOMPAT_MNK", "0"), ("BWCOMPAT_DUALSENSE", "1"), ("BWCOMPAT_PROMPTS", "playstation")])];
 
 pub(crate) fn has(row: &str) -> bool {
     row == "controls" || ROWS.iter().any(|r| r.0 == row)
@@ -71,7 +71,7 @@ pub(crate) fn rows(settings: &Path) {
     }
     // (Without pads they stay on, or nothing would be left to play with.)
     if controls.is_none_or(|(of, _)| *of != "mnk") && bwcompat_input::kept_in_controls_ini("enabled").is_some_and(|on| matches!(on.trim(), "0" | "off" | "false")) {
-        give("LARP_MNK", "0", "mouse and keyboard are off");
+        give("BWCOMPAT_MNK", "0", "mouse and keyboard are off");
     }
     super::at_once::begins(&kept);
     crate::render::generate::rest_in_cutscenes(kept.get("cutscene_gate").is_some_and(|v| v == "1"));

@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::*};
 use std::time::Instant;
 
-use larp_formats::xma::Decoder;
+use bwcompat_formats::xma::Decoder;
 
 use super::wave::{FRAME, Wave, Work};
 use crate::choice::{self, Latency};
@@ -172,7 +172,7 @@ impl Voice {
 pub struct Voices {
     /// So many samples of each are decoded ahead unless the player chose otherwise.
     usual: usize,
-    /// A voice just begun is filled up to what the mixer wants in hand (`LARP_PC_AUDIO_OPT=0`: only as far as any other).
+    /// A voice just begun is filled up to what the mixer wants in hand (`BWCOMPAT_PC_AUDIO_OPT=0`: only as far as any other).
     pub(super) fills: bool,
     all: Vec<Voice>,
     free: Mutex<Vec<usize>>,

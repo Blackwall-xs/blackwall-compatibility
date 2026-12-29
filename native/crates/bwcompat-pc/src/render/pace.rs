@@ -6,10 +6,10 @@
 //! happens once a tick, so no two waits for the same one end on one tick.
 //!
 //! After a picture that came late, though, the next one is not due at the old tick, which may be a moment away: a long frame would have a very short one
-//! behind it, and that is a second jolt. Its ticks are counted from the late one on (`LARP_FLIP_REBASE`; 0: from the start for good). From Blackwall Compatibility's
-//! `crates/larp-gpu/src/frame.rs` (GPL-3.0-or-later), as is how long a thread stays awake at the end of a wait (`LARP_ADAPTIVE_SPIN`).
+//! behind it, and that is a second jolt. Its ticks are counted from the late one on (`BWCOMPAT_FLIP_REBASE`; 0: from the start for good). From Blackwall Compatibility's
+//! `crates/bwcompat-gpu/src/frame.rs` (GPL-3.0-or-later), as is how long a thread stays awake at the end of a wait (`BWCOMPAT_ADAPTIVE_SPIN`).
 //!
-//! `LARP_PC_PACE_OPT2=0` takes back what keeps the waits even beyond that: a picture only a little late keeps the ticks as they are ([`grace`]), another
+//! `BWCOMPAT_PC_PACE_OPT2=0` takes back what keeps the waits even beyond that: a picture only a little late keeps the ticks as they are ([`grace`]), another
 //! length of frames counts from the last picture and not from the moment it is noticed ([`Clock::retime`]), a wait ends when it was to end as it was
 //! reckoned, the hold of a tick learns how late Windows wakes it ([`hold_to`]), Windows is asked for the screen's rate beside the presents
 //! ([`super::vblanks`]), and the log's many lines are spread over as many frames ([`super::hooks`]).
@@ -52,9 +52,9 @@ fn length(asked: Duration, cap: Option<u32>) -> Duration {
     }
 }
 
-// LMB v0.9.0 larp-gpu/frame.rs and overlay/ingame.rs (GPL-3.0-or-later).
+// LMB v0.9.0 bwcompat-gpu/frame.rs and overlay/ingame.rs (GPL-3.0-or-later).
 /// What the engine asks for, on the map and in its pause menu. There it can go back to the thirtieth of a second it began with, whatever the player
-/// chose since, and stays at it until he changes the limit once more. No film plays there, so who wants more than 30 gets it. (`LARP_PC_MAP_FPS_FIX=0`:
+/// chose since, and stays at it until he changes the limit once more. No film plays there, so who wants more than 30 gets it. (`BWCOMPAT_PC_MAP_FPS_FIX=0`:
 /// the engine's word counts there too.) `still`: whether the map or that menu is open; only asked where it matters.
 fn on_the_map(asked: Duration, cap: Option<u32>, still: impl FnOnce() -> bool) -> Duration {
     let begins_with = asked.abs_diff(THIRTIETH) <= Duration::from_micros(2);
@@ -84,7 +84,7 @@ fn parse_loading_cap(raw: Option<&str>) -> Duration {
 }
 
 fn benchmark(key: &str) -> bool {
-    matches!(key, "LARP_BENCHMARK" | "LARP_INPUT_SCRIPT") || key.starts_with("LARP_BENCH_") && key != "LARP_BENCH_ROUTE"
+    matches!(key, "BWCOMPAT_BENCHMARK" | "BWCOMPAT_INPUT_SCRIPT") || key.starts_with("BWCOMPAT_BENCH_") && key != "BWCOMPAT_BENCH_ROUTE"
 }
 
 fn loading_cap() -> Duration {
@@ -93,7 +93,7 @@ fn loading_cap() -> Duration {
         if std::env::vars_os().any(|(key, _)| key.to_str().is_some_and(benchmark)) {
             return Duration::ZERO;
         }
-        parse_loading_cap(std::env::var("LARP_LOADING_FPS").ok().as_deref())
+        parse_loading_cap(std::env::var("BWCOMPAT_LOADING_FPS").ok().as_deref())
     });
     if !cap.is_zero() && bwcompat_input::on_loading_screen() { cap } else { Duration::ZERO }
 }
@@ -108,10 +108,10 @@ pub(super) fn on(name: &str) -> bool {
     !std::env::var(name).is_ok_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.trim().eq_ignore_ascii_case(o)))
 }
 
-/// `LARP_PC_PACE_OPT2`: see the module.
+/// `BWCOMPAT_PC_PACE_OPT2`: see the module.
 pub(super) fn opt2() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| on("LARP_PC_PACE_OPT2"))
+    *ON.get_or_init(|| on("BWCOMPAT_PC_PACE_OPT2"))
 }
 
 /// A picture no later than this behind its tick leaves the ticks where they are: the next one is that much nearer to it, which nobody sees, and the
@@ -120,11 +120,11 @@ fn grace(every: Duration) -> Duration {
     (every / 8).min(MOST)
 }
 
-/// `LARP_SMOOTH_FRAME_PACING=1`: a picture behind a late one keeps three quarters of a frame's distance from it. (Off by itself, as in Blackwall Compatibility: it
+/// `BWCOMPAT_SMOOTH_FRAME_PACING=1`: a picture behind a late one keeps three quarters of a frame's distance from it. (Off by itself, as in Blackwall Compatibility: it
 /// made the times of frames worse.)
 fn smooth() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_SMOOTH_FRAME_PACING").is_ok_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_SMOOTH_FRAME_PACING").is_ok_and(|v| v == "1"))
 }
 
 /// Reflex's tick hold estimates GPU headroom. It cannot see the queue of frames
@@ -339,7 +339,7 @@ impl Pace {
         let limit = Duration::from_millis(milliseconds.into());
         let loading = loading_cap();
         static AFRESH: OnceLock<bool> = OnceLock::new();
-        let rules = Rules { opt2: opt2(), smooth: smooth(), afresh: *AFRESH.get_or_init(|| on("LARP_FLIP_REBASE")) };
+        let rules = Rules { opt2: opt2(), smooth: smooth(), afresh: *AFRESH.get_or_init(|| on("BWCOMPAT_FLIP_REBASE")) };
         let (turn, now, every) = {
             let mut c = self.clock();
             let now = Instant::now();
@@ -415,7 +415,7 @@ fn wait_timer(timer: &OwnedHandle, time: Duration) -> bool {
 /// Whether the high-resolution timer did the sleeping. Older Windows versions can reject the flag.
 fn sleep_most(time: Duration) -> bool {
     thread_local! {
-        static TIMER: Option<OwnedHandle> = timer(on("LARP_PC_PACE_HIRES"));
+        static TIMER: Option<OwnedHandle> = timer(on("BWCOMPAT_PC_PACE_HIRES"));
     }
     let precise = TIMER.try_with(|t| t.as_ref().is_some_and(|t| wait_timer(t, time))).unwrap_or(false);
     if !precise {
@@ -458,7 +458,7 @@ fn sleep_learning(until: Instant, whose: usize, usual: Duration) {
     /// Microseconds.
     static AWAKES: [AtomicU64; TICK + 1] = [const { AtomicU64::new(AWAKE.as_micros() as u64) }; TICK + 1];
     static LEARNS: OnceLock<bool> = OnceLock::new();
-    if !*LEARNS.get_or_init(|| on("LARP_ADAPTIVE_SPIN")) {
+    if !*LEARNS.get_or_init(|| on("BWCOMPAT_ADAPTIVE_SPIN")) {
         return sleep_to(until, usual);
     }
     let awake = Duration::from_micros(AWAKES[whose].load(Relaxed));
@@ -523,10 +523,10 @@ mod tests {
         assert_eq!(parse_loading_cap(Some(" 120 ")), Duration::from_micros(8_333));
         assert_eq!(parse_loading_cap(Some("1")), Duration::from_secs(1));
         assert_eq!(parse_loading_cap(Some("1000")), Duration::from_millis(1));
-        for key in ["LARP_BENCHMARK", "LARP_INPUT_SCRIPT", "LARP_BENCH_SECONDS"] {
+        for key in ["BWCOMPAT_BENCHMARK", "BWCOMPAT_INPUT_SCRIPT", "BWCOMPAT_BENCH_SECONDS"] {
             assert!(benchmark(key));
         }
-        assert!(!benchmark("LARP_BENCH_ROUTE"));
+        assert!(!benchmark("BWCOMPAT_BENCH_ROUTE"));
     }
 
     #[test]
@@ -771,7 +771,7 @@ mod tests {
             (c.asked, c.every)
         };
         assert_eq!(every(true), (SIXTIETH, 25 * MS));
-        // A film of 30, or `LARP_PC_MAP_FPS_FIX=0`.
+        // A film of 30, or `BWCOMPAT_PC_MAP_FPS_FIX=0`.
         assert_eq!(every(false), (Duration::from_micros(33_333), Duration::from_micros(33_333)));
     }
 

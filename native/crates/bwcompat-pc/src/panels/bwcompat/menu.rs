@@ -1,12 +1,12 @@
 //! Blackwall Compatibility's settings menu (F10): the four pages it has in the other way to run the game, and one for what only this way has.
 //!
 //! The rows, their order and words, what the keys, a pad and the mouse do, and how the panel is put together are those of
-//! `crates/larp-hle/src/settings/menu.rs` (adapted there from VODKA v0.8.0 and larp-more-better v0.7.0, GPL-3.0-or-later). What a choice does goes
+//! `crates/bwcompat-hle/src/settings/menu.rs` (adapted there from VODKA v0.8.0 and upstream v0.7.0, GPL-3.0-or-later). What a choice does goes
 //! through [`crate::settings`]; the picture of it is made by `bwcompat-overlay`.
 use crate::settings::when_of;
 use std::time::{Duration, Instant};
 
-use larp_game::settings::{Ours, SETTINGS, Setting, BWCOMPAT_SETTINGS, Target, When};
+use bwcompat_game::settings::{Ours, SETTINGS, Setting, BWCOMPAT_SETTINGS, Target, When};
 use bwcompat_input::mnk;
 use bwcompat_overlay::overlay::{self, Band, MenuHit, Panel, Row, Span, Tone, advisor};
 
@@ -82,7 +82,7 @@ pub(super) struct Menu {
 
 /// Where Blackwall Compatibility has an option in its menu; new ones stand on the first page.
 fn page_of(def: &Setting) -> usize {
-    use larp_game::settings::Page;
+    use bwcompat_game::settings::Page;
     match def.key {
         "pad_first_person" | "camera_notice" | "overlay_mode" | "overlay_key" | "first_person_key" => return HDR_FX_PAGE,
         "rr_preset" | "path_tracing" | "standalone_rtao" => return PICTURE_PAGE,

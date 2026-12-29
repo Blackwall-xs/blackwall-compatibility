@@ -1,9 +1,9 @@
-// Ported from larp-more-better v0.8.1, GPL-3.0-or-later
+// Ported from upstream v0.8.1, GPL-3.0-or-later
 //! Controller haptics. Xbox trigger rumble starts at 60% unless already tuned in
-//! controls.ini or with `LARP_IMPULSE_GAIN`. `LARP_TRIGGER_RUMBLE_GAIN` scales
+//! controls.ini or with `BWCOMPAT_IMPULSE_GAIN`. `BWCOMPAT_TRIGGER_RUMBLE_GAIN` scales
 //! the saved trigger strength at startup (0 = silent, 1 = unchanged).
 //!
-//! DualSense haptics (`LARP_DS_HAPTICS`, default on when a PlayStation
+//! DualSense haptics (`BWCOMPAT_DS_HAPTICS`, default on when a PlayStation
 //! controller is detected; `0` disables): the PS5 build's haptic sounds,
 //! played on the controller's actuators. Windows HID haptics output (GPL-3.0-or-later).
 //!
@@ -29,7 +29,7 @@
 //! audio to the controller) and +20 dB on the PS5 (`Haptics_PS5_Gain`); the
 //! Xbox build applies neither. With the PS5 feel (`crate::feel`) the title
 //! mixes at the PS5's gain and ours defaults to 0 dB; without it, +8 dB.
-//! `LARP_HAPTICS_GAIN_DB` overrides it. `LARP_HAPTICS_LOG=1` logs the
+//! `BWCOMPAT_HAPTICS_GAIN_DB` overrides it. `BWCOMPAT_HAPTICS_LOG=1` logs the
 //! group's state once and the levels and frame counts every few seconds.
 //!
 //! A DualSense plays its actuators and speaker only in haptics mode: while a
@@ -133,7 +133,7 @@ const RING: usize = 4096;
 /// Most frames kept waiting for the player (~43 ms).
 const BACKLOG: usize = 2048;
 const DEFAULT_GAIN_DB: f32 = 8.0;
-/// Safe clamp range for `LARP_HAPTICS_GAIN_DB` (dB).
+/// Safe clamp range for `BWCOMPAT_HAPTICS_GAIN_DB` (dB).
 const GAIN_DB_RANGE: std::ops::RangeInclusive<f32> = -24.0..=24.0;
 
 static IMAGE: AtomicUsize = AtomicUsize::new(0);
@@ -335,13 +335,13 @@ fn speaker_gain_from_text(raw: Option<&str>) -> f32 {
 
 fn gain_from_env(ps5_gain: bool) -> f32 {
     decibels_to_gain(
-        std::env::var("LARP_HAPTICS_GAIN_DB").ok().as_deref(),
+        std::env::var("BWCOMPAT_HAPTICS_GAIN_DB").ok().as_deref(),
         default_gain_db(ps5_gain),
     )
 }
 
 fn speaker_gain_from_env() -> f32 {
-    speaker_gain_from_text(std::env::var("LARP_DS_SPEAKER_GAIN_DB").ok().as_deref())
+    speaker_gain_from_text(std::env::var("BWCOMPAT_DS_SPEAKER_GAIN_DB").ok().as_deref())
 }
 
 /// How much louder the actuators are from now on than the game's own mix, in dB.
@@ -544,7 +544,7 @@ fn speaker_enabled(text: Option<&str>) -> bool {
     parse_haptics_setting(text) == HapticsSetting::ForceOn
 }
 
-/// `LARP_DS_SPEAKER=police`: the police radio plays on the pad, the phone and the menus on the main output.
+/// `BWCOMPAT_DS_SPEAKER=police`: the police radio plays on the pad, the phone and the menus on the main output.
 fn only_police_radio(text: Option<&str>) -> bool {
     text.is_some_and(|text| text.trim().eq_ignore_ascii_case("police"))
 }
@@ -745,7 +745,7 @@ fn branch_to(at: usize, target: usize) -> Option<[u8; 6]> {
 }
 
 /// Starts the WASAPI player thread and enables ring capture once (at startup
-/// when a PlayStation pad is present or `LARP_DS_HAPTICS=1`, or later when a
+/// when a PlayStation pad is present or `BWCOMPAT_DS_HAPTICS=1`, or later when a
 /// PlayStation pad connects after launch).
 fn start_player() {
     if STOPPING.load(Ordering::Acquire) || PLAYER_STARTED.swap(true, Ordering::AcqRel) {
@@ -772,7 +772,7 @@ fn start_player() {
         only_police_radio = ONLY_RADIO.load(Ordering::Relaxed),
         police_radio = RADIO.load(Ordering::Relaxed),
         log = LOG.load(Ordering::Relaxed),
-        "haptics: PadHaptics goes to the DualSense's actuators, the Pad group (route 6) to its speaker (LARP_DS_HAPTICS, LARP_DS_SPEAKER, LARP_DS_POLICE_RADIO, LARP_HAPTICS_GAIN_DB, LARP_DS_SPEAKER_GAIN_DB, LARP_HAPTICS_LOG)"
+        "haptics: PadHaptics goes to the DualSense's actuators, the Pad group (route 6) to its speaker (BWCOMPAT_DS_HAPTICS, BWCOMPAT_DS_SPEAKER, BWCOMPAT_DS_POLICE_RADIO, BWCOMPAT_HAPTICS_GAIN_DB, BWCOMPAT_DS_SPEAKER_GAIN_DB, BWCOMPAT_HAPTICS_LOG)"
     );
 }
 
@@ -1023,20 +1023,20 @@ fn start_trigger_rumble() {
     use crate::vibration::{TRIGGER_KEY, set_strength, trigger_strength};
 
     // Input installation has already loaded controls.ini.
-    let gain = trigger_gain(std::env::var("LARP_TRIGGER_RUMBLE_GAIN").ok().as_deref());
+    let gain = trigger_gain(std::env::var("BWCOMPAT_TRIGGER_RUMBLE_GAIN").ok().as_deref());
     set_strength(TRIGGER_KEY, trigger_strength() * gain);
 }
 
 /// Puts the hook in front of the mixer's output step and starts the player
 /// when enabled (on by default when a PlayStation controller is detected or
-/// connects later; `LARP_DS_HAPTICS=0` disables it).
+/// connects later; `BWCOMPAT_DS_HAPTICS=0` disables it).
 ///
 /// # Safety
 /// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 pub(super) unsafe fn install(base: usize, size: usize) {
     // Independent of the DualSense hooks, including when a mod owns them.
     start_trigger_rumble();
-    let setting = parse_haptics_setting(std::env::var("LARP_DS_HAPTICS").ok().as_deref());
+    let setting = parse_haptics_setting(std::env::var("BWCOMPAT_DS_HAPTICS").ok().as_deref());
     ENABLED.store(setting != HapticsSetting::Off, Ordering::Release);
     if yields_to_mod() {
         tracing::info!(
@@ -1047,7 +1047,7 @@ pub(super) unsafe fn install(base: usize, size: usize) {
     let mut dualsense_at_boot = None;
     let mut dualsense_present = || *dualsense_at_boot.get_or_insert_with(crate::playstation::dualsense_present);
     let pad_mode = crate::playstation::mode();
-    let ps5_feel = ps5_feel_enabled(pad_mode, std::env::var("LARP_DS_PS5_FEEL").ok().as_deref(), &mut dualsense_present);
+    let ps5_feel = ps5_feel_enabled(pad_mode, std::env::var("BWCOMPAT_DS_PS5_FEEL").ok().as_deref(), &mut dualsense_present);
     let feel = if ps5_feel {
         // SAFETY: the title is mapped and has yet to start.
         unsafe { crate::feel::install(base, size) }
@@ -1063,26 +1063,26 @@ pub(super) unsafe fn install(base: usize, size: usize) {
     if setting != HapticsSetting::ForceOn && pad_mode == crate::playstation::Mode::Off {
         return;
     }
-    LOG.store(crate::playstation::env_flag("LARP_HAPTICS_LOG"), Ordering::Relaxed);
+    LOG.store(crate::playstation::env_flag("BWCOMPAT_HAPTICS_LOG"), Ordering::Relaxed);
     BAND.store(ps5_feel, Ordering::Relaxed);
     GAIN.store(
         gain_from_env(feel.gain).to_bits(),
         Ordering::Relaxed,
     );
-    let asked = std::env::var("LARP_DS_SPEAKER").ok();
+    let asked = std::env::var("BWCOMPAT_DS_SPEAKER").ok();
     let only_radio = only_police_radio(asked.as_deref());
     let speaker = only_radio || speaker_enabled(asked.as_deref());
     SPEAKER.store(speaker, Ordering::Relaxed);
     ONLY_RADIO.store(only_radio, Ordering::Relaxed);
-    let bt_speaker = parse_haptics_setting(std::env::var("LARP_DS_BT_SPEAKER").ok().as_deref());
+    let bt_speaker = parse_haptics_setting(std::env::var("BWCOMPAT_DS_BT_SPEAKER").ok().as_deref());
     BT_SPEAKER.store(bt_speaker != HapticsSetting::Off, Ordering::Relaxed);
     SPEAKER_GAIN.store(speaker_gain_from_env().to_bits(), Ordering::Relaxed);
-    let radio = parse_haptics_setting(std::env::var("LARP_DS_POLICE_RADIO").ok().as_deref());
+    let radio = parse_haptics_setting(std::env::var("BWCOMPAT_DS_POLICE_RADIO").ok().as_deref());
     RADIO.store(only_radio || radio != HapticsSetting::Off, Ordering::Relaxed);
     IMAGE.store(base, Ordering::Relaxed);
     let ours: unsafe extern "system" fn(usize) -> usize = output_step;
     // SAFETY: whole instructions of a function in mapped code, none relative; the hook has its signature.
-    let placed = unsafe { larp_loader::detour(base + OUTPUT_STEP, &OUTPUT_PROLOGUE, &[], ours as usize, &TRAMPOLINE) };
+    let placed = unsafe { bwcompat_loader::detour(base + OUTPUT_STEP, &OUTPUT_PROLOGUE, &[], ours as usize, &TRAMPOLINE) };
     if let Err(error) = placed {
         tracing::warn!(%error, "haptics: none, the mixer's output step is not as expected");
         return;
@@ -1095,7 +1095,7 @@ pub(super) unsafe fn install(base: usize, size: usize) {
         }
     } else {
         tracing::info!(
-            "haptics: pad speaker off by default (LARP_DS_SPEAKER=1 enables, =police for the police radio alone); controller-speaker and police-radio audio stay on main output"
+            "haptics: pad speaker off by default (BWCOMPAT_DS_SPEAKER=1 enables, =police for the police radio alone); controller-speaker and police-radio audio stay on main output"
         );
     }
     HOOKED.store(true, Ordering::Release);
@@ -1103,7 +1103,7 @@ pub(super) unsafe fn install(base: usize, size: usize) {
         start_player();
     } else {
         tracing::info!(
-            "haptics: mixer hook ready in standby (will start automatically when a PlayStation pad connects; LARP_DS_HAPTICS=0 disables)"
+            "haptics: mixer hook ready in standby (will start automatically when a PlayStation pad connects; BWCOMPAT_DS_HAPTICS=0 disables)"
         );
     }
 }
@@ -1589,14 +1589,14 @@ mod player {
             let mut mixed = vec![0f32; size as usize * channels];
             let mut hum = Hum::default();
             let mut band = Band::new();
-            // GIN TONIC AMERICA / VODKA 0.9.2's chain (`crate::gin_feel`), unless LARP_DS_GIN_FEEL=0.
+            // GIN TONIC AMERICA / VODKA 0.9.2's chain (`crate::gin_feel`), unless BWCOMPAT_DS_GIN_FEEL=0.
             let gin = crate::gin_feel::enabled();
             let boost = crate::gin_feel::boost();
             let mut gin_band = crate::gin_feel::Band::new();
             let (mut rise, mut settle) = (crate::gin_feel::Rise::default(), crate::gin_feel::Rise::default());
             let mut strength = crate::gin_feel::Strength::new(boost);
             if gin {
-                tracing::info!(boost, "haptics: GIN TONIC feel (felt engine rumble, limit without clipping, motors in the stream; LARP_HAPTICS_BOOST)");
+                tracing::info!(boost, "haptics: GIN TONIC feel (felt engine rumble, limit without clipping, motors in the stream; BWCOMPAT_HAPTICS_BOOST)");
             }
             let mut logged = Instant::now();
             let (mut played, mut starved) = (0u64, 0u64);
@@ -1767,10 +1767,10 @@ mod player {
         const PERIOD: Duration = Duration::from_nanos(1_000_000_000 * BT_BLOCK as u64 / RATE as u64);
         const FAILED_MAX: u32 = 20;
 
-        let mut encoder = match larp_opus::Encoder::new(
+        let mut encoder = match bwcompat_opus::Encoder::new(
             RATE,
             1,
-            larp_opus::Application::RestrictedLowDelay,
+            bwcompat_opus::Application::RestrictedLowDelay,
         ) {
             Ok(mut enc) => {
                 if let Err(err) = enc
@@ -2226,7 +2226,7 @@ mod tests {
         assert_eq!(parse_haptics_setting(Some("")), HapticsSetting::Auto);
         assert_eq!(parse_haptics_setting(Some("   ")), HapticsSetting::Auto);
         assert_eq!(parse_haptics_setting(Some("0")), HapticsSetting::Off);
-        // Windows cmd `set LARP_DS_HAPTICS=0 && ...` leaves a trailing space.
+        // Windows cmd `set BWCOMPAT_DS_HAPTICS=0 && ...` leaves a trailing space.
         assert_eq!(parse_haptics_setting(Some("0 ")), HapticsSetting::Off);
         assert_eq!(parse_haptics_setting(Some(" off ")), HapticsSetting::Off);
         assert_eq!(parse_haptics_setting(Some("FALSE")), HapticsSetting::Off);
@@ -2277,7 +2277,7 @@ mod tests {
     #[test]
     fn startup_gain_reaches_both_impulse_triggers_only() {
         use crate::vibration;
-        if !crate::alone(concat!(module_path!(), "::startup_gain_reaches_both_impulse_triggers_only"), &[("LARP_TRIGGER_RUMBLE_GAIN", &"0.5")]) {
+        if !crate::alone(concat!(module_path!(), "::startup_gain_reaches_both_impulse_triggers_only"), &[("BWCOMPAT_TRIGGER_RUMBLE_GAIN", &"0.5")]) {
             return;
         }
         vibration::set_strength(vibration::STRENGTH_KEY, 50.0);
@@ -2320,7 +2320,7 @@ mod tests {
         use crate::feedback::set_strength as apply;
 
         // The settings, the audio ring and the triggers' gate are the process's. This opens no pad.
-        if !crate::alone(concat!(module_path!(), "::title_slider_mutes_all_feedback_and_discards_pending_data"), &[("LARP_DS_TRIGGERS", &"1")]) {
+        if !crate::alone(concat!(module_path!(), "::title_slider_mutes_all_feedback_and_discards_pending_data"), &[("BWCOMPAT_DS_TRIGGERS", &"1")]) {
             return;
         }
         use crate::playstation;

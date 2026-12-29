@@ -1,5 +1,5 @@
 //! The shadows of the sun and of the lamps raw to DLSS Ray Reconstruction while that makes the pictures, and as before otherwise
-//! (`LARP_RAW_SHADOWS`: `sun` for the sun's alone, anything else but `0` or `off` for both; not set: neither).
+//! (`BWCOMPAT_RAW_SHADOWS`: `sun` for the sun's alone, anything else but `0` or `off` for both; not set: neither).
 //!
 //! Ray Reconstruction averages the noise of single rays over the frames by itself, but takes for part of the scene what a filter in front of it has
 //! smeared over several pixels. So while it works, the programs of these shadows run in another form ([`super::pack::RAW_SHADOWS`]): traces with no
@@ -9,7 +9,7 @@
 //! The engine makes each of the two shadows with a chain of dispatches, traces first, one or two blurs last ([`Chain`]). A chain goes one way, and
 //! which is asked anew at each. All the raw programs are made at the start, and before play as the engine's are ([`wanted`]).
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/raw_shadows.rs`, which has it from NEAT v0.2.0 (clemthohere/NEAT-Xbox-compatibility-layer, GPL-3.0-or-later).
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/raw_shadows.rs`, which has it from NEAT v0.2.0 (clemthohere/NEAT-Xbox-compatibility-layer, GPL-3.0-or-later).
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering::*};
 
@@ -25,7 +25,7 @@ enum Mode {
 }
 
 impl Mode {
-    /// By what `LARP_RAW_SHADOWS` says.
+    /// By what `BWCOMPAT_RAW_SHADOWS` says.
     fn of(value: Option<&str>) -> Mode {
         match value.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
             None | Some("" | "0" | "off" | "false" | "no") => Mode::Off,
@@ -42,10 +42,10 @@ impl Mode {
 fn mode() -> Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let mode = Mode::of(std::env::var("LARP_RAW_SHADOWS").ok().as_deref());
+        let mode = Mode::of(std::env::var("BWCOMPAT_RAW_SHADOWS").ok().as_deref());
         let what = match mode {
             Mode::Off => return mode,
-            Mode::Sun => "the sun's raw while Ray Reconstruction makes the pictures, the lamps' as before (LARP_RAW_SHADOWS=sun)",
+            Mode::Sun => "the sun's raw while Ray Reconstruction makes the pictures, the lamps' as before (BWCOMPAT_RAW_SHADOWS=sun)",
             Mode::Both => "the sun's and the lamps' raw while Ray Reconstruction makes the pictures, as before otherwise",
         };
         tracing::info!("raw shadows: {what}");
@@ -64,12 +64,12 @@ fn leaves_of(value: Option<&str>) -> bool {
 }
 
 /// What the raw traces of the sun are told of leaves close by (in the first of the engine's constants, which they read for nothing else): whether
-/// their pictures say where they have holes (`LARP_SUN_LEAF_SHADOWS`; `0` or `off`: they are solid).
+/// their pictures say where they have holes (`BWCOMPAT_SUN_LEAF_SHADOWS`; `0` or `off`: they are solid).
 fn leaves() -> u32 {
     static ON: OnceLock<bool> = OnceLock::new();
     let on = *ON.get_or_init(|| {
-        let on = leaves_of(std::env::var("LARP_SUN_LEAF_SHADOWS").ok().as_deref());
-        tracing::info!("raw shadows: leaves close by are {} for the sun", if on { "looked through where they have holes" } else { "solid (LARP_SUN_LEAF_SHADOWS)" });
+        let on = leaves_of(std::env::var("BWCOMPAT_SUN_LEAF_SHADOWS").ok().as_deref());
+        tracing::info!("raw shadows: leaves close by are {} for the sun", if on { "looked through where they have holes" } else { "solid (BWCOMPAT_SUN_LEAF_SHADOWS)" });
         on
     });
     on.into()
@@ -85,11 +85,11 @@ pub(super) fn took(by_rays: bool, now: u64) {
     LAST_FRAME.store(if by_rays { now.max(1) } else { 0 }, Relaxed);
 }
 
-/// `LARP_RR_FRESH_FRAMES`: for so many frames the surfaces that were drawn still count.
+/// `BWCOMPAT_RR_FRESH_FRAMES`: for so many frames the surfaces that were drawn still count.
 fn fresh_frames() -> u64 {
     const MOST: u64 = 4;
     static LIMIT: OnceLock<u64> = OnceLock::new();
-    *LIMIT.get_or_init(|| std::env::var("LARP_RR_FRESH_FRAMES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(MOST).clamp(1, MOST))
+    *LIMIT.get_or_init(|| std::env::var("BWCOMPAT_RR_FRESH_FRAMES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(MOST).clamp(1, MOST))
 }
 
 /// Whether it will make the picture of frame `now`, as far as that can be known: it made the one before (`last`), and the surfaces it wants were
@@ -508,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn larp_raw_shadows_names_the_groups() {
+    fn bwcompat_raw_shadows_names_the_groups() {
         for (value, mode) in [
             (None, Mode::Off),
             (Some(""), Mode::Off),
@@ -534,7 +534,7 @@ mod tests {
     }
 
     #[test]
-    fn larp_sun_leaf_shadows_parses_env_values() {
+    fn bwcompat_sun_leaf_shadows_parses_env_values() {
         for (value, expected) in [
             (None, true),
             (Some(""), true),

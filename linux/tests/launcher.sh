@@ -37,18 +37,18 @@ cat > "$scratch/bin/umu-run" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 printf '%s\0' "$@" > "$RECORD"
-printf '%s\n' "$PWD" "$WINEDLLOVERRIDES" "$LARP_DATA_DIR" "$LARP_CACHE_DIR" \
-    "$LARP_SHADER_REPLACE" "${PRESSURE_VESSEL_FILESYSTEMS_RW:-}" "${PROTONPATH:-}" > "$RECORD.env"
-printf '%s\n' "${LARP_FSR_PATH:-}" "${LARP_DLSS_PATH:-}" "${LARP_MNK_BINDINGS:-}" > "$RECORD.paths"
+printf '%s\n' "$PWD" "$WINEDLLOVERRIDES" "$BWCOMPAT_DATA_DIR" "$BWCOMPAT_CACHE_DIR" \
+    "$BWCOMPAT_SHADER_REPLACE" "${PRESSURE_VESSEL_FILESYSTEMS_RW:-}" "${PROTONPATH:-}" > "$RECORD.env"
+printf '%s\n' "${BWCOMPAT_FSR_PATH:-}" "${BWCOMPAT_DLSS_PATH:-}" "${BWCOMPAT_MNK_BINDINGS:-}" > "$RECORD.paths"
 exit "${STATUS:-0}"
 STUB
 cp "$scratch/bin/umu-run" "$scratch/bin/wine"
 chmod +x "$scratch/bin/"*
 export HOME="$scratch/home" PATH="$scratch/bin:/usr/bin:/bin" RECORD="$scratch/args"
 export PROTONPATH="$scratch/Proton" BWCOMPAT_RUNNER=proton WINEPREFIX="$scratch/prefix"
-export LARP_LINUX_DATA="$scratch/saves" LARP_LINUX_CACHE="$scratch/cache"
+export BWCOMPAT_LINUX_DATA="$scratch/saves" BWCOMPAT_LINUX_CACHE="$scratch/cache"
 export WINEDLLOVERRIDES='test=n' PRESSURE_VESSEL_FILESYSTEMS_RW='/existing'
-unset CARGO_TARGET_DIR WINE LARP_GAME_EXE
+unset CARGO_TARGET_DIR WINE BWCOMPAT_GAME_EXE
 cd -- "$scratch"
 
 reject() {
@@ -90,45 +90,45 @@ done
 env -u PROTONPATH bash "$run" --print-env --config > "$scratch/discovered"
 grep -Fxq "PROTONPATH=$steam/compatibilitytools.d/GE-Proton11-17" "$scratch/discovered"
 bash "$run" --print-env "$game" > "$scratch/env"
-grep -Fq 'LARP_SHADER_REPLACE=Z:' "$scratch/env"
+grep -Fq 'BWCOMPAT_SHADER_REPLACE=Z:' "$scratch/env"
 reject 'Do not forward --execute' bash "$run" --dry-run "$game" -- --console series-s --execute
 reject 'Do not forward --execute' bash "$run" --dry-run "$game" -- --execute=true
 reject 'missing or unreadable' bash "$run" "$scratch/absent"
 reject 'PROTONPATH' env PROTONPATH="$scratch/absent" bash "$run" --config
-reject 'separate directories' env LARP_LINUX_CACHE="$LARP_LINUX_DATA/cache" bash "$setup"
+reject 'separate directories' env BWCOMPAT_LINUX_CACHE="$BWCOMPAT_LINUX_DATA/cache" bash "$setup"
 reject 'absolute Linux path' env WINEPREFIX=relative bash "$setup"
 truncate -s 0 "$package"/shader-replace/*.dxil
 reject 'compiled shaders' bash "$setup"
 printf shader > "$package/shader-replace/0123456789abcdef.pixel.dxil"
-[[ ! -e $RECORD && ! -e $LARP_LINUX_DATA && ! -e $WINEPREFIX && ! -e $LARP_LINUX_CACHE ]]
+[[ ! -e $RECORD && ! -e $BWCOMPAT_LINUX_DATA && ! -e $WINEPREFIX && ! -e $BWCOMPAT_LINUX_CACHE ]]
 
 bash "$run" --dry-run 'Title %1' -- --console series-s -- --execute 'literal $HOME'
 mapfile -d '' -t args < "$RECORD"
 [[ ${#args[@]} == 8 && ${args[0]} == "Z:${package//\//\\}\\bwcompat.exe" && ${args[1]} == run ]]
 [[ ${args[2]} == "Z:${game//\//\\}" && ${args[3]} == --console && ${args[4]} == series-s ]]
 [[ ${args[5]} == -- && ${args[6]} == --execute && ${args[7]} == "literal \$HOME" ]]
-grep -Fxq "$LARP_LINUX_DATA" "$RECORD.env"
+grep -Fxq "$BWCOMPAT_LINUX_DATA" "$RECORD.env"
 grep -Fxq 'test=n;d3dcompiler_47=n' "$RECORD.env"
 grep -Fq '/existing' "$RECORD.env"
 rc=0
-STATUS=17 LARP_GAME_EXE="$game" bash "$run" || rc=$?
+STATUS=17 BWCOMPAT_GAME_EXE="$game" bash "$run" || rc=$?
 [[ $rc == 17 ]]
 mapfile -d '' -t args < "$RECORD"
 [[ ${#args[@]} == 4 && ${args[3]} == --execute ]]
 
 # Absolute Linux overrides pass through the same Z: mapping as the game.
 # The paths need not exist for --print-env. No access to /run/media is needed.
-LARP_FSR_PATH='/run/media/deck/External Drive/fsr' LARP_DLSS_PATH='C:\native\dlss' \
-    LARP_MNK_BINDINGS="$scratch/my keys.ini" bash "$run" --config
+BWCOMPAT_FSR_PATH='/run/media/deck/External Drive/fsr' BWCOMPAT_DLSS_PATH='C:\native\dlss' \
+    BWCOMPAT_MNK_BINDINGS="$scratch/my keys.ini" bash "$run" --config
 grep -Fxq 'Z:\run\media\deck\External Drive\fsr' "$RECORD.paths"
 grep -Fxq 'C:\native\dlss' "$RECORD.paths"
 grep -Fxq "Z:${scratch//\//\\}\\my keys.ini" "$RECORD.paths"
 grep -Fq '/run/media/deck/External Drive/fsr' "$RECORD.env"
 
 # Also exercise a Linux source checkout with a custom Cargo target directory.
-touch "$package/.larp-root"
+touch "$package/.bwcompat-root"
 ln -s "$package" "$scratch/checkout"
-reject 'outside the checkout' env LARP_LINUX_DATA="$scratch/checkout/saves" bash "$setup"
+reject 'outside the checkout' env BWCOMPAT_LINUX_DATA="$scratch/checkout/saves" bash "$setup"
 export CARGO_TARGET_DIR="$scratch/custom target"
 bin=$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release
 mkdir -p "$bin" "$package/target"
@@ -181,5 +181,5 @@ reject 'Cannot run DXC' env DXC=/bin/false bash "$build" --check-deps
 bash "$build" --check-deps
 [[ ! -e $RECORD.cargo ]]
 bash "$build"
-grep -Fxq 'xwin build --locked --release --target x86_64-pc-windows-msvc -p larp' "$RECORD.cargo"
+grep -Fxq 'xwin build --locked --release --target x86_64-pc-windows-msvc -p bwcompat' "$RECORD.cargo"
 echo 'Linux launcher checks passed.'

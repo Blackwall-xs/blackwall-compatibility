@@ -3,7 +3,7 @@
 //! They begin with a button that alone opens the map or pauses the game. One of those pressed alone waits a moment: if the combination comes, the
 //! game never sees it, and otherwise it gets the press late (a tap too, held long enough to count). From Darner's `chord_gate.rs`.
 //!
-//! Only with `LARP_OVERLAY_PAD_CHORD=1`, as in Blackwall Compatibility: without it the game gets View and Menu at once, and they only close it. (The pause menu has an entry for the menu.)
+//! Only with `BWCOMPAT_OVERLAY_PAD_CHORD=1`, as in Blackwall Compatibility: without it the game gets View and Menu at once, and they only close it. (The pause menu has an entry for the menu.)
 
 use std::time::{Duration, Instant};
 
@@ -12,7 +12,7 @@ use crate::pad::{LEFT_SHOULDER, MENU, PadState, RIGHT_SHOULDER, VIEW};
 
 /// Whether the player wants them.
 pub(crate) fn wanted() -> bool {
-    static WANTED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| wanted_by(std::env::var("LARP_OVERLAY_PAD_CHORD").ok().as_deref()));
+    static WANTED: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| wanted_by(std::env::var("BWCOMPAT_OVERLAY_PAD_CHORD").ok().as_deref()));
     *WANTED
 }
 

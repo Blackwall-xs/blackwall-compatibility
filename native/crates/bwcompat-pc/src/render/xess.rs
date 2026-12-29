@@ -1,7 +1,7 @@
 //! Intel's XeSS in the place of the engine's upscaler: it takes what DLSS takes, so the engine's description is read as for that ([`super::dlss`]).
 //!
-//! `libxess.dll` is Intel's (XeSS SDK, `xess.h`, `xess_d3d12.h`), from the folder `LARP_XESS_PATH` names, `xess` beside the program, or the program's
-//! own. It works on every card with shader model 6.4, and is loaded only when somebody chooses it. From Blackwall Compatibility's `crates/larp-gpu/src/xess.rs`
+//! `libxess.dll` is Intel's (XeSS SDK, `xess.h`, `xess_d3d12.h`), from the folder `BWCOMPAT_XESS_PATH` names, `xess` beside the program, or the program's
+//! own. It works on every card with shader model 6.4, and is loaded only when somebody chooses it. From Blackwall Compatibility's `crates/bwcompat-gpu/src/xess.rs`
 //! (GPL-3.0-or-later).
 use std::ffi::{CStr, c_char, c_void};
 use std::path::{Path, PathBuf};
@@ -93,18 +93,18 @@ pub(super) fn there() -> bool {
     .is_some()
 }
 
-/// Where Intel's libraries may lie: in the folder `LARP_XESS_PATH` names, in `xess` beside the program, or beside the program itself.
+/// Where Intel's libraries may lie: in the folder `BWCOMPAT_XESS_PATH` names, in `xess` beside the program, or beside the program itself.
 pub(super) fn folders() -> impl Iterator<Item = PathBuf> {
-    let named = std::env::var("LARP_XESS_PATH").ok().map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()).map(PathBuf::from);
+    let named = std::env::var("BWCOMPAT_XESS_PATH").ok().map(|p| p.trim().to_owned()).filter(|p| !p.is_empty()).map(PathBuf::from);
     let program = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
     [named, crate::mods::beside("xess"), program].into_iter().flatten()
 }
 
 fn find() -> Result<PathBuf, String> {
     // (Of a folder somebody names no other is looked in.)
-    let named = std::env::var("LARP_XESS_PATH").is_ok_and(|p| !p.trim().is_empty());
+    let named = std::env::var("BWCOMPAT_XESS_PATH").is_ok_and(|p| !p.trim().is_empty());
     let file = folders().take(if named { 1 } else { 3 }).map(|f| f.join(LIBRARY)).find(|f| f.is_file());
-    file.ok_or_else(|| format!("there is no {LIBRARY} in the folder xess beside the program, or in LARP_XESS_PATH"))
+    file.ok_or_else(|| format!("there is no {LIBRARY} in the folder xess beside the program, or in BWCOMPAT_XESS_PATH"))
 }
 
 fn load(device: &ID3D12Device, file: &Path) -> Result<(Library, String), String> {
@@ -319,7 +319,7 @@ mod tests {
         assert_eq!([marks(0b1001, true), marks(0b10_0001, true), marks(0b0110, false)], [DEPTH_INVERTED | EXPOSURE_TEXTURE, AUTO_EXPOSURE, NOT_LIGHT | VECTORS_AT_OUTPUT | VECTORS_JITTERED | AUTO_EXPOSURE]);
     }
 
-    /// `LARP_XESS_PATH`: the folder with Intel's file.
+    /// `BWCOMPAT_XESS_PATH`: the folder with Intel's file.
     #[test]
     #[ignore = "needs Intel's file"]
     fn the_library_makes_a_picture_in_every_mode() {

@@ -38,23 +38,23 @@ Then use the same setup and run commands above. The wrapper requests native D3D1
 The portable ZIP does not include the optional GPU runtimes. Auto uses DLSS where available, then FSR, then the game's own upscaler. For FSR, use a trusted matching pair of Windows x64 files named `amd_fidelityfx_loader_dx12.dll` and `amd_fidelityfx_upscaler_dx12.dll`. Point to their folder before starting the wrapper.
 
 ```bash
-export LARP_FSR_PATH="$HOME/.local/share/bwcompat/fsr"
+export BWCOMPAT_FSR_PATH="$HOME/.local/share/bwcompat/fsr"
 bash linux/run.sh --print-env "/path/to/title"
 ```
 
-The preview shows the translated path. Check the runtime log for the actual upscaler. The wrapper also converts absolute Linux paths in `LARP_DLSS_PATH`, `LARP_STREAMLINE_DIR`, `LARP_XESS_PATH`, `LARP_SDL_PATH`, `LARP_MODS_DIR` and `LARP_MNK_BINDINGS`. The last names a file. The others name directories. Windows paths in these variables pass through unchanged.
+The preview shows the translated path. Check the runtime log for the actual upscaler. The wrapper also converts absolute Linux paths in `BWCOMPAT_DLSS_PATH`, `BWCOMPAT_STREAMLINE_DIR`, `BWCOMPAT_XESS_PATH`, `BWCOMPAT_SDL_PATH`, `BWCOMPAT_MODS_DIR` and `BWCOMPAT_MNK_BINDINGS`. The last names a file. The others name directories. Windows paths in these variables pass through unchanged.
 
 The graphics driver must expose Shader Model 6.6 and enhanced barriers through vkd3d-proton. Steam Deck and other integrated GPUs are unverified. For a game on removable storage, use its full path under `/run/media/` and confirm the drive is mounted before launching.
 
 ## Paths, options and troubleshooting
 
 - Saves default to `$XDG_DATA_HOME/bwcompat/data` (usually `~/.local/share/bwcompat/data`). The default prefix is a sibling named `proton` or `wine`. Cache defaults to `$XDG_CACHE_HOME/bwcompat` (usually `~/.cache/bwcompat`). Keep saves, prefix and cache separate and outside the source tree. Back up saves before changing builds or runners.
-- Set `LARP_LINUX_DATA`, `LARP_LINUX_CACHE` and `WINEPREFIX` to absolute Linux directories to override these defaults. The wrapper also accepts absolute Linux paths in `LARP_DATA_DIR` and `LARP_CACHE_DIR`. It converts paths to Windows syntax before launching. Avoid colons and backslashes in Linux filenames.
+- Set `BWCOMPAT_LINUX_DATA`, `BWCOMPAT_LINUX_CACHE` and `WINEPREFIX` to absolute Linux directories to override these defaults. The wrapper also accepts absolute Linux paths in `BWCOMPAT_DATA_DIR` and `BWCOMPAT_CACHE_DIR`. It converts paths to Windows syntax before launching. Avoid colons and backslashes in Linux filenames.
 - Unless `VKD3D_CONFIG` is already set, the wrapper sets `VKD3D_CONFIG=pipeline_library_app_cache,no_descriptor_heap`. On NVIDIA, vkd3d-proton's descriptor heap path gives static samplers to the driver when a pipeline is made, and the driver can compile the same pipeline differently from one launch to the next. Saved pipelines are then compiled again on every warm start. `no_descriptor_heap` avoids that. Set `VKD3D_CONFIG=pipeline_library_app_cache` to use vkd3d-proton's default descriptor path. The first start after a change of this setting builds the pipeline cache again.
-- Set `LARP_GAME_EXE` to reuse a game path. Put runtime options after `--`. For example, `LARP_FRAME_RATE=60 bash linux/run.sh "$LARP_GAME_EXE" -- --console series-s`. Output and exit status go directly to your terminal. For logs, append `>>"$HOME/bwcompat.log" 2>&1`.
+- Set `BWCOMPAT_GAME_EXE` to reuse a game path. Put runtime options after `--`. For example, `BWCOMPAT_FRAME_RATE=60 bash linux/run.sh "$BWCOMPAT_GAME_EXE" -- --console series-s`. Output and exit status go directly to your terminal. For logs, append `>>"$HOME/bwcompat.log" 2>&1`.
 - For missing imports, check the complete ZIP and the chosen runner's x64 libraries. For shader errors, check the matching `shader-replace/` folder and verified compiler. Use a fresh folder if an existing DLL conflicts. An SDK cabinet warning about extra bytes at the end can occur during extraction. Both hashes must pass.
 - If the log says `Load4` is missing on `RWByteAddressBuffer` while compiling `copies of positions`, check which shader compiler Wine loaded. Run `bash linux/setup.sh --check` from the extracted ZIP. If the compiler is missing, use `bash linux/setup.sh --install-compiler`, then launch through `linux/run.sh`. It requests the native compiler for that launch only. The expected x64 DLL SHA-256 is `3e56c1a0867aa04cbca948b3664fcac5d51275865cd044a45a3fd6ce636ee914`. With hardware ray tracing enabled and supported, look for `host ray tracing: on` in the startup log.
-- For a vkd3d-proton shader translation failure, try the experimental `LARP_LOOP_SHAPE=1`. This changes shader translation and may rebuild caches. Unset it to restore the default. Include the runner, GPU, driver and terminal output when reporting a problem.
+- For a vkd3d-proton shader translation failure, try the experimental `BWCOMPAT_LOOP_SHAPE=1`. This changes shader translation and may rebuild caches. Unset it to restore the default. Include the runner, GPU, driver and terminal output when reporting a problem.
 
 ## Build from a source checkout
 

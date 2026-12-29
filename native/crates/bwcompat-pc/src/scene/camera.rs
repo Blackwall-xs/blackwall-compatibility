@@ -135,7 +135,7 @@ pub(super) fn install(base: usize, size: usize) -> Result<(), String> {
     }
     BASE.set(base).map_err(|_| "the scene's camera is there already")?;
     // SAFETY: whole instructions, compared above, that name nothing by place; no title code runs yet.
-    unsafe { larp_loader::detour(base + STOP, &STOP_HEAD, &[], stop_entry as *const () as usize, &STOP_ORIGINAL) }
+    unsafe { bwcompat_loader::detour(base + STOP, &STOP_HEAD, &[], stop_entry as *const () as usize, &STOP_ORIGINAL) }
         .map_err(|e| format!("the scene's camera: title+{STOP:#x}: {e}"))
 }
 

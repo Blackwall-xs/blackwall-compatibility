@@ -82,7 +82,7 @@ fn wait_for_api(mut probe: impl FnMut() -> bool, timeout: Duration) -> bool {
     }
 }
 
-// The legacy LARP proxy scans the mods directory on its own. If it sees
+// The legacy BWCOMPAT proxy scans the mods directory on its own. If it sees
 // the clients first, Windows will not run their process attach again.
 // Limit detection to the mods-side scanner, never the VISE bootstrap proxy.
 pub(super) fn legacy_scanner(path: &Path) -> bool {
@@ -102,7 +102,7 @@ pub(super) fn legacy_scanner(path: &Path) -> bool {
     {
         return false;
     }
-    let marker: Vec<u8> = "LARP_MODS_DISABLE"
+    let marker: Vec<u8> = "BWCOMPAT_MODS_DISABLE"
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
         .collect();
@@ -364,7 +364,7 @@ mod tests {
         let plain = dir.join("Plain.asi");
         let mut scanner = b"MZ\0FindFirstFileW\0LoadLibraryW\0".to_vec();
         scanner.extend(
-            "LARP_MODS_DISABLE\0"
+            "BWCOMPAT_MODS_DISABLE\0"
                 .encode_utf16()
                 .flat_map(u16::to_le_bytes),
         );

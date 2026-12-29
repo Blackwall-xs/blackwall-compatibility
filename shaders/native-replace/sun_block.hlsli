@@ -1,11 +1,11 @@
 // The sun's full-rate shadow kernels trace 8x4 pixels in a group, but keep their flags and the width of the penumbra for 8x8: two groups write
-// the same texel, each from its own half, and the last one wins (blocks of black or hard shadow). With LARP_SUN_BLOCK a group traces both halves,
+// the same texel, each from its own half, and the last one wins (blocks of black or hard shadow). With BWCOMPAT_SUN_BLOCK a group traces both halves,
 // one after the other, folds what it would have written for each and writes it once; the group of the lower half has nothing left to do.
-// Only the native renderer's pack is compiled so (crates/larp-pack/build.rs): without the define the kernels are what they were.
-// After LarpSandwich Native v0.1.2 (MochaMishu, commit 513e6b7), GPL-3.0-or-later.
-#ifndef LARP_SUN_BLOCK_INCLUDED
-#define LARP_SUN_BLOCK_INCLUDED
-#ifdef LARP_SUN_BLOCK
+// Only the native renderer's pack is compiled so (crates/bwcompat-pack/build.rs): without the define the kernels are what they were.
+// After upstream Native v0.1.2 (MochaMishu, commit 513e6b7), GPL-3.0-or-later.
+#ifndef BWCOMPAT_SUN_BLOCK_INCLUDED
+#define BWCOMPAT_SUN_BLOCK_INCLUDED
+#ifdef BWCOMPAT_SUN_BLOCK
 
 #include "view_heap_layout.hlsli"
 

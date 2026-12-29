@@ -1,4 +1,4 @@
-//! The file of a player's achievements: `<data>/<title>/achievements.json`, Blackwall Compatibility's own (`larp-hle` `achievements.rs`, GPL-3.0-or-later).
+//! The file of a player's achievements: `<data>/<title>/achievements.json`, Blackwall Compatibility's own (`bwcompat-hle` `achievements.rs`, GPL-3.0-or-later).
 //!
 //! Everything in it that is not ours to change (numbers beyond the game's 54, whether an entry was taken over) is written back as it was. A file that
 //! cannot be read is never written over; one that is no such file is put aside first. Without one, `achievements.txt` beside it is taken over, which

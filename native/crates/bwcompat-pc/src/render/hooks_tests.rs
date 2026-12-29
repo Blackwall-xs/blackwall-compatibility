@@ -254,10 +254,10 @@ fn the_logs_lines_are_spread_over_frames_and_none_is_left_out() {
         assert_eq!(new[began..began + 300].concat(), whole);
         assert!(new[began + ALL..began + 300].iter().all(Vec::is_empty));
     }
-    // `LARP_PC_PACE_OPT2=0`: all of them in one frame.
+    // `BWCOMPAT_PC_PACE_OPT2=0`: all of them in one frame.
     let old = run(300, 900, false);
     assert!(old.iter().enumerate().all(|(i, parts)| *parts == if i % 300 == 299 { whole.clone() } else { vec![] }));
-    // Due again before all of them were said (`LARP_PC_RENDER_EVERY`): the rest comes first.
+    // Due again before all of them were said (`BWCOMPAT_PC_RENDER_EVERY`): the rest comes first.
     for every in [1, 2, ALL - 1, ALL] {
         let all = run(every, every * 5, true).concat();
         assert_eq!(all, [whole.repeat(4), vec![0]].concat(), "{every}");

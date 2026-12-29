@@ -1,4 +1,4 @@
-// From Blackwall Compatibility's crates/larp-gpu/src/sharpen.rs (GPL-3.0-or-later), with Darner's HDR CAS highlight bound.
+// From Blackwall Compatibility's crates/bwcompat-gpu/src/sharpen.rs (GPL-3.0-or-later), with Darner's HDR CAS highlight bound.
 //
 // rcas, rcas_hdr, rcas_hdr_tile, cas, cas_hdr (.dxbc) are made from it by the compiler the classic version uses when it starts, Windows' own
 // (`D3DCompile` of d3dcompiler_47.dll, cs_5_1, "main"), with SHARPEN_HDR, SHARPEN_CAS and SHARPEN_RCAS_TILE as 0 or 1 in front. For cas_hdr use

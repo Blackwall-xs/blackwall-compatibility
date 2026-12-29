@@ -4,7 +4,7 @@
 //! and the loop makes progress. An unchanged, unavailable slot can burn a
 //! whole processor until the watchdog fires. Back off only in that case.
 //! This cannot repair a stale object or replace a missing unlock.
-//! Only with `LARP_TITLE_WATCHDOG=lock-retry`, as in Blackwall Compatibility (`apps/larp/src/hooks.rs`, `watchdog_lock`).
+//! Only with `BWCOMPAT_TITLE_WATCHDOG=lock-retry`, as in Blackwall Compatibility (`apps/bwcompat/src/hooks.rs`, `watchdog_lock`).
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -18,7 +18,7 @@ type Wait = unsafe extern "system" fn(usize, u32, *mut u64) -> u8;
 static WAIT_FN: OnceLock<Wait> = OnceLock::new();
 
 pub(super) fn install(hash: &str, base: usize) {
-    if !std::env::var("LARP_TITLE_WATCHDOG").is_ok_and(|s| s.trim() == "lock-retry") {
+    if !std::env::var("BWCOMPAT_TITLE_WATCHDOG").is_ok_and(|s| s.trim() == "lock-retry") {
         return;
     }
     if !crate::title::BUILD.eq_ignore_ascii_case(hash) {
@@ -33,7 +33,7 @@ pub(super) fn install(hash: &str, base: usize) {
     }
     // SAFETY: the loader verifies the direct call and its destination.
     // No other call to the semaphore helper is redirected.
-    match unsafe { larp_loader::call_site(base + CALL, &ORIGINAL, wait as *const () as usize) } {
+    match unsafe { bwcompat_loader::call_site(base + CALL, &ORIGINAL, wait as *const () as usize) } {
         Ok(()) => tracing::info!("hook: recursive lock retry backoff enabled"),
         Err(error) => tracing::warn!(%error, "hook: lock retry not installed"),
     }

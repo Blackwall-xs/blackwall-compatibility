@@ -1,7 +1,7 @@
 //! Keeps all that some mesh programs are given in one frame, so that they can be run and timed outside the game (`docs/PC_RENDER.md`,
 //! "Mesh programs outside the game").
 //!
-//! `LARP_PC_RENDER_KEEP_DRAWS=<file>` names the programs and what they read: a line `<hash> <slot>.<entry> ...` with the entries of the title's
+//! `BWCOMPAT_PC_RENDER_KEEP_DRAWS=<file>` names the programs and what they read: a line `<hash> <slot>.<entry> ...` with the entries of the title's
 //! tables, and lines `follow <hash> <slot>.<entry> <stride> <first> <step> <count>` for a buffer in which numbers of views stand (in every `stride`
 //! bytes `count` of them, `step` apart, from `first` on). In the frame a `shot` writes down every draw of those programs has its constants, its
 //! tables' views, the numbers of its groups and the bytes and texels behind them copied out, each thing once. They go to `<file>.kept`:
@@ -66,7 +66,7 @@ fn asked() -> Option<&'static Asked> {
     static ASKED: OnceLock<Option<Asked>> = OnceLock::new();
     ASKED
         .get_or_init(|| {
-            let file = std::env::var("LARP_PC_RENDER_KEEP_DRAWS").ok()?;
+            let file = std::env::var("BWCOMPAT_PC_RENDER_KEEP_DRAWS").ok()?;
             let text = std::fs::read_to_string(&file).inspect_err(|e| tracing::warn!("PC renderer: no draws are kept: {file}: {e}")).ok()?;
             let mut of: HashMap<u64, Reads> = HashMap::new();
             for line in text.lines() {

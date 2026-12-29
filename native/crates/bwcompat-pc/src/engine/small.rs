@@ -1,8 +1,8 @@
 //! The small changes: one function, one jump, one number each.
 use std::sync::atomic::{AtomicU32, Ordering::*};
 
-use larp_game::hooks::Hooks;
-use larp_game::settings::ScreenEffect;
+use bwcompat_game::hooks::Hooks;
+use bwcompat_game::settings::ScreenEffect;
 
 /// So many levels coarser than the engine asks for are the textures of the files.
 static COARSER: AtomicU32 = AtomicU32::new(0);
@@ -29,7 +29,7 @@ extern "system" fn level(distance: f32, thresholds: *const f32, count: u32, scal
 
 /// How far each of three kinds of reflected light reaches, for each quality of it: four numbers a kind, of which the engine divides by the difference
 /// of the first two. For the finest quality, which neither console has, all of them are 1. It gets the middle one's.
-/// (Found by aqu1nex, Nerr and sov87: VODKA, larp-rt-ultra; GPL-3.0.)
+/// (Found by aqu1nex, Nerr and sov87: VODKA, bwcompat-rt-ultra; GPL-3.0.)
 mod reflections {
     pub(super) const TABLE: usize = 0x06B4_D760;
     const QUALITY: usize = 0x100;
@@ -86,12 +86,12 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     let turn = super::known(hooks.turn_limit, "the camera's turn")?;
     // SAFETY: by contract.
     unsafe {
-        larp_loader::replace(base + band.rva, band.entry, level as *const () as usize)
+        bwcompat_loader::replace(base + band.rva, band.entry, level as *const () as usize)
             .map_err(|e| format!("the engine: the textures' levels at +{:#x}: {e}", band.rva))?;
         // It holds the camera's turn between two frames down to a few degrees, so what it says of where things moved is far too little in a fast
-        // turn. (Found by SASKOMANDO: SAS CNF LARP LAUNCHER 1.4.2, GPL-3.0.)
-        if larp_core::switch::on("LARP_TURN_LIMIT") {
-            tracing::info!("the engine: its limit for the camera's turn between two frames is left (LARP_TURN_LIMIT)");
+        // turn. (Found by SASKOMANDO: upstream launcher 1.4.2, GPL-3.0.)
+        if bwcompat_core::switch::on("BWCOMPAT_TURN_LIMIT") {
+            tracing::info!("the engine: its limit for the camera's turn between two frames is left (BWCOMPAT_TURN_LIMIT)");
         } else {
             super::change(base, turn.rva, turn.old, turn.new, "the camera's turn")?;
         }
@@ -108,7 +108,7 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
 
 /// TrustNo1 and ZiZc3 (Darner), paired guards and rollback from LMB v0.9.0
 /// hooks::aim_vignette (GPL-3.0-or-later). Preserve both branch displacements.
-unsafe fn without_aim_vignette(base: usize, edges: &larp_game::hooks::AimVignette) -> Result<(), String> {
+unsafe fn without_aim_vignette(base: usize, edges: &bwcompat_game::hooks::AimVignette) -> Result<(), String> {
     for (rva, code) in edges.guards {
         if !super::image::matches(base, rva, code) {
             tracing::warn!("aim and speed vignette: unexpected guard at title+{rva:#x}, keeping both effects");
@@ -119,7 +119,7 @@ unsafe fn without_aim_vignette(base: usize, edges: &larp_game::hooks::AimVignett
     // SAFETY: both full guards matched the retail table. Only jne becomes jmp.
     unsafe {
         super::patch_pair::apply(base, "aim and speed vignette off", sites, |_, at, old| {
-            larp_loader::patch(at, old, &[0xEB, old[1]]).map_err(|e| e.to_string())
+            bwcompat_loader::patch(at, old, &[0xEB, old[1]]).map_err(|e| e.to_string())
         })
     }
 }
@@ -166,8 +166,8 @@ mod tests {
         let hooks = super::super::places().unwrap();
         let base = super::super::program_tests::lay_out().base;
         let kept = crate::settings::screen_effect_kept(ScreenEffect::AimVignette);
-        if std::env::var_os("LARP_VIGNETTE").is_none() {
-            match std::env::var("LARP_AIM_VIGNETTE").as_deref() {
+        if std::env::var_os("BWCOMPAT_VIGNETTE").is_none() {
+            match std::env::var("BWCOMPAT_AIM_VIGNETTE").as_deref() {
                 Ok("1") => assert!(kept),
                 Ok("0") | Err(_) => assert!(!kept),
                 _ => {}

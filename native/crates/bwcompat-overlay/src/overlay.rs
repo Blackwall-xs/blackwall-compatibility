@@ -1,27 +1,27 @@
 //! The panels there are, where they stand in the picture, and what they are painted from.
 //!
-//! The data (panels of rows on a grid), the plain way to draw them and where each goes are those of `crates/larp-gpu/src/overlay.rs`; only what hands a
+//! The data (panels of rows on a grid), the plain way to draw them and where each goes are those of `crates/bwcompat-gpu/src/overlay.rs`; only what hands a
 //! picture to the card is not here, and what is painted comes out as pixels ([`lay`]).
 
-#[path = "../../../../crates/larp-gpu/src/overlay/advisor.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/advisor.rs"]
 pub mod advisor;
-#[path = "../../../../crates/larp-gpu/src/overlay/canvas.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/canvas.rs"]
 mod canvas;
-#[path = "../../../../crates/larp-gpu/src/overlay/font.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/font.rs"]
 mod font;
-#[path = "../../../../crates/larp-gpu/src/overlay/minibar.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/minibar.rs"]
 mod minibar;
-#[path = "../../../../crates/larp-gpu/src/overlay/pagefile.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/pagefile.rs"]
 mod pagefile;
-#[path = "../../../../crates/larp-gpu/src/overlay/perf.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/perf.rs"]
 pub mod perf;
-#[path = "../../../../crates/larp-gpu/src/overlay/bwcompat_perf.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/bwcompat_perf.rs"]
 mod bwcompat_perf;
-#[path = "../../../../crates/larp-gpu/src/overlay/bwcompat_ui.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/bwcompat_ui.rs"]
 mod bwcompat_ui;
-#[path = "../../../../crates/larp-gpu/src/overlay/theme.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/theme.rs"]
 mod theme;
-#[path = "../../../../crates/larp-gpu/src/overlay/trophy.rs"]
+#[path = "../../../../crates/bwcompat-gpu/src/overlay/trophy.rs"]
 pub mod trophy;
 
 use std::sync::{Arc, Mutex, OnceLock};
@@ -171,10 +171,10 @@ static HIDES: AtomicU64 = AtomicU64::new(0);
 /// Cached Blackwall Compatibility F10 layout for exact pointer / FOV slider hit-testing.
 static LAST_MENU_LAYOUT: Mutex<Option<((u32, u32), bwcompat_ui::MenuLayout)>> = Mutex::new(None);
 
-/// Opt-out switch (`LARP_OVERLAY_LEGACY=1`) to fall back to the classic grid F10 menu.
+/// Opt-out switch (`BWCOMPAT_OVERLAY_LEGACY=1`) to fall back to the classic grid F10 menu.
 fn legacy_menu_forced() -> bool {
     static LEGACY: OnceLock<bool> = OnceLock::new();
-    *LEGACY.get_or_init(|| std::env::var("LARP_OVERLAY_LEGACY").is_ok_and(|v| v.trim() == "1"))
+    *LEGACY.get_or_init(|| std::env::var("BWCOMPAT_OVERLAY_LEGACY").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Shows `panel` in the top left corner from the next present on, in place
@@ -911,10 +911,10 @@ fn paint(place: Place, panel: &Panel, [width, height]: [u32; 2], room: Room) -> 
 /// Something of [`PAINTED`] may be there.
 static KEEPS: AtomicBool = AtomicBool::new(false);
 
-/// `LARP_OVERLAY_HIDDEN_SKIP=0`: every place is looked at although no panel shows.
+/// `BWCOMPAT_OVERLAY_HIDDEN_SKIP=0`: every place is looked at although no panel shows.
 fn hidden_skip() -> bool {
     static SKIP: OnceLock<bool> = OnceLock::new();
-    *SKIP.get_or_init(|| crate::optimization("LARP_OVERLAY_HIDDEN_SKIP"))
+    *SKIP.get_or_init(|| crate::optimization("BWCOMPAT_OVERLAY_HIDDEN_SKIP"))
 }
 
 /// The panels that show now, painted for a picture of this size. What has not changed is not painted again. (Not for the thread that shows pictures:

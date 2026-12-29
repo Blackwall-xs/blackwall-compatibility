@@ -4,7 +4,7 @@
 //! Ported from PengVIn, GPL-3, crates/pengvin-loader/src/script_hook.rs.
 //!
 //! 12-20. For build 1.0.2.1 only (the PE timestamp 0x6AF783D4, which
-//! `larp-ultrawide` keys its offsets on too; every address below is an offset
+//! `bwcompat-ultrawide` keys its offsets on too; every address below is an offset
 //! in that image). The title's script interpreter is entered through
 //! `script_call(thread, ...)`. A detour of it (`script_call_hook`) keeps every
 //! register of the call, asks [`script_ticking`] whether this call is the
@@ -19,7 +19,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
-/// The one build the offsets below are for (`larp_game::KNOWN_BUILDS`).
+/// The one build the offsets below are for (`bwcompat_game::KNOWN_BUILDS`).
 pub(super) const BUILD_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 /// Its PE `TimeDateStamp`, 1_794_606_036.
 const TIMESTAMP: u32 = 0x6AF7_83D4;
@@ -206,7 +206,7 @@ fn handler_shape(image: &[u8], start: usize, site: usize) -> bool {
 }
 
 /// The title's functions as `.pdata` lists them: (begin, end), sorted.
-fn functions(base: usize, pdata: &larp_pe::SectionInfo) -> Vec<(u32, u32)> {
+fn functions(base: usize, pdata: &bwcompat_pe::SectionInfo) -> Vec<(u32, u32)> {
     let count = pdata.virtual_size as usize / 12;
     // SAFETY: `.pdata` is part of the mapped image, `count` entries of 12 bytes.
     let words = unsafe { std::slice::from_raw_parts((base + pdata.rva as usize) as *const u32, count * 3) };
@@ -397,7 +397,7 @@ extern "C" fn script_call_hook() {
 /// Places the script hook in the title image at `base` and binds the natives,
 /// if the image is the one build the offsets are for; says why not if it is
 /// not (nothing is then changed). Call before the title runs.
-pub(super) fn install(blake3_hex: &str, base: usize, info: &larp_pe::ImageInfo) -> Result<(), String> {
+pub(super) fn install(blake3_hex: &str, base: usize, info: &bwcompat_pe::ImageInfo) -> Result<(), String> {
     if !blake3_hex.eq_ignore_ascii_case(BUILD_BLAKE3) {
         return Err(format!("this title is build {blake3_hex}; the addresses are for {BUILD_BLAKE3} (1.0.2.1) only"));
     }
@@ -446,7 +446,7 @@ pub(super) fn install(blake3_hex: &str, base: usize, info: &larp_pe::ImageInfo) 
     // the displaced bytes compared above), mapped at `base`, and no title
     // code runs yet; the stub keeps `script_call`'s registers and stack.
     let placed = unsafe {
-        larp_loader::detour(base + SCRIPT_CALL, &SCRIPT_CALL_HEAD, &[], script_call_hook as *const () as usize, &SCRIPT_CALL_ORIGINAL)
+        bwcompat_loader::detour(base + SCRIPT_CALL, &SCRIPT_CALL_HEAD, &[], script_call_hook as *const () as usize, &SCRIPT_CALL_ORIGINAL)
     };
     placed.map_err(|e| format!("script_call at title+{SCRIPT_CALL:#x} not placed: {e}"))?;
     tracing::info!("scene: the script hook is placed at title+{SCRIPT_CALL:#x}");
@@ -476,8 +476,8 @@ mod tests {
     #[test]
     fn the_build_is_the_one_bwcompat_knows_by_hash_and_by_timestamp() {
         assert_eq!(TIMESTAMP, 1_794_606_036);
-        assert!(larp_game::KNOWN_BUILDS.iter().any(|b| b.blake3 == BUILD_BLAKE3 && b.label.contains("1.0.2.1")));
-        assert!(larp_game::hooks::hooks(BUILD_BLAKE3).is_some());
+        assert!(bwcompat_game::KNOWN_BUILDS.iter().any(|b| b.blake3 == BUILD_BLAKE3 && b.label.contains("1.0.2.1")));
+        assert!(bwcompat_game::hooks::hooks(BUILD_BLAKE3).is_some());
     }
 
     #[test]

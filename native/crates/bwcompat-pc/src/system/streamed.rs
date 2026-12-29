@@ -246,8 +246,8 @@ impl Returns {
 
 impl Kept {
     fn new(pages: u32, most: u32) -> Kept {
-        let live = super::reads::enabled("LARP_PC_STREAM_FIFO").then(|| Returns::new(pages));
-        let coalesce = super::reads::enabled("LARP_PC_STREAM_COALESCE");
+        let live = super::reads::enabled("BWCOMPAT_PC_STREAM_FIFO").then(|| Returns::new(pages));
+        let coalesce = super::reads::enabled("BWCOMPAT_PC_STREAM_COALESCE");
         Kept { is: vec![0; (pages as usize).div_ceil(64)].into(), pages: 0, order: VecDeque::new(), live, coalesce, most }
     }
 
@@ -451,7 +451,7 @@ impl Pool {
             shared: BTreeMap::new(),
             room: std::array::from_fn(|_| std::array::from_fn(|_| BTreeSet::new())),
             landing: Vec::new(),
-            batch_land: super::reads::enabled("LARP_PC_STREAM_LAND"),
+            batch_land: super::reads::enabled("BWCOMPAT_PC_STREAM_LAND"),
             figures,
             awaited,
             refused_in_a_row: 0,
@@ -886,7 +886,7 @@ extern "system" fn begin(bytes: usize, _memory: usize) -> bool {
         let awaited = asked.map_or((|_, _| false) as fn(usize, usize) -> bool, |asked| asked.awaited);
         let mut pool = Pool::new(at, bytes, figures, awaited);
         if super::reads::pool_opt() {
-            pool.optimize(physical_memory(), std::env::var("LARP_PC_STREAM_KEPT_MB").ok().as_deref());
+            pool.optimize(physical_memory(), std::env::var("BWCOMPAT_PC_STREAM_KEPT_MB").ok().as_deref());
         }
         tracing::info!(off_lock = pool.off_lock, kept_mib = pool.kept.most as usize * PAGE >> 20, "streamed memory: pool configuration");
         POOL.set(Mutex::new(pool)).is_ok()
@@ -979,7 +979,7 @@ pub(super) unsafe fn install(base: usize, asked: Asked) -> Result<(), String> {
     let _ = ASKED.set(asked);
     let replace = |what: &str, rva: usize, entry: &[u8], ours: usize| {
         // SAFETY: a function of the build's, compared with how it begins, and ours takes what it takes.
-        unsafe { larp_loader::replace(base + rva, entry, ours) }.map_err(|e| format!("the pool of what is streamed, {what} at +{rva:x}: {e}"))
+        unsafe { bwcompat_loader::replace(base + rva, entry, ours) }.map_err(|e| format!("the pool of what is streamed, {what} at +{rva:x}: {e}"))
     };
     replace("its beginning", 0x1E6_C110, &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], begin as *const () as usize)?;
     replace("a list out", 0x14_C640, &[0x41, 0x56, 0x56, 0x57, 0x53], hand_out as *const () as usize)?;

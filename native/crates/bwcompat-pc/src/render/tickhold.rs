@@ -1,6 +1,6 @@
 //! Our own hold of the game's tick, in place of the driver's sleep (`docs/PC_RENDER.md`, "Reflex").
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/tickhold.rs` (GPL-3.0-or-later), whose rules and numbers these are. What is told of the card is not:
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/tickhold.rs` (GPL-3.0-or-later), whose rules and numbers these are. What is told of the card is not:
 //! a fence of its own follows the engine's batches and the presents on the graphics queue ([`sent`]).
 //!
 //! The driver's sleep ([`super::reflex`]) lets a tick begin so late that its
@@ -54,7 +54,7 @@
 //! faster than they come ([`roomy`]): 42 frames a second on a screen of 150 Hz
 //! wait for no refresh. With frames generated they are lent to the driver for a
 //! moment where the hold finds nothing to hold with the card always at work
-//! ([`Lend`]). With `LARP_TICK_HOLD_USEFUL=1` they are the driver's until the
+//! ([`Lend`]). With `BWCOMPAT_TICK_HOLD_USEFUL=1` they are the driver's until the
 //! hold would have held them for longer than a moment, and again when it does
 //! not ([`useful`]), each time for longer ([`PAUSES`]).
 
@@ -256,17 +256,17 @@ struct Hold {
     /// Engine frame interval before V-Sync alignment, in microseconds.
     interval: u32,
     margin: i64,
-    /// `LARP_TICK_HOLD_TURN`: how long before the render thread takes it a
+    /// `BWCOMPAT_TICK_HOLD_TURN`: how long before the render thread takes it a
     /// frame is to be ready, in microseconds; `None`: [`Hold::turn`] is not
     /// asked.
     ready: Option<i64>,
-    /// `LARP_TICK_HOLD_KEEP`: a tick nothing is known for begins as early as
+    /// `BWCOMPAT_TICK_HOLD_KEEP`: a tick nothing is known for begins as early as
     /// the one before it, not at once ([`Hold::plan`]).
     keep: bool,
-    /// `LARP_TICK_HOLD_BY_FRAME`: [`Hold::ease`] and [`Hold::most`] go by how
+    /// `BWCOMPAT_TICK_HOLD_BY_FRAME`: [`Hold::ease`] and [`Hold::most`] go by how
     /// long the frames take.
     by_frame: bool,
-    /// `LARP_TICK_HOLD_STEADY` ([`STEP`]; `0`: a tick begins where it should
+    /// `BWCOMPAT_TICK_HOLD_STEADY` ([`STEP`]; `0`: a tick begins where it should
     /// whatever the one before it did; or two numbers).
     steady: Option<[i64; 2]>,
     /// When the tick about to begin was to begin, and the last frame's.
@@ -380,7 +380,7 @@ fn keep<T>(q: &mut VecDeque<T>, value: T, most: usize) {
 fn sorted<const N: usize>(values: impl Iterator<Item = i64>, read: impl FnOnce(&[i64]) -> Option<i64>) -> Option<i64> {
     static STACK: OnceLock<bool> = OnceLock::new();
     let (mut stack, mut heap);
-    let samples = if *STACK.get_or_init(|| by_default("LARP_PC_TICKHOLD_OPT")) {
+    let samples = if *STACK.get_or_init(|| by_default("BWCOMPAT_PC_TICKHOLD_OPT")) {
         stack = [0; N];
         let mut used = 0;
         for value in values {
@@ -787,7 +787,7 @@ impl Hold {
     }
 }
 
-/// `LARP_TICK_HOLD_TIMES=<file>`: a line there for every frame the card is done
+/// `BWCOMPAT_TICK_HOLD_TIMES=<file>`: a line there for every frame the card is done
 /// with: its number, when its tick began, when the card was done with it, by how
 /// much its most urgent submission was early, how long the card stood without
 /// work before its lists, the need it was planned by, when the render thread
@@ -795,9 +795,9 @@ impl Hold {
 fn note(way: &Way, least: i64, dry: i64) {
     static OUT: OnceLock<Option<Mutex<std::io::BufWriter<std::fs::File>>>> = OnceLock::new();
     let out = OUT.get_or_init(|| {
-        let path = std::env::var_os("LARP_TICK_HOLD_TIMES").filter(|p| !p.is_empty())?;
+        let path = std::env::var_os("BWCOMPAT_TICK_HOLD_TIMES").filter(|p| !p.is_empty())?;
         let file = std::fs::OpenOptions::new().create(true).append(true).open(&path);
-        let file = file.inspect_err(|e| tracing::warn!(error = %e, "LARP_TICK_HOLD_TIMES: the file could not be opened")).ok()?;
+        let file = file.inspect_err(|e| tracing::warn!(error = %e, "BWCOMPAT_TICK_HOLD_TIMES: the file could not be opened")).ok()?;
         Some(Mutex::new(std::io::BufWriter::new(file)))
     });
     if let Some(out) = out {
@@ -838,12 +838,12 @@ fn hold() -> std::sync::MutexGuard<'static, Hold> {
     static HOLD: OnceLock<Mutex<Hold>> = OnceLock::new();
     HOLD.get_or_init(|| {
         origin();
-        let margin = std::env::var("LARP_TICK_HOLD_MARGIN_US").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(MARGIN_US);
+        let margin = std::env::var("BWCOMPAT_TICK_HOLD_MARGIN_US").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(MARGIN_US);
         let on = by_default;
         let mut hold = Hold::new(margin.clamp(0, 20_000));
-        (hold.keep, hold.by_frame) = (on("LARP_TICK_HOLD_KEEP"), on("LARP_TICK_HOLD_BY_FRAME"));
-        hold.steady = std::env::var("LARP_TICK_HOLD_STEADY").map_or(Some(STEP), |v| steps(&v));
-        hold.ready = match std::env::var("LARP_TICK_HOLD_TURN").ok().and_then(|v| v.trim().parse().ok()) {
+        (hold.keep, hold.by_frame) = (on("BWCOMPAT_TICK_HOLD_KEEP"), on("BWCOMPAT_TICK_HOLD_BY_FRAME"));
+        hold.steady = std::env::var("BWCOMPAT_TICK_HOLD_STEADY").map_or(Some(STEP), |v| steps(&v));
+        hold.ready = match std::env::var("BWCOMPAT_TICK_HOLD_TURN").ok().and_then(|v| v.trim().parse().ok()) {
             Some(0) => None,
             Some(us @ 2..=20_000) => Some(us),
             _ => Some(READY_US),
@@ -859,7 +859,7 @@ const MARGIN_US: i64 = 2_000;
 /// The same for the render thread ([`Hold::turn`]).
 const READY_US: i64 = 2_000;
 
-/// `LARP_TICK_HOLD_STEADY`'s value.
+/// `BWCOMPAT_TICK_HOLD_STEADY`'s value.
 fn steps(value: &str) -> Option<[i64; 2]> {
     let mut parts = value.split(',').map(|v| v.trim().parse::<i64>().ok().filter(|v| (0..=50_000).contains(v)));
     match (parts.next().flatten(), parts.next().flatten()) {
@@ -879,7 +879,7 @@ static REST_UNTIL: AtomicU64 = AtomicU64::new(0);
 /// comes, and does not make the next one longer. It lasted half a minute of
 /// play and more before. (COROQ 1.5.1 `bc35c60` and `68c7dc7`, whose automatic
 /// mode kept such verdicts too, rad:z4UZCHMaBaq3yLXwHoG1q5DXVQL5U,
-/// GPL-3.0-or-later. `LARP_TICK_HOLD_LOADING=0`: as before.)
+/// GPL-3.0-or-later. `BWCOMPAT_TICK_HOLD_LOADING=0`: as before.)
 struct Rests {
     times: u32,
     /// The world is drawn, and the rest that lasts is not of it.
@@ -911,7 +911,7 @@ impl Rests {
 /// end's.
 fn of_the_world() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    !*ON.get_or_init(|| by_default("LARP_TICK_HOLD_LOADING")) || super::frames::world_drawn() && !bwcompat_input::on_loading_screen()
+    !*ON.get_or_init(|| by_default("BWCOMPAT_TICK_HOLD_LOADING")) || super::frames::world_drawn() && !bwcompat_input::on_loading_screen()
 }
 
 /// How long the hold gives up for the `n`th time (from 0).
@@ -948,10 +948,10 @@ static LENDS: AtomicBool = AtomicBool::new(false);
 /// evenness there. 2x in a city street, an RTX 4080 SUPER with an i5-14600KF:
 /// 34.5 fps, 99 % of the frames within 33.7 ms, done 63 ms after their tick with
 /// the driver's sleep, the card without work for 5.3 ms of each; 37.2 fps,
-/// 30.6 ms and 70 ms with the hold, 3.3 ms. `LARP_TICK_HOLD_USEFUL=1`: only while
+/// 30.6 ms and 70 ms with the hold, 3.3 ms. `BWCOMPAT_TICK_HOLD_USEFUL=1`: only while
 /// the hold has something to hold ([`Hold::useful`]); `=0`: always.
 pub(super) fn useful() -> bool {
-    const NAME: &str = "LARP_TICK_HOLD_USEFUL";
+    const NAME: &str = "BWCOMPAT_TICK_HOLD_USEFUL";
     static LOOK: OnceLock<(bool, bool)> = OnceLock::new();
     match *LOOK.get_or_init(|| (super::screen::on(NAME), by_default(NAME))) {
         (true, _) => USEFUL.load(Relaxed),
@@ -965,11 +965,11 @@ pub(super) fn synced_to(refresh: Option<Duration>) {
     REFRESH_US.store(refresh.map_or(0, |r| r.as_micros().try_into().unwrap_or(0)), Relaxed);
 }
 
-/// Whether the ticks can be the hold's with V-Sync on. `LARP_TICK_HOLD_VSYNC=0`:
+/// Whether the ticks can be the hold's with V-Sync on. `BWCOMPAT_TICK_HOLD_VSYNC=0`:
 /// never.
 pub(super) fn roomy() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    ROOMY.load(Relaxed) && *ON.get_or_init(|| by_default("LARP_TICK_HOLD_VSYNC"))
+    ROOMY.load(Relaxed) && *ON.get_or_init(|| by_default("BWCOMPAT_TICK_HOLD_VSYNC"))
 }
 
 /// Holds the title's update thread before the tick of `frame` as long as the
@@ -986,7 +986,7 @@ pub(super) fn tick(frame: u64, keep: bool, slept: u64) -> u64 {
         }
     }
     static TRANSITIONS: OnceLock<bool> = OnceLock::new();
-    let transitions = *TRANSITIONS.get_or_init(|| by_default("LARP_PC_TICKHOLD_TRANSITIONS"));
+    let transitions = *TRANSITIONS.get_or_init(|| by_default("BWCOMPAT_PC_TICKHOLD_TRANSITIONS"));
     let each = super::generate::wanted().unwrap_or(0);
     let mut state = hold();
     if transitions {

@@ -1,4 +1,4 @@
-//! Two ways of doing one thing, taken in turns in one run: `LARP_PC_RENDER_SIDES=<name>[+<name>..][,<frames>]`.
+//! Two ways of doing one thing, taken in turns in one run: `BWCOMPAT_PC_RENDER_SIDES=<name>[+<name>..][,<frames>]`.
 //!
 //! What a change is worth is less than what one start of the game differs from the next. So the way it was before and the way it is now take turns
 //! while nothing else changes, some seconds each, and the log has what a frame took on either side. For measuring alone: where nobody asks for it, it
@@ -25,7 +25,7 @@ struct Asked {
 
 fn asked() -> Option<&'static Asked> {
     static ASKED: OnceLock<Option<Asked>> = OnceLock::new();
-    ASKED.get_or_init(|| std::env::var("LARP_PC_RENDER_SIDES").ok().and_then(|v| read(&v))).as_ref()
+    ASKED.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_SIDES").ok().and_then(|v| read(&v))).as_ref()
 }
 
 fn read(said: &str) -> Option<Asked> {

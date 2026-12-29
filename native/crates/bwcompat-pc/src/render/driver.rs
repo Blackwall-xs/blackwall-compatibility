@@ -34,7 +34,7 @@ const WINDOWS: &str = r"D3DSCache\";
 const NVIDIA: &str = r"NVIDIA\DXCache\";
 /// Where such files are, below the user's `AppData\Local`.
 /// The profile's redirected cache is for diagnostics only. Only [`of_program`] identifies files for deletion.
-const FOLDERS: [&str; 6] = [NVIDIA, WINDOWS, r"AMD\DxCache\", r"AMD\DxcCache\", r"Intel\ShaderCache\", r"larp\dxcache\"];
+const FOLDERS: [&str; 6] = [NVIDIA, WINDOWS, r"AMD\DxCache\", r"AMD\DxcCache\", r"Intel\ShaderCache\", r"bwcompat\dxcache\"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum CachePolicy {
@@ -54,7 +54,7 @@ impl CachePolicy {
 }
 
 pub(super) fn cache_policy() -> CachePolicy {
-    CachePolicy::parse(std::env::var("LARP_PC_DRIVER_CACHE").ok().as_deref())
+    CachePolicy::parse(std::env::var("BWCOMPAT_PC_DRIVER_CACHE").ok().as_deref())
 }
 
 fn should_disable(policy: CachePolicy, windows_cache: bool) -> bool {
@@ -98,7 +98,7 @@ fn probe_device(compiler: &ID3D12Device) -> Result<ID3D12Device, String> {
 /// Only auto needs evidence before the first sampler PSO. Without a separate
 /// device (including rollback), keep the driver's cache to protect #116.
 pub(super) fn probe_cache(compiler: &ID3D12Device) -> bool {
-    probe_if(cache_policy(), super::dlss_inputs::says("LARP_PC_PREPARE_PROBE_DEV"), || {
+    probe_if(cache_policy(), super::dlss_inputs::says("BWCOMPAT_PC_PREPARE_PROBE_DEV"), || {
         let probe = probe_device(compiler)?;
         wake(&probe)?;
         Ok(Place::among(&files()).is_some())
@@ -125,7 +125,7 @@ pub(super) fn configure_cache(device: &ID3D12Device, windows_cache: bool) -> &'s
     if should_disable(policy, windows_cache) {
         without_its_own(device)
     } else if policy == CachePolicy::Keep {
-        "kept (LARP_PC_DRIVER_CACHE=1)"
+        "kept (BWCOMPAT_PC_DRIVER_CACHE=1)"
     } else {
         "kept (no Windows D3DSCache active)"
     }
@@ -146,15 +146,15 @@ pub(super) fn without_its_own(device: &ID3D12Device) -> &'static str {
 }
 
 /// Asks that the driver compile no program anew beside the game: on NVIDIA's cards its threads for that take a part of three to six processors where the
-/// processor is the limit. `LARP_D3D_BG_WORK=0`: with every card; `1`: with none; `fixed`: it does not even measure them. Windows does that only where the
-/// PC is set up for developers, and all goes on as before where it is not. From Blackwall Compatibility's `host.rs` (GPL-3.0-or-later), there after larp-more-better v0.6.3.
+/// processor is the limit. `BWCOMPAT_D3D_BG_WORK=0`: with every card; `1`: with none; `fixed`: it does not even measure them. Windows does that only where the
+/// PC is set up for developers, and all goes on as before where it is not. From Blackwall Compatibility's `host.rs` (GPL-3.0-or-later), there after upstream v0.6.3.
 pub(super) fn leaves_programs(device: &ID3D12Device, vendor: u32) {
-    let asked = std::env::var("LARP_D3D_BG_WORK").ok();
+    let asked = std::env::var("BWCOMPAT_D3D_BG_WORK").ok();
     let Some(how) = left_alone(vendor == super::driver_profile::NVIDIA, asked.as_deref()) else { return };
     // SAFETY: a plain call; there is nothing to signal.
     let done = device.cast::<ID3D12Device6>().and_then(|d| unsafe { d.SetBackgroundProcessingMode(how, D3D12_MEASUREMENTS_ACTION_KEEP_ALL, None, None) });
     match done {
-        Ok(()) => tracing::info!("PC renderer: the driver compiles no programs anew beside the game (LARP_D3D_BG_WORK=1 lets it)"),
+        Ok(()) => tracing::info!("PC renderer: the driver compiles no programs anew beside the game (BWCOMPAT_D3D_BG_WORK=1 lets it)"),
         Err(why) => tracing::info!("PC renderer: the driver may compile programs anew beside the game: Windows forbids it only in developer mode ({why})"),
     }
 }
@@ -171,7 +171,7 @@ fn left_alone(nvidia: bool, asked: Option<&str>) -> Option<D3D12_BACKGROUND_PROC
 }
 
 /// Tells the driver that nothing it has found out about the programs while they ran is of use any more. By that it compiles some of them again, on two
-/// threads of its own beside the game, and puts them into Windows' file: `LARP_PC_RENDER_LEARN=0` says it every second, to see what the learning is
+/// threads of its own beside the game, and puts them into Windows' file: `BWCOMPAT_PC_RENDER_LEARN=0` says it every second, to see what the learning is
 /// worth and what it costs. (Not to do such a thing at all it can only be told where the PC is set up for developers.)
 pub(super) fn learnt_nothing(device: &ID3D12Device) -> Result<(), String> {
     let device = device.cast::<ID3D12Device6>().map_err(err("a device that learns"))?;
@@ -377,7 +377,7 @@ pub(super) fn behind() -> Duration {
             Some(Duration::from_nanos((hundreds(kernel) + hundreds(user)) * 100))
         }
     };
-    larp_loader::Thread::others().iter().filter(|t| t.name().starts_with("D3D Background")).filter_map(|t| of(t.id())).sum()
+    bwcompat_loader::Thread::others().iter().filter(|t| t.name().starts_with("D3D Background")).filter_map(|t| of(t.id())).sum()
 }
 
 fn process_affinity() -> Option<usize> {
@@ -395,38 +395,38 @@ struct Held {
 }
 
 /// Unasked, only an Intel with two kinds of cores holds them, on all of its `slower` ones: Windows puts them on the fast ones as well, beside the threads
-/// a frame waits for. `LARP_DRIVER_THREADS=1` takes the two highest allowed logical processors. They need not share a physical core.
+/// a frame waits for. `BWCOMPAT_DRIVER_THREADS=1` takes the two highest allowed logical processors. They need not share a physical core.
 fn driver_thread_mask(asked: Option<&str>, affinity: impl FnOnce() -> Option<usize>, slower: impl FnOnce(usize) -> Option<usize>) -> Option<Held> {
     let asked = asked.unwrap_or_default().trim();
     if asked.is_empty() || asked.eq_ignore_ascii_case("auto") {
-        return Some(Held { mask: slower(affinity()?)?, why: "the slower cores; LARP_DRIVER_THREADS=0 leaves them to Windows" });
+        return Some(Held { mask: slower(affinity()?)?, why: "the slower cores; BWCOMPAT_DRIVER_THREADS=0 leaves them to Windows" });
     }
     if !super::rays::enabled(asked) {
         return None;
     }
     let allowed = affinity()?;
     let highest = |mask: usize| 1usize << (usize::BITS - 1 - mask.leading_zeros());
-    (allowed.count_ones() >= 12).then(|| Held { mask: highest(allowed) | highest(allowed & !highest(allowed)), why: "LARP_DRIVER_THREADS=1" })
+    (allowed.count_ones() >= 12).then(|| Held { mask: highest(allowed) | highest(allowed & !highest(allowed)), why: "BWCOMPAT_DRIVER_THREADS=1" })
 }
 
 fn held_here() -> Option<Held> {
     static HELD: OnceLock<Option<Held>> = OnceLock::new();
     *HELD.get_or_init(|| {
-        driver_thread_mask(std::env::var("LARP_DRIVER_THREADS").ok().as_deref(), process_affinity, crate::engine::placement::slower_of_two_kinds)
+        driver_thread_mask(std::env::var("BWCOMPAT_DRIVER_THREADS").ok().as_deref(), process_affinity, crate::engine::placement::slower_of_two_kinds)
     })
 }
 
 /// Holds the driver's compile threads where they are in nobody's way. `known` records the threads already handled.
 ///
 /// With one kind of cores Windows schedules them: confining all of them to two logical processors can stall CPU-bound frames. On an Intel with two kinds
-/// they stay on the slower ones (an i9-13900H's took 4.5 processors of its twenty for minutes, with frames of 70 to 100 ms). `LARP_DRIVER_THREADS=0`
+/// they stay on the slower ones (an i9-13900H's took 4.5 processors of its twenty for minutes, with frames of 70 to 100 ms). `BWCOMPAT_DRIVER_THREADS=0`
 /// leaves them to Windows everywhere, `1` pins them to the last two processors.
 ///
-/// From `driver_threads.rs` of LarpSandwich Native by MochaMishu (GPL-3.0-or-later), which measured five of twenty processors busy with it for as long as
+/// From `driver_threads.rs` of upstream Native by MochaMishu (GPL-3.0-or-later), which measured five of twenty processors busy with it for as long as
 /// somebody played, and frames of 24.3 ms instead of 25.3 with this.
 pub(super) fn aside(known: &mut BTreeSet<u32>) {
     let Some(Held { mask, why }) = held_here() else { return };
-    let new: Vec<u32> = larp_loader::Thread::others().iter().filter(|t| t.name().starts_with("D3D Background") && !known.contains(&t.id())).map(|t| t.id()).collect();
+    let new: Vec<u32> = bwcompat_loader::Thread::others().iter().filter(|t| t.name().starts_with("D3D Background") && !known.contains(&t.id())).map(|t| t.id()).collect();
     let kept = new.iter().filter(|&&id| keep_on(id, mask)).count();
     if kept > 0 {
         tracing::info!("PC renderer: pinned {kept} D3D Background threads to processor mask {mask:#x} ({why})");
@@ -587,7 +587,7 @@ mod tests {
             std::fs::write(path, [7; 100]).unwrap();
         };
         let ours = [r"NVIDIA\DXCache\0002a91ab3aa6b95.nvph", r"nViDiA\dxcache\7c2aa91a6a9d96db.NvPh"];
-        let redirected = r"larp\dxcache\0002a91ab3aa6b95.nvph";
+        let redirected = r"bwcompat\dxcache\0002a91ab3aa6b95.nvph";
         let others = [
             r"D3DSCache\c20a976f3ebf293a\6F75932F-7DFC.dxcache-shm",
             r"NVIDIA\DXCache\7c2aa91ab3aa6b95.nvph",
@@ -637,7 +637,7 @@ mod tests {
         }
     }
 
-    /// `LARP_DRIVER_THREADS=<value>`, which never looks at the kinds of cores.
+    /// `BWCOMPAT_DRIVER_THREADS=<value>`, which never looks at the kinds of cores.
     fn pinned(value: &str, allowed: Option<usize>) -> Option<usize> {
         driver_thread_mask(Some(value), || allowed, |_| panic!("unexpected look at the cores for {value:?}")).map(|held| held.mask)
     }
@@ -669,9 +669,9 @@ mod tests {
             let name = "render::driver::tests::aside_holds_a_background_worker_where_this_pc_wants_it";
             for value in [None, Some("0"), Some("1")] {
                 let mut child = std::process::Command::new(std::env::current_exe().unwrap());
-                child.args(["--exact", name, "--test-threads=2"]).env(CHILD, value.unwrap_or("unset")).env_remove("LARP_DRIVER_THREADS");
+                child.args(["--exact", name, "--test-threads=2"]).env(CHILD, value.unwrap_or("unset")).env_remove("BWCOMPAT_DRIVER_THREADS");
                 if let Some(value) = value {
-                    child.env("LARP_DRIVER_THREADS", value);
+                    child.env("BWCOMPAT_DRIVER_THREADS", value);
                 }
                 let result = child.output().unwrap();
                 assert!(result.status.success() && String::from_utf8_lossy(&result.stdout).contains("1 passed"), "{value:?}: {result:?}");
@@ -771,11 +771,11 @@ mod tests {
     fn redirected_driver_cache_is_only_reported() {
         let standard = r"nVIDIA\DxCache\01aB.NVPH";
         assert_eq!(of_program(standard), Some(standard));
-        for name in [r"larp\dxcache\01aB.nvph", r"LARP\DXCache\01aB.NVPH"] {
+        for name in [r"bwcompat\dxcache\01aB.nvph", r"BWCOMPAT\DXCache\01aB.NVPH"] {
             assert_eq!(of_shaders(&format!(r"C:\Users\Somebody\AppData\Local\{name}")), Some(name));
             assert_eq!(of_program(name), None);
         }
-        for name in [r"NVIDIA\DXCache\..\..\larp\dxcache\01aB.nvph", r"NVIDIA\DXCache\01aB.nvph.bak", r"NVIDIA\DXCache\xyz.nvph"] {
+        for name in [r"NVIDIA\DXCache\..\..\bwcompat\dxcache\01aB.nvph", r"NVIDIA\DXCache\01aB.nvph.bak", r"NVIDIA\DXCache\xyz.nvph"] {
             assert_eq!(of_program(name), None, "{name}");
         }
     }

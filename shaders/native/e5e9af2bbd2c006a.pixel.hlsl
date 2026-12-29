@@ -1,4 +1,4 @@
-// LARP_PC_E5E9AF2B. Mesh-paired material pass. Define QUAD_MASK for the masked PS.
+// BWCOMPAT_PC_E5E9AF2B. Mesh-paired material pass. Define QUAD_MASK for the masked PS.
 // Numeric locals follow the pixel dump so each branch, texture and rounding point
 // can be checked against the packed program. Both forms use the same material math.
 // Build: dxc -T ps_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Fo e5e9af2bbd2c006a.pixel.dxil shaders/native/e5e9af2bbd2c006a.pixel.hlsl

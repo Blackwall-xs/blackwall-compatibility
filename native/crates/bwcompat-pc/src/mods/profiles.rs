@@ -1,6 +1,6 @@
 //! Opt-in per-module capabilities. Resolution happens after bootstrapping the hosts.
 use super::module_loaded;
-use larp_modman::compat::Profile;
+use bwcompat_modman::compat::Profile;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -15,7 +15,7 @@ pub(crate) fn active() -> &'static [Profile] {
 }
 
 pub(crate) fn start() {
-    if super::LOADED.get().is_none() || larp_modman::env_off() {
+    if super::LOADED.get().is_none() || bwcompat_modman::env_off() {
         return;
     }
     let Ok(exe) = std::env::current_exe() else {
@@ -25,11 +25,11 @@ pub(crate) fn start() {
         return;
     };
     let mods = root.join("mods");
-    if larp_modman::is_all_off(&mods) || larp_modman::is_all_off(&root.join("native/mods")) {
+    if bwcompat_modman::is_all_off(&mods) || bwcompat_modman::is_all_off(&root.join("native/mods")) {
         return;
     }
-    let (all, issues) = larp_modman::compat::profiles(&mods);
-    let automatic = larp_modman::catalog::detect(&mods, &all);
+    let (all, issues) = bwcompat_modman::compat::profiles(&mods);
+    let automatic = bwcompat_modman::catalog::detect(&mods, &all);
     for issue in issues {
         tracing::warn!("Mod profile: {issue}")
     }
@@ -47,7 +47,7 @@ pub(crate) fn start() {
         if p.requires.iter().any(|s| s == "vicehook.dll")
             && !module_loaded("vicehook.dll")
             && module_loaded("vise_core.dll")
-            && larp_modman::catalog::alternative_hook(&p.id)
+            && bwcompat_modman::catalog::alternative_hook(&p.id)
         {
             for dep in &mut p.requires {
                 if dep == "vicehook.dll" {
@@ -137,7 +137,7 @@ pub(crate) fn desktop_copy() -> bool {
 fn relative(name: &str) -> Option<PathBuf> {
     let s = name.replace('/', "\\").to_ascii_lowercase();
     let rest = s.strip_prefix("g:\\").or_else(|| s.strip_prefix("xg:\\"))?;
-    if rest.split('\\').any(|p| !larp_modman::compat::safe_name(p)) {
+    if rest.split('\\').any(|p| !bwcompat_modman::compat::safe_name(p)) {
         return None;
     }
     let path = Path::new(rest);

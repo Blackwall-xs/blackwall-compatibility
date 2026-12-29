@@ -52,7 +52,7 @@ pub(crate) use ending::{again, ends_with_its_start, gone, lost};
 pub(crate) use imports::Ours;
 pub(crate) use memory::{Allocate, Free, allocator};
 pub use movies::libraries;
-pub(crate) use larp_core::patience::Patience;
+pub(crate) use bwcompat_core::patience::Patience;
 pub(crate) use saves::{roomy, settle as saves_settle};
 pub(crate) use skip::skip_films;
 pub(crate) use threads::hold_render_threads;
@@ -174,8 +174,8 @@ pub unsafe fn install(hash: &str, base: usize, game: Game) -> Result<(), String>
     let card = crate::render::limit::of(crate::render::card_memory());
     let given = crate::render::card_memory_used().map_or(0, |[_, room]| room);
     let wine = crate::panels::f1::base::rig::on_wine() && crate::render::is_nvidia();
-    // A manual LARP_STREAM_BUDGET_MB still takes precedence over either automatic policy.
-    let target = game.stream_budget.or_else(|| small_card(card, given, wine, reads::enabled("LARP_PC_8GB_STREAM_LIMIT")));
+    // A manual BWCOMPAT_STREAM_BUDGET_MB still takes precedence over either automatic policy.
+    let target = game.stream_budget.or_else(|| small_card(card, given, wine, reads::enabled("BWCOMPAT_PC_8GB_STREAM_LIMIT")));
     let asked = streamed::Asked { asked: game.stream_budget, target, card, awaited: reads::into };
     let store = game.unpacked.as_ref().and_then(|(folder, bytes)| {
         let store = store::Store::open(folder, *bytes);
@@ -220,8 +220,8 @@ pub(crate) fn pool_frame() {
 /// How much of the world the game should aim for with a card of `bytes`, of which Windows gives it `given` (0: it does not say): with 10 GiB and more what
 /// it aims for by itself; with less than 7 a third; between them half, capped at 3,328 MiB (Ememas07/bwcompat, GPL-3.0-or-later),
 /// and never above two thirds of that. `wine`: a card of NVIDIA's under Wine, whose driver there ends the game when it maps too much: a third of any,
-/// 3,000 MiB at the most. (From Blackwall Compatibility's `crates/larp-gpu/src/pager.rs`, GPL-3.0-or-later.)
-/// LARP_PC_8GB_STREAM_LIMIT=0 restores the previous automatic 4,000 MiB cap.
+/// 3,000 MiB at the most. (From Blackwall Compatibility's `crates/bwcompat-gpu/src/pager.rs`, GPL-3.0-or-later.)
+/// BWCOMPAT_PC_8GB_STREAM_LIMIT=0 restores the previous automatic 4,000 MiB cap.
 fn small_card(bytes: u64, given: u64, wine: bool, reduced: bool) -> Option<u64> {
     const MIB: u64 = 1 << 20;
     let there = if given == 0 { bytes } else { given.min(bytes) };
@@ -294,7 +294,7 @@ fn registration() -> u64 {
 mod tests {
     use super::small_card;
 
-    /// The figures of Blackwall Compatibility's own test for it (`crates/larp-gpu/src/pager.rs`).
+    /// The figures of Blackwall Compatibility's own test for it (`crates/bwcompat-gpu/src/pager.rs`).
     #[test]
     fn a_small_card_aims_for_less_of_the_world() {
         const MIB: u64 = 1 << 20;

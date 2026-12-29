@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use larp_core::Config;
+use bwcompat_core::Config;
 use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
 use windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace;
 use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
@@ -20,10 +20,10 @@ use crate::{achievements, advice, engine, impulse, mods, panels, player, render,
 /// process ends here and says why.
 /// `large`: the bytes in large pages that our allocator has.
 pub fn begin(large: Option<usize>) -> usize {
-    larp_core::logging::init();
+    bwcompat_core::logging::init();
     tracing::info!("the game's PC version, build {}", option_env!("BWCOMPAT_BUILD_ID").unwrap_or("dev"));
     if let Some(bytes) = large {
-        tracing::info!("our own allocator has {} MiB in large pages ({})", bytes >> 20, larp_core::large_pages::ENV);
+        tracing::info!("our own allocator has {} MiB in large pages ({})", bytes >> 20, bwcompat_core::large_pages::ENV);
     }
     report_start();
     let why = match std::panic::catch_unwind(set_up) {
@@ -93,7 +93,7 @@ impl Folders {
         // The game's folder is the one named, else that of the program.
         let game = config.game_dir.clone().unwrap_or_else(|| program.clone());
         if !game.join(title::PROGRAM).is_file() {
-            return Err(format!("the game's files are not in {} (LARP_GAME_DIR names their folder)", game.display()));
+            return Err(format!("the game's files are not in {} (BWCOMPAT_GAME_DIR names their folder)", game.display()));
         }
         let data = config.data_subdir(&format!("{:08X}", title::ID)).map_err(said)?;
         Ok(Folders { game, program, own: data.clone(), data, cache: config })
@@ -123,20 +123,20 @@ fn variable(name: &str) -> Option<String> {
 
 /// The game as the system is told of it.
 fn game(at: &Folders) -> Result<Game, String> {
-    // The engine has its settings for two consoles, and asks which of them it is on: the larger one's are the usual, `LARP_CONSOLE=series-s` asks for
+    // The engine has its settings for two consoles, and asks which of them it is on: the larger one's are the usual, `BWCOMPAT_CONSOLE=series-s` asks for
     // the smaller one's, which cost less.
-    let small = variable("LARP_CONSOLE").is_some_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
+    let small = variable("BWCOMPAT_CONSOLE").is_some_and(|which| which.trim().eq_ignore_ascii_case("series-s"));
     // The add-ons the player has, as they name them.
-    let owned = variable("LARP_OWNED").or_else(|| variable("LARP_XSTORE_LOCAL_DURABLE_IDS")).unwrap_or_default();
+    let owned = variable("BWCOMPAT_OWNED").or_else(|| variable("BWCOMPAT_XSTORE_LOCAL_DURABLE_IDS")).unwrap_or_default();
     // (Or all of them, or some more, by the menu's row and Darner's variable.)
-    let console = variable("LARP_DLC_OWNED").unwrap_or_default();
+    let console = variable("BWCOMPAT_DLC_OWNED").unwrap_or_default();
     let console = match console.trim().to_ascii_lowercase().as_str() {
         "0" | "off" | "false" | "no" => String::new(),
         "1" | "on" | "true" | "yes" | "all" => system::EVERY_ADD_ON.to_owned(),
         _ => console,
     };
     // Textures are kept as they are once unpacked, up to so many bytes, and never into the last of the disk.
-    let gigabytes = variable("LARP_DSTORAGE_CACHE_GB").and_then(|text| text.trim().parse::<u64>().ok()).unwrap_or(256);
+    let gigabytes = variable("BWCOMPAT_DSTORAGE_CACHE_GB").and_then(|text| text.trim().parse::<u64>().ok()).unwrap_or(256);
     Ok(Game {
         id: title::ID,
         folder: at.game.clone(),
@@ -152,7 +152,7 @@ fn game(at: &Folders) -> Result<Game, String> {
         messages: |window, message, wparam, lparam| bwcompat_input::window_message(window as isize, message, wparam, lparam),
         stop: bwcompat_input::shut_down,
         says: bwcompat_sound::line,
-        stream_budget: variable("LARP_STREAM_BUDGET_MB").and_then(|text| text.trim().parse::<u64>().ok()).map(|mb| mb << 20),
+        stream_budget: variable("BWCOMPAT_STREAM_BUDGET_MB").and_then(|text| text.trim().parse::<u64>().ok()).map(|mb| mb << 20),
     })
 }
 
@@ -166,7 +166,7 @@ fn asks_for_room(mut arguments: impl Iterator<Item = String>) -> Option<u32> {
 /// update settings, initialize input, or run the game's crash recovery.
 fn card_options(at: &Folders) -> render::cvv::Options {
     let path = at.data.join("settings.ini");
-    let text = match larp_core::patience::Patience::of(std::time::Duration::from_secs(3)).with(|| larp_core::text::read(&path)) {
+    let text = match bwcompat_core::patience::Patience::of(std::time::Duration::from_secs(3)).with(|| bwcompat_core::text::read(&path)) {
         Ok(text) if !text.contains('\0') => text,
         Ok(_) => {
             tracing::warn!("settings: {} is not text", path.display());
@@ -178,7 +178,7 @@ fn card_options(at: &Folders) -> render::cvv::Options {
             String::new()
         }
     };
-    render::cvv::options(&text, variable("LARP_CVV").as_deref(), variable("LARP_ADAPTER").as_deref())
+    render::cvv::options(&text, variable("BWCOMPAT_CVV").as_deref(), variable("BWCOMPAT_ADAPTER").as_deref())
 }
 
 /// Where the game begins; nothing: this process is not for playing.
@@ -201,7 +201,7 @@ fn set_up() -> Result<Option<usize>, String> {
     let mut at = Folders::find()?;
     tracing::info!("the game's files: {}; the player's: {}; what can be made again: {}", at.game.display(), at.data.display(), at.cache.cache_dir.display());
     let places = render::Places {
-        programs: variable("LARP_PC_RENDER_PACK").map_or_else(|| at.program.join("render.pack"), PathBuf::from),
+        programs: variable("BWCOMPAT_PC_RENDER_PACK").map_or_else(|| at.program.join("render.pack"), PathBuf::from),
         pipelines: at.made("pipelines")?,
     };
     if let Some(threads) = render::only_compiles() {
@@ -224,7 +224,7 @@ fn set_up() -> Result<Option<usize>, String> {
     // (Others' changes go into the program as it is, before ours.)
     let vicehook_clients = mods::load_mods(own.info.size_of_image, own.info.entry_rva);
     mods::truekeys::begin(&at.game, own.info.size_of_image);
-    let image = larp_loader::own_program(own.info, at.game.join(title::PROGRAM)).map_err(said)?;
+    let image = bwcompat_loader::own_program(own.info, at.game.join(title::PROGRAM)).map_err(said)?;
     let base = image.base();
     settings::load(at.data.join("settings.ini"));
     // The general ini reader treats '#' as a comment, including the menu's "#2".
@@ -233,7 +233,7 @@ fn set_up() -> Result<Option<usize>, String> {
         render::choose_card(Some(which));
     }
     rows::begins(base, image.info().size_of_image as usize, &at.data.join("menu_style.ini"));
-    larp_core::i18n::initialize(None);
+    bwcompat_core::i18n::initialize(None);
     panels::load(at.data.join("settings.ini"));
     trainer::rows::load(&at.data.join("settings.ini"));
     crashes(&at, base);
@@ -266,7 +266,7 @@ fn set_up() -> Result<Option<usize>, String> {
     unsafe {
         let began = Instant::now();
         scale::install(base)?;
-        let hooks = larp_game::hooks::hooks(title::BUILD).ok_or("the engine: there is no table for this build")?;
+        let hooks = bwcompat_game::hooks::hooks(title::BUILD).ok_or("the engine: there is no table for this build")?;
         render::upscaler::install(base, hooks, settings::upscaler_kept())?;
         tracing::info!(ms = began.elapsed().as_millis() as u64, "loading: scale and upscaler on startup thread");
         render::reflex::install(base, hooks);
@@ -285,7 +285,7 @@ fn set_up() -> Result<Option<usize>, String> {
         if achievements::pause::asked() {
             achievements::pause::install(base, image.info().size_of_image as usize);
         }
-        // (Only with `LARP_SCENE`: a test's.)
+        // (Only with `BWCOMPAT_SCENE`: a test's.)
         scene::install(base, image.info(), &game.temporary);
         player::photos::install(base);
         system::install(title::BUILD, base, game)?;
@@ -303,37 +303,37 @@ fn set_up() -> Result<Option<usize>, String> {
     }
     let libraries = system::libraries();
     let programs: Vec<_> = std::iter::once((title::PROGRAM, &image)).chain(libraries.iter().map(|(name, library)| (&**name, library))).collect();
-    // (Only with `LARP_PC_CENSUS`.)
+    // (Only with `BWCOMPAT_PC_CENSUS`.)
     system::census::install(&programs)?;
     // The title imports are complete now, including Native sound and video.
     mods::late_plugins::start(&image);
     system::ends_with_its_start();
-    // (`bwcompat.exe` waits for this line: apps/larp/src/native.rs.)
+    // (`bwcompat.exe` waits for this line: apps/bwcompat/src/native.rs.)
     tracing::info!("everything is in place; the game begins");
-    larp_core::logging::write_behind();
+    bwcompat_core::logging::write_behind();
     // SAFETY: all that the program and its libraries ask for is filled in.
     unsafe { image.enter(libraries, || {}) }.map(Some).map_err(said)
 }
 
 /// What a crash leaves behind for whoever looks for its cause.
 fn crashes(at: &Folders, base: usize) {
-    larp_loader::report_crashes();
-    larp_loader::log_crashes_to(at.data.join("crashes.log"));
-    if variable("LARP_PARACHUTE_GUARD").is_some_and(|on| on.trim() == "1") {
+    bwcompat_loader::report_crashes();
+    bwcompat_loader::log_crashes_to(at.data.join("crashes.log"));
+    if variable("BWCOMPAT_PARACHUTE_GUARD").is_some_and(|on| on.trim() == "1") {
         // (A mission in which the engine reads past the end of what a parachute has.)
-        let on = larp_loader::enable_parachute_guard(title::BUILD, base);
+        let on = bwcompat_loader::enable_parachute_guard(title::BUILD, base);
         tracing::info!("the parachute mission's guard is {}", if on { "on" } else { "not for this program" });
     }
     // (A mission's script that calls on something already gone.)
-    let on = larp_loader::answer_gone_objects(base);
-    tracing::info!("a script's call on an object that is gone is {}", if on { "answered (LARP_SCRIPT_NULL=0: not)" } else { "left to crash" });
+    let on = bwcompat_loader::answer_gone_objects(base);
+    tracing::info!("a script's call on an object that is gone is {}", if on { "answered (BWCOMPAT_SCRIPT_NULL=0: not)" } else { "left to crash" });
     // An end the C library brings about (a library's own check that failed, an exception nobody took) passes every handler of crashes by.
     extern "C" fn aborted(_: i32) {
         let mut callers = [std::ptr::null_mut(); 40];
         // SAFETY: room for so many callers.
         let n = unsafe { RtlCaptureStackBackTrace(0, callers.len() as u32, callers.as_mut_ptr(), std::ptr::null_mut()) };
-        let callers: Vec<_> = callers[..usize::from(n)].iter().map(|&at| larp_loader::locate(at as usize)).collect();
-        larp_loader::log_crash(&format!("the process ends itself (exit code 3), called for by: {}", callers.join(" < ")));
+        let callers: Vec<_> = callers[..usize::from(n)].iter().map(|&at| bwcompat_loader::locate(at as usize)).collect();
+        bwcompat_loader::log_crash(&format!("the process ends itself (exit code 3), called for by: {}", callers.join(" < ")));
     }
     unsafe extern "C" {
         fn signal(which: i32, handler: extern "C" fn(i32)) -> usize;

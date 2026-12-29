@@ -17,7 +17,7 @@
 //! right for the reason it was right on the console: the engine never writes what a list in flight still reads. The engine's block for a
 //! frame's small things is that memory itself as far as the engine only writes there ([`Space::arena`]): nothing of it is copied. What it
 //! reads there too is ordinary memory, with a separate GPU-visible copy ([`super::cached`]).
-//! On shared-only devices the arena uses one write-back mapping. `LARP_PC_SPACE_SHARED_ARENA=0` restores the old allocation order and error handling.
+//! On shared-only devices the arena uses one write-back mapping. `BWCOMPAT_PC_SPACE_SHARED_ARENA=0` restores the old allocation order and error handling.
 //!
 //! Where the processor does not reach the card's memory (`cvv.rs`, [`cvv::staged`]), a heap that is dealt out has as much ordinary memory beside it.
 //! The processor writes there, and what it wrote is copied to the card's in front of whatever is submitted next ([`Mapper::copy`]): those bytes and
@@ -106,7 +106,7 @@ impl Reserve {
     fn current(pressure: Pressure) -> Self {
         use super::dlss_inputs::{says, vram_trim};
         static TRIM: OnceLock<(bool, bool)> = OnceLock::new();
-        let (trim_empty, tune) = *TRIM.get_or_init(|| (says("LARP_PC_SPACE_TRIM_EMPTY"), says("LARP_PC_SPACE_SPARE_TUNE")));
+        let (trim_empty, tune) = *TRIM.get_or_init(|| (says("BWCOMPAT_PC_SPACE_TRIM_EMPTY"), says("BWCOMPAT_PC_SPACE_SPARE_TUNE")));
         Self::for_budget(pressure, limit::trims().space, trim_empty, vram_trim(), tune)
     }
 }
@@ -144,10 +144,10 @@ impl Placement {
     fn new() -> Self {
         use super::dlss_inputs::says;
         Self {
-            spill: says("LARP_PC_SPACE_SPILL"),
-            rr_reserve: says("LARP_PC_SPACE_RR_RESERVE"),
-            rr_local: rr_local(std::env::var("LARP_PC_SPACE_RR_LOCAL_MB").ok().as_deref(), limit::trims().tune_8gb),
-            guard_ahead: says("LARP_PC_SPACE_GUARD_AHEAD"),
+            spill: says("BWCOMPAT_PC_SPACE_SPILL"),
+            rr_reserve: says("BWCOMPAT_PC_SPACE_RR_RESERVE"),
+            rr_local: rr_local(std::env::var("BWCOMPAT_PC_SPACE_RR_LOCAL_MB").ok().as_deref(), limit::trims().tune_8gb),
+            guard_ahead: says("BWCOMPAT_PC_SPACE_GUARD_AHEAD"),
         }
     }
 
@@ -187,7 +187,7 @@ const LOOKED: Duration = Duration::from_millis(50);
 /// What a small card really has left for buffers. [`Pressure::Tight`] says when caches go: with generated pictures from 1 GiB of free memory on, and until
 /// there are 1.25 GiB again. Such cards spend whole sessions between the two, and every new buffer went beside the card then, to be read over the bus for as
 /// long as it lived, with 0.8 to 1.2 GiB free. So buffers go by what is left: they stay on the card while it does not become short by them
-/// ([`card::trim_short`] without its additions for caches). `LARP_PC_LOW_VRAM_OPT=0`: by the pressure alone, as before.
+/// ([`card::trim_short`] without its additions for caches). `BWCOMPAT_PC_LOW_VRAM_OPT=0`: by the pressure alone, as before.
 struct LocalRoom {
     on: bool,
     looked: Mutex<Option<Instant>>,
@@ -243,7 +243,7 @@ const STOCK_FLOOR: u64 = 256 << 20;
 /// ([`Placement::beside`]): what a street or a room that is being loaded needs is made there in any case, and the pressure only said by whom. But that
 /// burst itself brings [`Pressure::Tight`], by the textures that come with it. Then the empty heaps went back at once and no more were made ahead, and
 /// the frames that needed them made them one by one, each under the backing's lock: 4 ms a heap, 11 in a frame (RTX 5070, a drive at night). So such a
-/// card keeps its stock, 32 MiB more than under pressure, until it is all but full. `LARP_PC_SPACE_BURST_STOCK=0`: by the pressure alone, as before.
+/// card keeps its stock, 32 MiB more than under pressure, until it is all but full. `BWCOMPAT_PC_SPACE_BURST_STOCK=0`: by the pressure alone, as before.
 fn stock_pressure(on: bool, caches: Pressure, capacity: u64, [used, room]: [u64; 2], strayed: u64) -> Pressure {
     let left = room.saturating_sub(used) >= STOCK_FLOOR && strayed < super::strayed::WORTH_A_WORD;
     if on && caches == Pressure::Tight && capacity > SPILLS && left { Pressure::at_ease(room) } else { caches }
@@ -555,10 +555,10 @@ pub(crate) enum Wants {
     Perhaps,
 }
 
-/// `LARP_PC_RENDER_SPACE=1`: the log has every address that is named without a buffer, and every buffer that lies with others.
+/// `BWCOMPAT_PC_RENDER_SPACE=1`: the log has every address that is named without a buffer, and every buffer that lies with others.
 fn says() -> bool {
     static SAYS: OnceLock<bool> = OnceLock::new();
-    *SAYS.get_or_init(|| std::env::var_os("LARP_PC_RENDER_SPACE").is_some_and(|v| v == "1"))
+    *SAYS.get_or_init(|| std::env::var_os("BWCOMPAT_PC_RENDER_SPACE").is_some_and(|v| v == "1"))
 }
 
 /// Tiles in a row, in a window and in a heap.
@@ -609,7 +609,7 @@ struct Part {
     copied: OnceLock<Box<[AtomicU64]>>,
     /// How often each granule was written, or got other memory.
     written: Box<[AtomicU32]>,
-    /// Permanent page guards for LARP_PC_GUARD_OPT=0.
+    /// Permanent page guards for BWCOMPAT_PC_GUARD_OPT=0.
     unordered: OnceLock<Box<[AtomicU16]>>,
     /// The second address of each granule for itself, as [`Second::of`] has it (its number and one; 0: none).
     second: Box<[AtomicU32]>,
@@ -818,7 +818,7 @@ pub(crate) struct Space {
     copy: CopyOptions,
     placement: Placement,
     local_room: LocalRoom,
-    /// `LARP_PC_SPACE_BURST_STOCK`: see [`stock_pressure`].
+    /// `BWCOMPAT_PC_SPACE_BURST_STOCK`: see [`stock_pressure`].
     burst_stock: bool,
     // All CPU writers and descriptor builders share the same shadow index.
     pub(super) shadows: Option<Shadows>,
@@ -1050,18 +1050,18 @@ impl Space {
         Ok(Space {
             reaper: Reaper::shared(),
             staged,
-            opt: super::dlss_inputs::says("LARP_PC_SPACE_OPT"),
+            opt: super::dlss_inputs::says("BWCOMPAT_PC_SPACE_OPT"),
             second_from: second.as_ref().map_or(0, |s| s.from),
             device: device.clone(),
             local_upload: !staged && cvv::on_card(device),
             benches: Mutex::default(),
             placement: Placement::new(),
-            local_room: LocalRoom::new(super::dlss_inputs::says("LARP_PC_LOW_VRAM_OPT")),
-            burst_stock: super::dlss_inputs::says("LARP_PC_SPACE_BURST_STOCK"),
+            local_room: LocalRoom::new(super::dlss_inputs::says("BWCOMPAT_PC_LOW_VRAM_OPT")),
+            burst_stock: super::dlss_inputs::says("BWCOMPAT_PC_SPACE_BURST_STOCK"),
             shadows: Shadows::configured(),
             copy: CopyOptions {
-                runs: super::dlss_inputs::says("LARP_PC_SPACE_WRITE_RUNS"),
-                stream: super::dlss_inputs::says("LARP_PC_SPACE_NT_COPY") && std::is_x86_feature_detected!("avx2"),
+                runs: super::dlss_inputs::says("BWCOMPAT_PC_SPACE_WRITE_RUNS"),
+                stream: super::dlss_inputs::says("BWCOMPAT_PC_SPACE_NT_COPY") && std::is_x86_feature_detected!("avx2"),
             },
             parts: (0..SPAN / STEP).map(|_| OnceLock::new()).collect(),
             shown: (0..SHOWS).map(|_| OnceLock::new()).collect(),
@@ -1637,7 +1637,7 @@ impl Space {
             }
             // Memory that came from somewhere else: no more of it than somebody asks for, because of what that does to it (see [`pieces`]).
             _ => {
-                /// How many are told of; with `LARP_PC_RENDER_SPACE=1` all.
+                /// How many are told of; with `BWCOMPAT_PC_RENDER_SPACE=1` all.
                 const TOLD: u64 = 16;
                 let (from, to) = Self::committed(address, end)?;
                 if self.counts.by_address.fetch_add(1, Relaxed) < TOLD || says() {
@@ -1703,7 +1703,7 @@ impl Space {
         let with = Self::touched(address, len).map(|(g, _)| g).find(|&g| shown && self.shown_at(g) != 0 && b.shared(g, address, end));
         let needed = with.is_some();
         if let Some(g) = with {
-            /// How many are told of; with `LARP_PC_RENDER_SPACE=1` all.
+            /// How many are told of; with `BWCOMPAT_PC_RENDER_SPACE=1` all.
             const TOLD: u64 = 32;
             if says() || self.counts.with_others.load(Relaxed) < TOLD {
                 let held = b.users(g);
@@ -2525,7 +2525,7 @@ impl Space {
         if card == 0 {
             return Ok(vec![(own, make(own, WRITE_BACK)?)]);
         }
-        let shared = super::dlss_inputs::says("LARP_PC_SPACE_SHARED_ARENA") && cvv::probe::shared();
+        let shared = super::dlss_inputs::says("BWCOMPAT_PC_SPACE_SHARED_ARENA") && cvv::probe::shared();
         // Both halves would be L0. Keep the same tile split and cached tail writeback
         // without first probing up to TRIED bytes of adjacent WC/WB mappings.
         if shared && !self.local_upload {
@@ -4170,7 +4170,7 @@ mod tests {
     #[test]
     fn shared_only_arena_does_not_probe_for_a_local_heap_or_bypass_uploads() {
         let Some(gpu) = Gpu::get() else { return };
-        if cvv::on_card(&gpu.device) || !cvv::probe::shared() || !super::super::dlss_inputs::says("LARP_PC_SPACE_SHARED_ARENA") {
+        if cvv::on_card(&gpu.device) || !cvv::probe::shared() || !super::super::dlss_inputs::says("BWCOMPAT_PC_SPACE_SHARED_ARENA") {
             return;
         }
         let space = Space::new(&gpu.device).unwrap();

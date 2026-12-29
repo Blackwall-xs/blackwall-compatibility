@@ -1,10 +1,10 @@
 //! Where NVIDIA's files for DLSS are looked for, which the player has: this program brings none.
 //!
-//! In this order: the folder `LARP_DLSS_PATH` names, `dlss` beside the program or one level up, the program's own folder,
-//! then `LARP_STREAMLINE_DIR` and `streamline` beside the program or one level up, and the folder `darner get-dlss` fills, once every
+//! In this order: the folder `BWCOMPAT_DLSS_PATH` names, `dlss` beside the program or one level up, the program's own folder,
+//! then `BWCOMPAT_STREAMLINE_DIR` and `streamline` beside the program or one level up, and the folder `darner get-dlss` fills, once every
 //! file of that is there (Darner's `fetched.rs`, GPL-3.0-or-later). NGX gets the folders in the order they are to count.
 //!
-//! Frame Warp's library may lie in a folder of its own, as in Blackwall Compatibility: `LARP_LATEWARP_PATH` names it or the file, else `reflex2` beside the program, or
+//! Frame Warp's library may lie in a folder of its own, as in Blackwall Compatibility: `BWCOMPAT_LATEWARP_PATH` names it or the file, else `reflex2` beside the program, or
 //! where NVIDIA's own programs leave it.
 //!
 //! The library for neural rendering goes about in two kinds with one name: NVIDIA's own, and the one of Darner's releases, which nobody signed and
@@ -29,8 +29,8 @@ pub(super) fn folders() -> Vec<PathBuf> {
     let program = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
     let home = of("BWCOMPAT_HOME");
     let late = crate::mods::beside("reflex2");
-    let all = in_order(there(of("LARP_DLSS_PATH"), of("LARP_STREAMLINE_DIR"), program, home), signed);
-    with_late(all, of("LARP_LATEWARP_PATH"), late, Path::new(LATE_LEFT))
+    let all = in_order(there(of("BWCOMPAT_DLSS_PATH"), of("BWCOMPAT_STREAMLINE_DIR"), program, home), signed);
+    with_late(all, of("BWCOMPAT_LATEWARP_PATH"), late, Path::new(LATE_LEFT))
 }
 
 /// Those for DLSS, and one with Frame Warp's library besides if they have none, or the player names one.

@@ -1,6 +1,6 @@
 //! Optional title-side path tracing. Register once during engine startup, before
 //! render::install replaces dispatch, flush and command-list acquisition.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 mod frontdoor;
 mod lights;
@@ -224,9 +224,9 @@ impl Edit {
         // non-branch dedicates the material flags texture for its full lifetime.
         unsafe {
             match self.old[0] {
-                0xe8 => larp_loader::call_site(at, &self.old, self.hook),
-                0xe9 => larp_loader::jmp_site(at, &self.old, self.hook),
-                0xb9 => larp_loader::patch(at, &self.old, &[0xb9, 0, 0, 0, 0]),
+                0xe8 => bwcompat_loader::call_site(at, &self.old, self.hook),
+                0xe9 => bwcompat_loader::jmp_site(at, &self.old, self.hook),
+                0xb9 => bwcompat_loader::patch(at, &self.old, &[0xb9, 0, 0, 0, 0]),
                 _ => unreachable!(),
             }
         }

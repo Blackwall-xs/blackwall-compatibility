@@ -1,4 +1,4 @@
-//! `LARP_RT_STEADY_OBJECTS` (on unless `0`): cars and people at the edge of the ray-traced reflections no longer drop out and come back.
+//! `BWCOMPAT_RT_STEADY_OBJECTS` (on unless `0`): cars and people at the edge of the ray-traced reflections no longer drop out and come back.
 //!
 //! The engine's scan for what is visible has one size test that only the ray-traced scene uses ([`TEST`]): the angle an object's radius fills from
 //! the camera, against one number for its kind. Below it the object leaves the ray-traced scene, all of it and from one frame to the next, while the
@@ -446,7 +446,7 @@ unsafe fn hold(
 /// # Safety
 /// The program of this build is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn install(hash: &str, base: usize) {
-    if hash != image::BUILD || !super::enabled("LARP_RT_STEADY_OBJECTS") {
+    if hash != image::BUILD || !super::enabled("BWCOMPAT_RT_STEADY_OBJECTS") {
         return;
     }
     let calls = CALLS.iter().map(|(rva, code)| (*rva, &code[..]));
@@ -468,7 +468,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
     ];
     for ((rva, code), ours) in CALLS.iter().zip(ours) {
         // SAFETY: by contract; both take what the function they stand in for takes, and either works without the other.
-        if let Err(why) = unsafe { larp_loader::call_site(base + rva, code, ours) } {
+        if let Err(why) = unsafe { bwcompat_loader::call_site(base + rva, code, ours) } {
             tracing::warn!(
                 "ray tracing: objects at the edge of the reflections come and go, title+{rva:#x}: {why}"
             );

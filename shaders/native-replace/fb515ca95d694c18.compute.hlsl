@@ -408,7 +408,7 @@ void comp_main()
                 bool _182428;
                 if (_492)
                 {
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                     sun_block_clear(uint2(_306, _307));
 #else
                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_296 >> 2u) * 4 + 0))), 999999u))[uint2(_306, _307)] = 0.0f.xxxx;
@@ -11300,13 +11300,13 @@ void comp_main()
                                     }
                                     float _54438 = asfloat((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u == _28325))))) ? asuint((((1069547520u | _54349) & 2147483647u) == 0u) ? asfloat(1069547520u & _54349) : max(1.5f, asfloat(_54349))) : _54349);
                                     float _54439 = 0.02083333395421504974365234375f * _54438;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     uint block_flags = ((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _54306) && _54341))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _54231))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (_54341 && (1.0f == _54306)))))) ? 32u : 0u)) | _54417;
 #else
                                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_296 >> 2u) * 4 + 0))), 999999u))[uint2(_306, _307)] = asfloat(((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _54306) && _54341))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _54231))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (_54341 && (1.0f == _54306)))))) ? 32u : 0u)) | _54417).xxxx;
 #endif
                                     float _54450 = asfloat(_54341 ? 0u : asuint((_54438 == 0.0f) ? 0.0f : _54439));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     sun_block_add(uint2(_306, _307), block_flags, _54306, _54439);
 #else
                                     heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_306, _307)] = float4(_54450, asfloat(_54341 ? 0u : 1065353216u), _54450, _54450);
@@ -22148,13 +22148,13 @@ void comp_main()
                                     }
                                     float _108246 = asfloat((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u == _81991))))) ? asuint((((1069547520u | _108158) & 2147483647u) == 0u) ? asfloat(1069547520u & _108158) : max(1.5f, asfloat(_108158))) : _108158);
                                     float _108247 = 0.02083333395421504974365234375f * _108246;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     uint block_flags = ((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _108116) && _108150))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _108045))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (_108150 && (1.0f == _108116)))))) ? 32u : 0u)) | _108225;
 #else
                                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_296 >> 2u) * 4 + 0))), 999999u))[uint2(_306, _307)] = asfloat(((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _108116) && _108150))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _108045))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (_108150 && (1.0f == _108116)))))) ? 32u : 0u)) | _108225).xxxx;
 #endif
                                     float _108257 = asfloat(_108150 ? 0u : asuint((_108246 == 0.0f) ? 0.0f : _108247));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     sun_block_add(uint2(_306, _307), block_flags, _108116, _108247);
 #else
                                     heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_306, _307)] = float4(_108257, asfloat(_108150 ? 0u : 1065353216u), _108257, _108257);
@@ -32540,13 +32540,13 @@ void comp_main()
                                 }
                                 float _161576 = asfloat((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u == _135709))))) ? asuint((((1069547520u | _161488) & 2147483647u) == 0u) ? asfloat(1069547520u & _161488) : max(1.5f, asfloat(_161488))) : _161488);
                                 float _161577 = 0.02083333395421504974365234375f * _161576;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                 uint block_flags = ((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _161451) && _161486))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _161378))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((1.0f == _161451) && _161486))))) ? 32u : 0u)) | _161555;
 #else
                                 heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_296 >> 2u) * 4 + 0))), 999999u))[uint2(_306, _307)] = asfloat(((((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((0.0f == _161451) && _161486))))) ? 128u : 0u) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : (0u != _161378))))) ? 2u : 0u)) | ((_316 ? false : (_318 ? false : (_320 ? false : (_321 ? false : ((1.0f == _161451) && _161486))))) ? 32u : 0u)) | _161555).xxxx;
 #endif
                                 float _161587 = asfloat(_161486 ? 0u : asuint((_161576 == 0.0f) ? 0.0f : _161577));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                 sun_block_add(uint2(_306, _307), block_flags, _161451, _161577);
 #else
                                 heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_306, _307)] = float4(_161587, asfloat(_161486 ? 0u : 1065353216u), _161587, _161587);
@@ -32584,7 +32584,7 @@ void comp_main()
 [numthreads(32, 1, 1)]
 void main(SPIRV_Cross_Input stage_input)
 {
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
     // Eight groups for each tile of 16x16: 2 beside each other in a row, and the group of the upper half takes the lower one with it.
     if (((stage_input.gl_WorkGroupID.x + asuint(_62_m0[1u]).w) & 2u) != 0u)
         return;

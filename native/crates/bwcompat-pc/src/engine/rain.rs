@@ -1,8 +1,8 @@
 //! Restore missing free-roam rain on build 1.0.2.1.
 //!
 //! Adapted from @kGierek's rebase (#2326, originally #1652) of Enlil's
-//! rain fix (GPL-3.0-or-later), based on KetcappDev's Larp Universal Rain Fix
-//! (MIT, <https://github.com/KetcappDev/Larp-Universal-Rain-Fix>).
+//! rain fix (GPL-3.0-or-later), based on KetcappDev's BwCompat Universal Rain Fix
+//! (MIT, <upstream>).
 //!
 //! Only the two records being blended can affect this update. Re-read both
 //! after every dynamic update, including the first one after a save load.
@@ -12,7 +12,7 @@
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use larp_game::hooks::{Weather, WeatherGlobals};
+use bwcompat_game::hooks::{Weather, WeatherGlobals};
 
 /// Executable BLAKE3 for the verified 1.0.2.1 layout.
 const IMAGE: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
@@ -746,7 +746,7 @@ fn supported(hash: &str) -> Option<Weather> {
     if hash != IMAGE {
         return None;
     }
-    larp_game::hooks::hooks(hash)?.weather
+    bwcompat_game::hooks::hooks(hash)?.weather
 }
 
 fn valid_image(base: usize, size: usize, w: &Weather) -> bool {
@@ -977,7 +977,7 @@ pub(super) fn install(base: usize, size: usize, weather_hooked: bool) {
         // SAFETY: exact build, mapped function bounds checked above. The
         // loader checks all displaced bytes before writing the detour.
         if let Err(e) = unsafe {
-            larp_loader::detour(
+            bwcompat_loader::detour(
                 base + f.rva,
                 f.entry,
                 f.rip_relative,
@@ -989,7 +989,7 @@ pub(super) fn install(base: usize, size: usize, weather_hooked: bool) {
             return;
         }
     }
-    let default_on = rain_fix_default(std::env::var("LARP_RAIN_FIX").ok().as_deref());
+    let default_on = rain_fix_default(std::env::var("BWCOMPAT_RAIN_FIX").ok().as_deref());
     let _ = SITE.set(Site {
         base,
         globals: w.globals,

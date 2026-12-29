@@ -18,7 +18,7 @@
 //!
 //! All else, and every answer that does not change, is the title's own.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hooks/node_lock.rs`).
+//! From Blackwall Compatibility (`apps/bwcompat/src/hooks/node_lock.rs`).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -228,7 +228,7 @@ fn report(done: Done, at: &str, step: Step, node: usize, network: usize, lock: u
         class = format_args!("{class:#x}"),
         network = network != 0,
         lock = format_args!("{lock:#x}"),
-        "hook: a motion task's step was {what} (LARP_NODE_LOCK_PAIR)"
+        "hook: a motion task's step was {what} (BWCOMPAT_NODE_LOCK_PAIR)"
     );
 }
 
@@ -317,8 +317,8 @@ pub(super) fn install(hash: &str, base: usize) {
     if !crate::title::BUILD.eq_ignore_ascii_case(hash) {
         return;
     }
-    if !super::vehfree::on(std::env::var("LARP_NODE_LOCK_PAIR").ok().as_deref(), true) {
-        tracing::info!("hook: motion task locks are the title's own (LARP_NODE_LOCK_PAIR=0)");
+    if !super::vehfree::on(std::env::var("BWCOMPAT_NODE_LOCK_PAIR").ok().as_deref(), true) {
+        tracing::info!("hook: motion task locks are the title's own (BWCOMPAT_NODE_LOCK_PAIR=0)");
         return;
     }
     // SAFETY: two functions of this exact image, mapped before the title runs.
@@ -339,13 +339,13 @@ pub(super) fn install(hash: &str, base: usize) {
     ] {
         // SAFETY: the loader checks the call's bytes; the hook takes what the
         // function it stands in for takes, and no title code runs yet.
-        if let Err(error) = unsafe { larp_loader::call_site(base + rva, &bytes, hook) } {
+        if let Err(error) = unsafe { bwcompat_loader::call_site(base + rva, &bytes, hook) } {
             tracing::warn!(rva = format_args!("{rva:#x}"), %error, "hook: motion task locks not paired");
             return;
         }
     }
     ON.store(true, Ordering::Release);
-    tracing::info!("hook: motion task locks paired (LARP_NODE_LOCK_PAIR)");
+    tracing::info!("hook: motion task locks paired (BWCOMPAT_NODE_LOCK_PAIR)");
 }
 
 #[cfg(test)]

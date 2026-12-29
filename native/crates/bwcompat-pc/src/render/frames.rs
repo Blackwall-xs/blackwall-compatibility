@@ -28,11 +28,11 @@ pub fn limit(most: Option<u32>) {
     }
 }
 
-/// `LARP_PC_MAP_FPS_FIX=0`: a frame rate that was raised stays at the old one until the engine asks again, and `LARP_FRAME_CAP` counts generated pictures
+/// `BWCOMPAT_PC_MAP_FPS_FIX=0`: a frame rate that was raised stays at the old one until the engine asks again, and `BWCOMPAT_FRAME_CAP` counts generated pictures
 /// where there are none (the map, the menus).
 pub(super) fn map_fix() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::pace::on("LARP_PC_MAP_FPS_FIX"))
+    *ON.get_or_init(|| super::pace::on("BWCOMPAT_PC_MAP_FPS_FIX"))
 }
 
 /// The limit the engine itself begins with.
@@ -42,7 +42,7 @@ const STALE_FOR: u64 = 8;
 
 /// The player's limit was another one a moment ago. The engine reads its settings just before it takes the new ones, asks for frames as long as the old
 /// ones said, and not again until something else makes it: from 30 to 60 the game, its map and its menus stayed at 30. (Blackwall Compatibility's
-/// `crates/larp-gpu/src/frame.rs` leaves such a request out too.)
+/// `crates/bwcompat-gpu/src/frame.rs` leaves such a request out too.)
 #[derive(Clone, Copy)]
 struct Changed {
     before: u32,
@@ -82,12 +82,12 @@ pub(crate) fn most() -> Option<u32> {
     [said, caps::shown(), caps::behind()].into_iter().flatten().min()
 }
 
-/// Limits from Blackwall Compatibility's `crates/larp-gpu/src/pacing.rs` (GPL-3.0-or-later). Both are off unless somebody asks.
+/// Limits from Blackwall Compatibility's `crates/bwcompat-gpu/src/pacing.rs` (GPL-3.0-or-later). Both are off unless somebody asks.
 mod caps {
     use super::*;
     use std::sync::OnceLock;
 
-    /// What `LARP_FRAME_CAP` asks for, of all pictures shown, the generated ones too.
+    /// What `BWCOMPAT_FRAME_CAP` asks for, of all pictures shown, the generated ones too.
     #[derive(Clone, Copy, Debug, PartialEq)]
     pub(super) enum Shown {
         /// So many thousandths a second.
@@ -124,9 +124,9 @@ mod caps {
         static ASKED: OnceLock<Option<Shown>> = OnceLock::new();
         static REFRESH: Mutex<Option<(Instant, Option<Duration>)>> = Mutex::new(None);
         let asked = (*ASKED.get_or_init(|| {
-            let said = std::env::var("LARP_FRAME_CAP").unwrap_or_default();
+            let said = std::env::var("BWCOMPAT_FRAME_CAP").unwrap_or_default();
             asks(&said).unwrap_or_else(|()| {
-                tracing::warn!("frame cap: LARP_FRAME_CAP={said:?} is not off, auto or a rate of 10 to 1000: there is none");
+                tracing::warn!("frame cap: BWCOMPAT_FRAME_CAP={said:?} is not off, auto or a rate of 10 to 1000: there is none");
                 None
             })
         }))?;
@@ -150,10 +150,10 @@ mod caps {
         if wanted > 0 && fix && !generates() { 0 } else { wanted }
     }
 
-    /// `LARP_UNFOCUSED_FPS`: so many while another program's window is in front.
+    /// `BWCOMPAT_UNFOCUSED_FPS`: so many while another program's window is in front.
     pub(super) fn behind() -> Option<u32> {
         static ASKED: OnceLock<Option<u32>> = OnceLock::new();
-        let asked = (*ASKED.get_or_init(|| std::env::var("LARP_UNFOCUSED_FPS").ok()?.trim().parse().ok().filter(|fps| (1..=1000).contains(fps))))?;
+        let asked = (*ASKED.get_or_init(|| std::env::var("BWCOMPAT_UNFOCUSED_FPS").ok()?.trim().parse().ok().filter(|fps| (1..=1000).contains(fps))))?;
         (!in_front()).then_some(asked)
     }
 
@@ -408,15 +408,15 @@ pub(super) fn shown() {
     }
 }
 
-/// `LARP_FRAME_TIMES=<file>`: how long each frame took goes there, in microseconds and in their order, a line for the frames of some seconds, behind the
-/// time of day in milliseconds. (For benchmarks, as in Blackwall Compatibility's `crates/larp-gpu/src/host.rs`.)
+/// `BWCOMPAT_FRAME_TIMES=<file>`: how long each frame took goes there, in microseconds and in their order, a line for the frames of some seconds, behind the
+/// time of day in milliseconds. (For benchmarks, as in Blackwall Compatibility's `crates/bwcompat-gpu/src/host.rs`.)
 fn times_out(frames: usize) {
     use std::io::Write;
     static TO: std::sync::OnceLock<Option<Mutex<std::fs::File>>> = std::sync::OnceLock::new();
     let to = TO.get_or_init(|| {
-        let path = std::env::var_os("LARP_FRAME_TIMES").filter(|p| !p.is_empty())?;
+        let path = std::env::var_os("BWCOMPAT_FRAME_TIMES").filter(|p| !p.is_empty())?;
         let file = std::fs::OpenOptions::new().create(true).append(true).open(&path);
-        file.inspect_err(|why| tracing::warn!("LARP_FRAME_TIMES: {} cannot be written: {why}", path.display())).ok().map(Mutex::new)
+        file.inspect_err(|why| tracing::warn!("BWCOMPAT_FRAME_TIMES: {} cannot be written: {why}", path.display())).ok().map(Mutex::new)
     });
     let Some(to) = to else { return };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |gone| gone.as_millis());

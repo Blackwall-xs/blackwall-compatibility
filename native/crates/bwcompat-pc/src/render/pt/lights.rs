@@ -1,5 +1,5 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
-//! Uncapped Phase 19 PC light stream (`LARP_PT_UNCAPPED_LIGHTS=1`), verified
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
+//! Uncapped Phase 19 PC light stream (`BWCOMPAT_PT_UNCAPPED_LIGHTS=1`), verified
 //! attenuation math, and Native GPU uploads (no 2048-light or 8/cell cap).
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};

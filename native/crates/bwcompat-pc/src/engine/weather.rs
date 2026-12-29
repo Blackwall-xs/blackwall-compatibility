@@ -1,38 +1,38 @@
 //! Dynamic weather progression and seasonal schedule fixes, installed before
-//! the title runs (`larp_game::hooks::Weather`).
+//! the title runs (`bwcompat_game::hooks::Weather`).
 //!
 //! Ported from the community fix by sov87
-//! (<https://github.com/sov87/larp-weather-fix>, commit 4a675df,
-//! GPL-3.0-or-later), whose own patch targets `larp-dilih` `rel/1.2.2`, with
+//! (<https://github.com/sov87/upstream>, commit 4a675df,
+//! GPL-3.0-or-later), whose own patch targets `bwcompat-dilih` `rel/1.2.2`, with
 //! the scripted-weather, mission/preset and weather-mutex follow-ups of
-//! larp-more-better v0.7.0 (GPL-3.0-or-later); the
+//! upstream v0.7.0 (GPL-3.0-or-later); the
 //! hooks here are rebased onto this tree's build table.
 //!
 //! All seasonal weather equivalences and cycle/subseason hashes are discovered
 //! at runtime from the title's own loaded in-memory `SetEntry` / `CycleEntry` /
 //! `DayPattern` tables — no title data tables or asset strings are embedded.
 //!
-//! On by default: the fixes are installed unless `LARP_WEATHER_FIX` is `0`,
+//! On by default: the fixes are installed unless `BWCOMPAT_WEATHER_FIX` is `0`,
 //! `off`, `false` or `no`, and only when this build has a weather hook table
-//! (`larp_game::hooks::Hooks::weather`). They are not installed, and no state
+//! (`bwcompat_game::hooks::Hooks::weather`). They are not installed, and no state
 //! of theirs is armed, otherwise.
 //!
 //! What a script leaves behind (a lock, an override, a blend that no longer
 //! moves) ends after some free roam, whatever type it holds, unless a script
-//! sets it again at once. `LARP_WEATHER_LOCK_LIMIT=0` keeps those outside the
+//! sets it again at once. `BWCOMPAT_WEATHER_LOCK_LIMIT=0` keeps those outside the
 //! seasons' schedules for ever, as up to 0.5.2. The log names each change of
 //! the weather and what made it, and tells what holds the weather when it
 //! stands still.
 //!
 //! Where one of these fixes gives the weather back to the schedule and the schedule has another
 //! weather by then, the sky fades there over [`FADE_SEC`] and does not change from one frame to the
-//! next. `LARP_WEATHER_SMOOTH=0` turns that off.
+//! next. `BWCOMPAT_WEATHER_SMOOTH=0` turns that off.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_game::hooks::{Function, Weather};
+use bwcompat_game::hooks::{Function, Weather};
 
 const MAX_WEATHER_TYPES: usize = 256;
 const MAX_SUBSEASONS: usize = 8;
@@ -78,7 +78,7 @@ fn at() -> &'static At {
     AT.get().expect("weather hooks installed before title runs")
 }
 
-// Original trampolines populated by `larp_loader::detour`.
+// Original trampolines populated by `bwcompat_loader::detour`.
 static ORIG_CLEAR_WEATHER_PERSIST: AtomicUsize = AtomicUsize::new(0);
 static ORIG_RESET_WEATHER_OVERRIDES: AtomicUsize = AtomicUsize::new(0);
 static ORIG_FIND_WEATHER_IN_SEASON: AtomicUsize = AtomicUsize::new(0);
@@ -683,7 +683,7 @@ const KINDS: [(u32, &str, bool); 23] = [
     (0xBB89_8D2D, "overcast", false),
     (0x19D4_F1D9, "dark overcast", false),
     // Two base types go by a name of their own: #6 (`dark_overcast`) and #16 (`am_overcast_light`);
-    // both names are from larp-more-better v0.8.0.
+    // both names are from upstream v0.8.0.
     (0x27C5_E0D7, "dark overcast", false),
     (0xCD48_9A71, "light overcast", false),
     (0x995C_7F44, "drizzle", false),
@@ -2037,7 +2037,7 @@ fn update_dynamic(t: &At, now: Instant) {
 // Installation
 // ---------------------------------------------------------------------------
 
-/// Whether `LARP_WEATHER_FIX` asks for the fixes: on by default (unset or
+/// Whether `BWCOMPAT_WEATHER_FIX` asks for the fixes: on by default (unset or
 /// empty), and off only for `0`, `off`, `false` or `no` (any case).
 fn parse_enabled(value: Option<&str>) -> bool {
     match value.map(str::trim) {
@@ -2046,11 +2046,11 @@ fn parse_enabled(value: Option<&str>) -> bool {
     }
 }
 
-/// Why the fixes stay out, if they do. The launcher sets `LARP_WEATHER_FIX=1` at every start, so the variable does not go before the
+/// Why the fixes stay out, if they do. The launcher sets `BWCOMPAT_WEATHER_FIX=1` at every start, so the variable does not go before the
 /// weather the player chose: with [`super::weathers`] there is no schedule to keep going.
 fn left_out(enabled: bool, in_turn: bool) -> Option<&'static str> {
     match (enabled, in_turn) {
-        (false, _) => Some("disabled (LARP_WEATHER_FIX=0)"),
+        (false, _) => Some("disabled (BWCOMPAT_WEATHER_FIX=0)"),
         (true, true) => Some("left out, the weather goes through all types by the player's setting"),
         (true, false) => None,
     }
@@ -2058,30 +2058,30 @@ fn left_out(enabled: bool, in_turn: bool) -> Option<&'static str> {
 
 fn env_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_enabled(std::env::var("LARP_WEATHER_FIX").ok().as_deref()))
+    *ON.get_or_init(|| parse_enabled(std::env::var("BWCOMPAT_WEATHER_FIX").ok().as_deref()))
 }
 
 /// Whether a hold on a type outside the seasons, an override and a blend end some time as well
-/// (`LARP_WEATHER_LOCK_LIMIT`).
+/// (`BWCOMPAT_WEATHER_LOCK_LIMIT`).
 fn lock_limits() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_enabled(std::env::var("LARP_WEATHER_LOCK_LIMIT").ok().as_deref()))
+    *ON.get_or_init(|| parse_enabled(std::env::var("BWCOMPAT_WEATHER_LOCK_LIMIT").ok().as_deref()))
 }
 
-/// Whether the weather fades where a fix gives it back to the schedule (`LARP_WEATHER_SMOOTH`).
+/// Whether the weather fades where a fix gives it back to the schedule (`BWCOMPAT_WEATHER_SMOOTH`).
 fn smooth() -> bool {
     #[cfg(test)]
     if tests::sim::ABRUPT.with(std::cell::Cell::get) {
         return false;
     }
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_enabled(std::env::var("LARP_WEATHER_SMOOTH").ok().as_deref()))
+    *ON.get_or_init(|| parse_enabled(std::env::var("BWCOMPAT_WEATHER_SMOOTH").ok().as_deref()))
 }
 
 /// Atomically places the 1 byte patch + 10 detours; if ANY site fails to patch
 /// or detour, rolls back every previously placed site and clears its original
 /// trampoline pointer so the title is never left half-patched (review fix on
-/// LarpCity PR #3715).
+/// upstream PR #3715).
 fn install_all_atomic<FPatch, FDetour, FRestore>(
     w: Weather,
     base: usize,
@@ -2121,24 +2121,24 @@ where
 unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
     let mut current = vec![0u8; orig.len()];
     // SAFETY: mapped code verified readable at `target`; reading current bytes
-    // lets `larp_loader::patch` restore `orig` through `VirtualProtect` + `FlushInstructionCache`.
+    // lets `bwcompat_loader::patch` restore `orig` through `VirtualProtect` + `FlushInstructionCache`.
     unsafe { core::ptr::copy_nonoverlapping(target as *const u8, current.as_mut_ptr(), orig.len()) };
     if current != orig {
-        if let Err(e) = unsafe { larp_loader::patch(target, &current, orig) } {
+        if let Err(e) = unsafe { bwcompat_loader::patch(target, &current, orig) } {
             tracing::error!("weather: rollback at {target:#x} failed: {e}");
         }
     }
 }
 
 /// Installs the dynamic weather and season fixes in the mapped image at `base`
-/// if this build has a weather hook table (`larp_game::hooks::Hooks::weather`).
+/// if this build has a weather hook table (`bwcompat_game::hooks::Hooks::weather`).
 /// Call before the title runs.
 pub(super) fn install(base: usize) {
     if let Some(why) = left_out(env_enabled(), super::weathers::in_turn()) {
         tracing::info!("weather: {why}");
         return;
     }
-    let Some(w) = larp_game::hooks::hooks(crate::title::BUILD).and_then(|h| h.weather) else {
+    let Some(w) = bwcompat_game::hooks::hooks(crate::title::BUILD).and_then(|h| h.weather) else {
         tracing::debug!("weather: no hook table for this build");
         return;
     };
@@ -2242,9 +2242,9 @@ pub(super) fn install(base: usize) {
         base,
         &detours,
         // SAFETY: all 11 sites were verified above before any title thread runs.
-        |addr, old, new| unsafe { larp_loader::patch(addr, old, new) }.map_err(|e| e.to_string()),
+        |addr, old, new| unsafe { bwcompat_loader::patch(addr, old, new) }.map_err(|e| e.to_string()),
         |addr, entry, rip_rel, hook, orig| {
-            unsafe { larp_loader::detour(addr, entry, rip_rel, hook, orig) }.map_err(|e| e.to_string())
+            unsafe { bwcompat_loader::detour(addr, entry, rip_rel, hook, orig) }.map_err(|e| e.to_string())
         },
         |addr, orig| unsafe { restore_code_bytes(addr, orig) },
     ) {
@@ -2310,7 +2310,7 @@ mod tests {
         };
 
         thread_local! {
-            /// `LARP_WEATHER_SMOOTH=0`.
+            /// `BWCOMPAT_WEATHER_SMOOTH=0`.
             pub(in super::super) static ABRUPT: Cell<bool> = const { Cell::new(false) };
             static BASE: Cell<usize> = const { Cell::new(0) };
             /// The condition of the story that holds.
@@ -2330,7 +2330,7 @@ mod tests {
         const SMOOTHEST: f32 = MAX_STEP + 0.01;
 
         fn title() -> At {
-            let w = larp_game::hooks::hooks(crate::title::BUILD).and_then(|h| h.weather).expect("weather hook table");
+            let w = bwcompat_game::hooks::hooks(crate::title::BUILD).and_then(|h| h.weather).expect("weather hook table");
             At { w, base: BASE.get() }
         }
 
@@ -2801,11 +2801,11 @@ mod tests {
                 sim
             }
 
-            fn read<T: Copy>(&self, rva: impl Fn(&larp_game::hooks::WeatherGlobals) -> usize) -> T {
+            fn read<T: Copy>(&self, rva: impl Fn(&bwcompat_game::hooks::WeatherGlobals) -> usize) -> T {
                 unsafe { get(self.at.g(rva(&self.at.w.globals))) }
             }
 
-            fn write<T>(&self, rva: impl Fn(&larp_game::hooks::WeatherGlobals) -> usize, value: T) {
+            fn write<T>(&self, rva: impl Fn(&bwcompat_game::hooks::WeatherGlobals) -> usize, value: T) {
                 unsafe { put(self.at.g(rva(&self.at.w.globals)), value) };
             }
 
@@ -2930,7 +2930,7 @@ mod tests {
             ABRUPT.set(true);
             rain(&mut sim);
             sim.run(2.0);
-            assert!(sim.worst > 0.9, "LARP_WEATHER_SMOOTH=0 is as it was: {}", sim.worst);
+            assert!(sim.worst > 0.9, "BWCOMPAT_WEATHER_SMOOTH=0 is as it was: {}", sim.worst);
         }
 
         #[test]
@@ -2992,7 +2992,7 @@ mod tests {
             ABRUPT.set(true);
             STORY.set(spring);
             sim.run(2.0);
-            assert!(sim.worst > 0.9, "LARP_WEATHER_SMOOTH=0 is as it was: {}", sim.worst);
+            assert!(sim.worst > 0.9, "BWCOMPAT_WEATHER_SMOOTH=0 is as it was: {}", sim.worst);
         }
 
         #[test]
@@ -3019,7 +3019,7 @@ mod tests {
         }
     }
 
-    /// `weather = varied` goes before the fixes, also with the `LARP_WEATHER_FIX=1` the launcher sets at every start.
+    /// `weather = varied` goes before the fixes, also with the `BWCOMPAT_WEATHER_FIX=1` the launcher sets at every start.
     #[test]
     fn the_weather_the_player_chose_goes_before_the_launchers_variable() {
         for variable in [None, Some(""), Some("1")] {
@@ -3027,7 +3027,7 @@ mod tests {
             assert_eq!(left_out(parse_enabled(variable), false), None, "{variable:?}");
         }
         for in_turn in [true, false] {
-            assert!(left_out(parse_enabled(Some("0")), in_turn).unwrap().contains("LARP_WEATHER_FIX=0"));
+            assert!(left_out(parse_enabled(Some("0")), in_turn).unwrap().contains("BWCOMPAT_WEATHER_FIX=0"));
         }
     }
 
@@ -3051,7 +3051,7 @@ mod tests {
     /// left unset.
     #[test]
     fn partial_detour_failure_rolls_back_all_sites_and_leaves_at_unset() {
-        let w = larp_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
+        let w = bwcompat_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
             .and_then(|h| h.weather)
             .expect("weather hook table");
         let origs: [AtomicUsize; 10] = std::array::from_fn(|_| AtomicUsize::new(0));

@@ -77,8 +77,8 @@ struct Out {
     HALF4 t6 : TEXCOORD6;
     HALF3 t7 : TEXCOORD7;
     HALF3 t8 : TEXCOORD8;
-#if defined(LARP_SUN_BLOCK) || defined(PACKED_HALVES)
-    // larp-pack defines LARP_SUN_BLOCK for every build. Its interface
+#if defined(BWCOMPAT_SUN_BLOCK) || defined(PACKED_HALVES)
+    // bwcompat-pack defines BWCOMPAT_SUN_BLOCK for every build. Its interface
     // check matches interpolation modes and allows registers to move.
     float3 t10 : TEXCOORD10;
     float t22 : TEXCOORD22;

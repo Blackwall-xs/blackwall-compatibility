@@ -1,4 +1,4 @@
-//! `LARP_RT_FAR_OBJECTS` (off by default; `1`: enabled): cars and people come into the ray-traced reflections from farther away.
+//! `BWCOMPAT_RT_FAR_OBJECTS` (off by default; `1`: enabled): cars and people come into the ray-traced reflections from farther away.
 //!
 //! The engine takes a moving object into the ray-traced scene once its radius fills an angle from the camera, and all of it at once: its reflection
 //! was not there, and in the next frame it is. The angle goes by the quality of the ray-tracing structures: 2 degrees at Low, 1.5
@@ -79,7 +79,7 @@ unsafe extern "system" fn fill(tier: u32) {
 /// # Safety
 /// The program of this build is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn install(hash: &str, base: usize) {
-    if hash != image::BUILD || !larp_core::switch::on("LARP_RT_FAR_OBJECTS") {
+    if hash != image::BUILD || !bwcompat_core::switch::on("BWCOMPAT_RT_FAR_OBJECTS") {
         return;
     }
     if let Some((rva, _)) = GUARDS
@@ -93,7 +93,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
     }
     BASE.store(base, Release);
     // SAFETY: by contract; a tail jump, and `fill` takes what the function it named takes.
-    match unsafe { larp_loader::jmp_site(base + JUMP, &JUMP_CODE, fill as *const () as usize) } {
+    match unsafe { bwcompat_loader::jmp_site(base + JUMP, &JUMP_CODE, fill as *const () as usize) } {
         Ok(()) => tracing::info!(
             "ray tracing: moving objects are taken in from {ANGLE} degree on, at every quality"
         ),

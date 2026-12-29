@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 
 /// The first 16 hex digits of build 1.0.2.1's BLAKE3 hash.
 pub(crate) const BUILD_1_0_2_1: &str = "b99f876b74d4a77f";
@@ -183,7 +183,7 @@ pub(crate) fn image_size(base: usize) -> usize {
 /// The update came back with no call of it pending: where it was called from is lost.
 fn return_lost() -> ! {
     let thread = std::thread::current().name().unwrap_or("?").to_owned();
-    larp_loader::log_crash(&format!("the script update hook returned on thread {thread} with no call of it pending (its return address is lost); ending"));
+    bwcompat_loader::log_crash(&format!("the script update hook returned on thread {thread} with no call of it pending (its return address is lost); ending"));
     std::process::abort();
 }
 

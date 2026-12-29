@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, RwLock, Weak};
 use std::time::{Duration, Instant};
 
-use larp_formats::texture::Layout;
+use bwcompat_formats::texture::Layout;
 use windows::Win32::Graphics::Direct3D12::{ID3D12Device, ID3D12Resource};
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
 use windows::Win32::System::Threading::GetCurrentProcess;
@@ -39,19 +39,19 @@ pub(crate) use super::handles::is_handle;
 /// Single rollback for streaming changes, independent of the existing per-feature switches.
 pub(super) fn stream_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_STREAM_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_STREAM_OPT"))
 }
 
 /// Rollback for the work taken out of the locks that frames, storage and upload threads share.
 pub(super) fn files_opt2() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_FILES_OPT2"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_FILES_OPT2"))
 }
 
 /// Rollback for read coverage, mip scheduling and title-owned texture work.
 fn files_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_FILES_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_FILES_OPT"))
 }
 
 /// Frames after which no list reads a slot any more that belonged to a handle the engine gave up.
@@ -60,7 +60,7 @@ const FRAMES: u64 = 6;
 const RESERVE: u64 = 1 << 30;
 /// Maximum reserve left for driver, RT, FG and desktop when trimming unused textures.
 const KEPT_RESERVE_MAX: u64 = 2 << 30;
-/// Default caps on unused textures kept for reuse (`LARP_KEPT_MIPS_MB` overrides).
+/// Default caps on unused textures kept for reuse (`BWCOMPAT_KEPT_MIPS_MB` overrides).
 const KEPT_CAP_SMALL: u64 = 384 << 20;
 const KEPT_CAP_GUARDED: u64 = 256 << 20;
 const KEPT_CAP_TRIM: u64 = 320 << 20;
@@ -144,7 +144,7 @@ fn under_pressure(most: u64, budget: Option<(u64, u64)>, pressure: Pressure, ena
 
 fn kept_asked() -> Option<&'static str> {
     static ASKED: OnceLock<Option<String>> = OnceLock::new();
-    ASKED.get_or_init(|| std::env::var("LARP_KEPT_MIPS_MB").ok()).as_deref()
+    ASKED.get_or_init(|| std::env::var("BWCOMPAT_KEPT_MIPS_MB").ok()).as_deref()
 }
 /// Bytes of loaded textures that wait for a thread to lay them out. (Past it whoever brings one does it himself.)
 const STAGED: usize = 256 << 20;
@@ -164,10 +164,10 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Tests: the card is through with a texture so long after its first bytes at the soonest (`LARP_PC_RENDER_LATE_FILES`, milliseconds).
+/// Tests: the card is through with a texture so long after its first bytes at the soonest (`BWCOMPAT_PC_RENDER_LATE_FILES`, milliseconds).
 fn late_files() -> Duration {
     static LATE: OnceLock<Duration> = OnceLock::new();
-    *LATE.get_or_init(|| Duration::from_millis(std::env::var("LARP_PC_RENDER_LATE_FILES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)))
+    *LATE.get_or_init(|| Duration::from_millis(std::env::var("BWCOMPAT_PC_RENDER_LATE_FILES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)))
 }
 
 /// A texture of the files as a view shows it.
@@ -947,7 +947,7 @@ fn with_copy<R>(address: u64, bytes: usize, look: impl FnOnce(Option<(u64, &[u8]
     })
 }
 
-/// Whether the threads that lay loaded textures out go before the engine's workers (`LARP_PC_TEX_THREADS_FIRST=0`: they do not).
+/// Whether the threads that lay loaded textures out go before the engine's workers (`BWCOMPAT_PC_TEX_THREADS_FIRST=0`: they do not).
 fn loads_go_first(asked: Option<&str>) -> bool {
     !asked.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
@@ -1588,7 +1588,7 @@ impl Files {
 
     /// Lays loaded textures and those in the title's memory out, and looks after the latter, until the process ends.
     pub(crate) fn work_loads(&self) {
-        if loads_go_first(std::env::var("LARP_PC_TEX_THREADS_FIRST").ok().as_deref()) {
+        if loads_go_first(std::env::var("BWCOMPAT_PC_TEX_THREADS_FIRST").ok().as_deref()) {
             crate::engine::placement::waited_for();
         }
         loop {

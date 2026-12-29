@@ -4,9 +4,9 @@
 //! 83a740dc, README (nominal vertical FOV and lens scaling), and
 //! erfet/VI-FirstPerson, 03f6642e, src/main.cpp (final frame vs feedback).
 //! The director selection and stack call site below come from the local build.
-//! See also larpcity/larp#490 for the horizontal 16:9 convention.
+//! See also upstream#490 for the horizontal 16:9 convention.
 
-use larp_loader::callhook::{self, Regs};
+use bwcompat_loader::callhook::{self, Regs};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
@@ -35,7 +35,7 @@ pub fn set(angle: Option<f32>) {
 
 fn trace_lens() -> bool {
     static TRACE: OnceLock<bool> = OnceLock::new();
-    *TRACE.get_or_init(|| std::env::var("LARP_TRACE_FOV").as_deref() == Ok("1"))
+    *TRACE.get_or_init(|| std::env::var("BWCOMPAT_TRACE_FOV").as_deref() == Ok("1"))
 }
 
 /// The reference is approximate. Apply a constant magnification change to

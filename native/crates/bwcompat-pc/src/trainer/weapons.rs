@@ -234,7 +234,7 @@ mod tests {
                 assert!(CLASSES.iter().any(|c| c.weapons.iter().any(|w| w.1 == *id)), "{} gives {id:#x}, not in the list", l.key);
             }
             let key = format!("trainer.loadouts.{}", l.key);
-            assert!(larp_core::i18n::lookup(&key).is_some(), "{key} has no text");
+            assert!(bwcompat_core::i18n::lookup(&key).is_some(), "{key} has no text");
         }
     }
 }

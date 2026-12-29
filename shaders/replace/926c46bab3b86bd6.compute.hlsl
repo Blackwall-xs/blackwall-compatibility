@@ -981,7 +981,7 @@ Setup setup(uint lx, uint ly, uint3 gid, float2 uv, float2 wh, float2 invSize)
     k.fadeOn = !fc8 || asuint(shadowMode.x) != 0u;
     k.threeCascades = fc8 ? s36 == 3.0f : casc == 3;
     k.f778 = k.s778 > 0.0f;                                       // 0x1380
-    // Adapted from larp-more-better (GPL-3.0-or-later), #90. Adjacent groups
+    // Adapted from upstream (GPL-3.0-or-later), #90. Adjacent groups
     // round the same boundary, independent of which pixel wins the depth vote.
     precise float2 groupUV = invSize * 8.0f;
     precise float2 begin = saturate(float2(gid.xy) * groupUV) * c1d0 + 0.5f;

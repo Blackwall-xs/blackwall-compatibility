@@ -4,7 +4,7 @@
 //! 2 from right before that choice; when it goes off, the engine has the mode back that was there.
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 const THROUGH_THE_EYES: u32 = 2;
 

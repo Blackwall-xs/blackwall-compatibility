@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Title-facing entry points. Requests are committed only by Native's reset callback.
 use super::{ProfileMode, config, gpu, lights, scene, switches};
 use crate::render::{card, hooks, rr, upscaler};
@@ -128,7 +128,7 @@ pub fn publish() {
         return;
     }
     let mut q = request();
-    if let Ok(raw) = std::env::var("LARP_STANDALONE_RTAO") {
+    if let Ok(raw) = std::env::var("BWCOMPAT_STANDALONE_RTAO") {
         q.ao = config::boot_rtao(Some(&raw));
     }
     if let Some(mode) = config::boot_override() {

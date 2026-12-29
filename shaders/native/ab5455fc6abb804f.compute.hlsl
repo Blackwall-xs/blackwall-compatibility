@@ -11,7 +11,7 @@
 // So the two bodies meet at one more group barrier.
 //
 // The edge is averaged over two or four angles a frame, not one (edge_pair, edge_pair_tinted), against flicker.
-// LARP_STEADY_SHADOW_EDGES=0 runs the translation, the title's own edge, in its place.
+// BWCOMPAT_STEADY_SHADOW_EDGES=0 runs the translation, the title's own edge, in its place.
 //
 // Interface, the translation's own promotions: user data b0 space0; constant views b128..b133 and raw views t128..t131 space1;
 // the other views as tables of one in space2; the constant views of table 1 at +0xc0 and +0xe0 through t252 and the view heap

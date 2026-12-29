@@ -9,7 +9,7 @@
 //   (Other(267), `.srvs` `shift 18`). Dword 9 (slot 1 table) is listed, not read.
 //   Every read other than dword 17 adds dword 17 to its row: NVIDIA returns stale root
 //   constants read at a row the code names in pixel programs of mesh pipelines
-//   (`larp_shader::emit::USER_ZERO`).
+//   (`bwcompat_shader::emit::USER_ZERO`).
 // - b128 space1 = slot 2 entry 0 (material constants), b129 space1 = slot 1 entry 10 (`.cbvs`).
 // - t128..t131 space1 root SRVs (`.srvs`): t128 = slot 0 entry 55 (frame constants: 0x5e8 fade,
 //   0x5f0 frame index, 0x620 spec-AA bias), t129 = slot 0 entry 50 (0xc alpha cutoff, 0x274 alpha

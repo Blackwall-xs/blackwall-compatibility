@@ -1,4 +1,4 @@
-//! What the card was at when it stopped, for every player's log and not only where somebody asked for it before (`LARP_D3D12_DRED`, [`super::crash`]).
+//! What the card was at when it stopped, for every player's log and not only where somebody asked for it before (`BWCOMPAT_D3D12_DRED`, [`super::crash`]).
 //!
 //! Cards that hang do it once in hours, and the end of the log said no more than that nothing came back. So in front of each piece of work the list has
 //! the card write how many there were into memory that stays when the device goes, and what the pieces were is kept here. A piece is one program of
@@ -216,9 +216,9 @@ impl Trail {
 
 static TRAIL: OnceLock<Trail> = OnceLock::new();
 
-/// Before the first list. `LARP_PC_RENDER_TRAIL=0`: there is none.
+/// Before the first list. `BWCOMPAT_PC_RENDER_TRAIL=0`: there is none.
 pub(super) fn start(device: &ID3D12Device) {
-    if std::env::var("LARP_PC_RENDER_TRAIL").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")) {
+    if std::env::var("BWCOMPAT_PC_RENDER_TRAIL").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")) {
         return;
     }
     match Trail::new(device) {

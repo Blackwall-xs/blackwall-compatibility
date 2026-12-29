@@ -1,6 +1,6 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Full-bindless PT hit core scene pinning, slot residency/kind validation,
-//! CPU/GPU hit-record parity helpers, and opt-in debug hit-probe (`LARP_PT_HIT_PROBE=1`).
+//! CPU/GPU hit-record parity helpers, and opt-in debug hit-probe (`BWCOMPAT_PT_HIT_PROBE=1`).
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
@@ -37,17 +37,17 @@ pub const PT_SCENE_FLAG_IC_BOUND: u32 = 32;
 pub const PT_SCENE_FLAG_SKY_FALLBACK: u32 = 64;
 pub const PT_SCENE_FLAG_SUN_AIR_BOUND: u32 = 128;
 
-/// Opt-in flag (`LARP_PT_HIT_PROBE=1`). Default OFF (zero overhead when off).
+/// Opt-in flag (`BWCOMPAT_PT_HIT_PROBE=1`). Default OFF (zero overhead when off).
 pub fn hit_probe_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_PT_HIT_PROBE").as_deref() == Some(std::ffi::OsStr::new("1")))
+    *ON.get_or_init(|| std::env::var_os("BWCOMPAT_PT_HIT_PROBE").as_deref() == Some(std::ffi::OsStr::new("1")))
 }
 
-/// Optional probe mode (`LARP_PT_HIT_PROBE_MODE=0..4`: albedo, normal, uv, bin, mirror).
+/// Optional probe mode (`BWCOMPAT_PT_HIT_PROBE_MODE=0..4`: albedo, normal, uv, bin, mirror).
 pub fn hit_probe_mode() -> u32 {
     static MODE: OnceLock<u32> = OnceLock::new();
     *MODE.get_or_init(|| {
-        std::env::var("LARP_PT_HIT_PROBE_MODE")
+        std::env::var("BWCOMPAT_PT_HIT_PROBE_MODE")
             .ok()
             .and_then(|v| v.trim().parse::<u32>().ok())
             .filter(|&m| m <= 4)
@@ -459,7 +459,7 @@ pub fn decode_uv0_header(vb_bytes: &[u8], vb_bias: usize, vb_len: usize, vertex:
     ])
 }
 
-/// Logs hit-probe summary counters at exit when `LARP_PT_HIT_PROBE=1` was active.
+/// Logs hit-probe summary counters at exit when `BWCOMPAT_PT_HIT_PROBE=1` was active.
 pub fn report_hit_probe_exit() {
     let dispatches = HIT_PROBE_DISPATCHES.load(Relaxed);
     let updates = HIT_SCENE_UPDATES.load(Relaxed);

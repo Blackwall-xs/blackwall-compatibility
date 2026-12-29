@@ -2,10 +2,10 @@
 //!
 //! The textures in the game's files, and those its processor writes or reads, lie in the order they were made in: in small tiles of tiles. The
 //! engine asks a library for that order: which one a texture should have, how large it is then, where each of its levels begins. That is
-//! arithmetic about its data, which [`larp_formats::texture`] does; here it is answered in the form the engine reads.
+//! arithmetic about its data, which [`bwcompat_formats::texture`] does; here it is answered in the form the engine reads.
 use std::sync::atomic::{AtomicU32, Ordering::*};
 
-use larp_formats::texture::{Dimension, Layout, Swizzle, Texture, TextureDesc};
+use bwcompat_formats::texture::{Dimension, Layout, Swizzle, Texture, TextureDesc};
 use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG, E_NOTIMPL, S_OK};
 use windows::core::HRESULT;
 
@@ -295,7 +295,7 @@ extern "system" fn texel(this: &Computed, plane: u32, level: u32, x: u64, y: u32
         // SAFETY: the engine's place for which bit of the byte it is.
         unsafe { bit.write(0) };
     }
-    let at = |plane: &larp_formats::texture::Plane| Some(plane.offset + plane.layout.offset(level, u32::try_from(x).ok()?, y, z).ok()?);
+    let at = |plane: &bwcompat_formats::texture::Plane| Some(plane.offset + plane.layout.offset(level, u32::try_from(x).ok()?, y, z).ok()?);
     this.texture.planes.get(plane as usize).and_then(at).unwrap_or_else(|| {
         tracing::warn!(level, x, y, z, "the engine asks for a texel outside its texture");
         0

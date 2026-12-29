@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Opt-in GPU timestamps. A sample is mapped only after all lists through its
 //! recording time have completed. Ticks are kept in the recording queue's units.
 use super::reservoir::{allocate_buffer, buffer_desc};
@@ -15,7 +15,7 @@ pub(super) struct Timestamp {
 }
 impl Timestamp {
     pub(super) fn new(device: &ID3D12Device, site: usize) -> Result<Option<Self>, String> {
-        if !super::config::opted_in(std::env::var_os("LARP_PT_TIMESTAMPS").as_deref()) {
+        if !super::config::opted_in(std::env::var_os("BWCOMPAT_PT_TIMESTAMPS").as_deref()) {
             return Ok(None);
         }
         let mut heap = None;

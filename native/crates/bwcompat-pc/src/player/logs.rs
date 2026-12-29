@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn logs_and_settings_go_into_a_new_zip_without_the_name() {
-        let at = std::env::temp_dir().join(format!("larp-logs-{}", std::process::id()));
+        let at = std::env::temp_dir().join(format!("bwcompat-logs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&at);
         fs::create_dir_all(at.join("logs")).unwrap();
         fs::write(at.join("logs/play.log"), r"in C:\Users\Alice\x").unwrap();

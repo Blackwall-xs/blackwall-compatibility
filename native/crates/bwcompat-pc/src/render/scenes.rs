@@ -18,10 +18,10 @@ pub(super) const MARK: u32 = 0x80;
 /// Frames for which a structure that was given back is still shown: one less than its memory stays.
 const SHOWN: u64 = super::field::FRAMES - 1;
 
-/// `LARP_PC_HEAP_STRUCTURES=0`: such slots show nothing.
+/// `BWCOMPAT_PC_HEAP_STRUCTURES=0`: such slots show nothing.
 pub(super) fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_HEAP_STRUCTURES"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_HEAP_STRUCTURES"))
 }
 
 /// What becomes of a structure of instances at an address.

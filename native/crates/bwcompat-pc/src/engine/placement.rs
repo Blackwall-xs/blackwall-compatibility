@@ -6,7 +6,7 @@
 //! twelve processors each (7900X, 7900X3D), the renderer's own threads go to the others too, as in Blackwall Compatibility. Where nothing is bound, the threads had
 //! better stay off slow cores that are away from the large cache (Intel's Core Ultra).
 //!
-//! - `LARP_CORES`, on what Blackwall Compatibility's names stand for here:
+//! - `BWCOMPAT_CORES`, on what Blackwall Compatibility's names stand for here:
 //!   - `auto` or `ccd`: the above. Smaller cache groups (e.g. four cores on Zen 2) stay together. `fast`: the same without the second half of an AMD, which stays idle.
 //!   - `split` (AMD with two halves): the engine's threads on one half, even one of twelve processors, and the renderer's own, with the work that can wait,
 //!     on the other.
@@ -14,19 +14,19 @@
 //!   - `primary`: one processor of each core.
 //!   - `title`: each of the console's fourteen processors is a core here, and threads go where the engine puts them. (Not with fewer than fourteen cores.)
 //!   - `free`: nothing is bound.
-//! - `LARP_AUDIO_CORES`: the threads that decode the sound are where the renderer's are (`fast`), there but on one processor of each core (`primary`), or
+//! - `BWCOMPAT_AUDIO_CORES`: the threads that decode the sound are where the renderer's are (`fast`), there but on one processor of each core (`primary`), or
 //!   anywhere (`all`).
-//! - `LARP_BG_ECORES`: `0` leaves the work nobody waits for anywhere, `1` moves it even with `LARP_CORES=free`.
-//! - `LARP_JOB_CORES=all`: the engine's workers may use the slower ones too.
-//! - `LARP_PC_PLACEMENT_OPT` (Intel hybrid with SMT, auto mode): prefer the recording pool for main and queue threads where the game is unbound.
+//! - `BWCOMPAT_BG_ECORES`: `0` leaves the work nobody waits for anywhere, `1` moves it even with `BWCOMPAT_CORES=free`.
+//! - `BWCOMPAT_JOB_CORES=all`: the engine's workers may use the slower ones too.
+//! - `BWCOMPAT_PC_PLACEMENT_OPT` (Intel hybrid with SMT, auto mode): prefer the recording pool for main and queue threads where the game is unbound.
 //!   `0` restores the old placement. `1` also experiments with distinct ideal processors for draw and recording threads.
-//! - `LARP_DISABLE_ECOQOS=0`: the threads do not each ask for full speed (the program as a whole does, `system::threads`).
-//! - `LARP_TITLE_PRIORITY_MAX`: how high a thread may stand (`off`: as high as it likes); 1 where there are twelve processors or fewer.
+//! - `BWCOMPAT_DISABLE_ECOQOS=0`: the threads do not each ask for full speed (the program as a whole does, `system::threads`).
+//! - `BWCOMPAT_TITLE_PRIORITY_MAX`: how high a thread may stand (`off`: as high as it likes); 1 where there are twelve processors or fewer.
 //!
 //! The engine gives its workers more than its threads that draw, which on the console have processors of their own. Here workers push them aside in the
-//! middle of a list. So those that draw stand highest, and the workers as everybody else. (`LARP_RECORD_SIDE=0`, "Render thread priority boost".)
+//! middle of a list. So those that draw stand highest, and the workers as everybody else. (`BWCOMPAT_RECORD_SIDE=0`, "Render thread priority boost".)
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/modules/placement.rs`, after larp-more-better and MiniXS, GPL-3.0-or-later).
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/modules/placement.rs`, after upstream and MiniXS, GPL-3.0-or-later).
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -41,7 +41,7 @@ use windows_sys::Win32::System::Threading::*;
 /// Processors the console gives the game.
 const CONSOLE_PROCESSORS: u32 = 14;
 
-/// What `LARP_CORES` asks for.
+/// What `BWCOMPAT_CORES` asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     Auto,
@@ -122,7 +122,7 @@ fn select(cores: &[(u8, u64)], caches: &[(u64, u64)], allowed: u64, mode: Mode) 
     let enough = |mask: u64| mask.count_ones() >= CONSOLE_PROCESSORS;
     let one = over.iter().map(|c| c.1 & fast).find(|&mask| enough(mask & allowed));
     // A 3700X reports two four-core L3 groups. Splitting those leaves just eight logical processors for the engine's fourteen.
-    // Keep automatic splits for the twelve-processor groups of a 7900X and 7900X3D. LARP_CORES=split still forces the old choice.
+    // Keep automatic splits for the twelve-processor groups of a 7900X and 7900X3D. BWCOMPAT_CORES=split still forces the old choice.
     let halved = mode == Mode::Split || mode == Mode::Auto && one.is_none() && over.first().is_some_and(|c| (c.1 & fast & allowed).count_ones() >= 12);
     let whole = match over.first() {
         Some(first) if halved && one.is_none() && (fast & allowed & !first.1).count_ones() >= 8 && known & !fast == 0 => first.1 & fast,
@@ -195,7 +195,7 @@ fn cores_for_each(cores: &[(u8, u64)]) -> Option<[u64; CONSOLE_PROCESSORS as usi
     fast.first_chunk().copied()
 }
 
-/// Where a thread goes that the engine puts on these of the console's processors (`LARP_CORES=title`). `None`: nowhere in particular.
+/// Where a thread goes that the engine puts on these of the console's processors (`BWCOMPAT_CORES=title`). `None`: nowhere in particular.
 pub(crate) fn of_the_console(wish: usize) -> Option<usize> {
     static CORES: OnceLock<Option<[u64; CONSOLE_PROCESSORS as usize]>> = OnceLock::new();
     let cores = CORES.get_or_init(|| {
@@ -205,7 +205,7 @@ pub(crate) fn of_the_console(wish: usize) -> Option<usize> {
         let cores = cores_for_each(&topology().0);
         match &cores {
             Some(c) => tracing::info!("threads: the console's processors are these: {}", c.iter().map(|&c| listed(Some(c as usize))).collect::<Vec<_>>().join(", ")),
-            None => tracing::warn!("threads: LARP_CORES=title needs {CONSOLE_PROCESSORS} cores of the faster kind; the threads run anywhere"),
+            None => tracing::warn!("threads: BWCOMPAT_CORES=title needs {CONSOLE_PROCESSORS} cores of the faster kind; the threads run anywhere"),
         }
         cores
     });
@@ -262,7 +262,7 @@ fn off(asked: Option<&str>) -> bool {
     asked.is_some_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.trim().eq_ignore_ascii_case(o)))
 }
 
-/// What `LARP_BG_ECORES` leaves of it.
+/// What `BWCOMPAT_BG_ECORES` leaves of it.
 fn wanted(mut found: Placement, mode: Mode, behind: Option<&str>) -> Placement {
     if off(behind) || mode == Mode::Free && behind.map(str::trim) != Some("1") {
         found.behind = None;
@@ -273,9 +273,9 @@ fn wanted(mut found: Placement, mode: Mode, behind: Option<&str>) -> Placement {
 fn asked() -> Mode {
     static ASKED: OnceLock<Mode> = OnceLock::new();
     *ASKED.get_or_init(|| {
-        let asked = std::env::var("LARP_CORES").ok();
+        let asked = std::env::var("BWCOMPAT_CORES").ok();
         mode(asked.as_deref(), &maker()).unwrap_or_else(|| {
-            tracing::warn!("threads: LARP_CORES={} is none of auto, ccd, split, fast, no-lpe, primary, title and free; fast it is", asked.unwrap_or_default());
+            tracing::warn!("threads: BWCOMPAT_CORES={} is none of auto, ccd, split, fast, no-lpe, primary, title and free; fast it is", asked.unwrap_or_default());
             Mode::Fast
         })
     })
@@ -296,8 +296,8 @@ fn placement() -> Placement {
             return Placement::default();
         }
         let (cores, caches) = topology();
-        let at = wanted(select(&cores, &caches, allowed as u64, mode), mode, std::env::var("LARP_BG_ECORES").ok().as_deref());
-        let chosen = frame_placement(at, &cores, mode, &maker(), std::env::var("LARP_PC_PLACEMENT_OPT").ok().as_deref());
+        let at = wanted(select(&cores, &caches, allowed as u64, mode), mode, std::env::var("BWCOMPAT_BG_ECORES").ok().as_deref());
+        let chosen = frame_placement(at, &cores, mode, &maker(), std::env::var("BWCOMPAT_PC_PLACEMENT_OPT").ok().as_deref());
         tracing::info!(
             ?mode,
             game = listed(chosen.bound.or(chosen.better)),
@@ -363,7 +363,7 @@ fn prefer(thread: HANDLE, mask: usize) {
 /// The thread is never slowed down to save power, whatever Windows takes its window for.
 fn full_speed(thread: HANDLE) {
     static ON: OnceLock<bool> = OnceLock::new();
-    if !*ON.get_or_init(|| !std::env::var("LARP_DISABLE_ECOQOS").is_ok_and(|v| off(Some(&v)) || v.trim().eq_ignore_ascii_case("allow"))) {
+    if !*ON.get_or_init(|| !std::env::var("BWCOMPAT_DISABLE_ECOQOS").is_ok_and(|v| off(Some(&v)) || v.trim().eq_ignore_ascii_case("allow"))) {
         return;
     }
     let state = THREAD_POWER_THROTTLING_STATE {
@@ -501,12 +501,12 @@ pub(crate) fn rank(what: Option<usize>, wish: i32) -> i32 {
     }
 }
 
-/// The slower processors too for a worker of the engine's (`LARP_JOB_CORES=all`), which is known by what it wishes for.
+/// The slower processors too for a worker of the engine's (`BWCOMPAT_JOB_CORES=all`), which is known by what it wishes for.
 pub(crate) fn widen(thread: HANDLE, what: Option<usize>, wish: i32) {
     static MASK: OnceLock<Option<usize>> = OnceLock::new();
     if what == Some(WORKS)
         && wish == THREAD_PRIORITY_HIGHEST
-        && let Some(mask) = *MASK.get_or_init(|| wider(placement(), std::env::var("LARP_JOB_CORES").ok().as_deref()))
+        && let Some(mask) = *MASK.get_or_init(|| wider(placement(), std::env::var("BWCOMPAT_JOB_CORES").ok().as_deref()))
     {
         hold(thread, mask);
     }
@@ -533,7 +533,7 @@ pub(crate) fn shared_behind() -> bool {
 pub(crate) fn at_most(wish: i32) -> i32 {
     static MOST: OnceLock<Option<i32>> = OnceLock::new();
     let most = *MOST.get_or_init(|| {
-        most(std::env::var("LARP_TITLE_PRIORITY_MAX").ok().as_deref(), frame_threads())
+        most(std::env::var("BWCOMPAT_TITLE_PRIORITY_MAX").ok().as_deref(), frame_threads())
     });
     if wish >= THREAD_PRIORITY_TIME_CRITICAL { wish } else { most.map_or(wish, |most| wish.min(most)) }
 }
@@ -859,7 +859,7 @@ mod tests {
         .unwrap();
     }
 
-    /// CPU-only scheduling probes. Run each in a fresh process with LARP_PC_PLACEMENT_OPT=0 and 1.
+    /// CPU-only scheduling probes. Run each in a fresh process with BWCOMPAT_PC_PLACEMENT_OPT=0 and 1.
     /// Timing is diagnostic only, never a CI threshold.
     #[test]
     #[ignore]
@@ -890,7 +890,7 @@ mod tests {
         }
         let at = select(&subset, &caches, mask, Mode::Auto);
         assert_eq!(at.recording.map(usize::count_ones), Some(12));
-        let at = frame_placement(at, &subset, Mode::Auto, &maker(), std::env::var("LARP_PC_PLACEMENT_OPT").ok().as_deref());
+        let at = frame_placement(at, &subset, Mode::Auto, &maker(), std::env::var("BWCOMPAT_PC_PLACEMENT_OPT").ok().as_deref());
         recording_waves::<8>(at, mask as usize);
     }
 

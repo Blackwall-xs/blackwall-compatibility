@@ -18,11 +18,11 @@ const SIGNED: u32 = 1 << 30;
 /// Only one that is read: here another buffer may lie behind it, and what a program writes there is lost to that one.
 const SLACK: u64 = 4096;
 
-/// `LARP_PC_COMMANDS_OPT=0`: the families of formats are looked for in their list, a program's registers and the ranges of copies are compared each
+/// `BWCOMPAT_PC_COMMANDS_OPT=0`: the families of formats are looked for in their list, a program's registers and the ranges of copies are compared each
 /// with each, as before. The answers are the same.
 pub(super) fn optimized() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_COMMANDS_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_COMMANDS_OPT"))
 }
 
 /// [`SLACK`] in texels of a view.

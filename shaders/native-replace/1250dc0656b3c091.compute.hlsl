@@ -286,7 +286,7 @@ void comp_main()
 {
     uint4 _85 = asuint(_62_m0[1u]);
     uint _87 = gl_WorkGroupID.x + _85.w;
-#ifdef LARP_PC_SHADOW_TILE
+#ifdef BWCOMPAT_PC_SHADOW_TILE
     // SV_GroupIndex is in [0,31] for this one-wave group.
     uint _96 = WaveGetLaneIndex();
 #else
@@ -303,7 +303,7 @@ void comp_main()
     uint _140 = _136.w;
     uint4 _143 = asuint(_62_m0[3u]);
     uint _144 = _143.x;
-#ifdef LARP_PC_SHADOW_TILE
+#ifdef BWCOMPAT_PC_SHADOW_TILE
     // As in fb515ca9, let only the first active lane fetch the packed
     // tile. Broadcast the one word before splitting its two bytes and flags.
     uint tile = 0u;
@@ -324,7 +324,7 @@ void comp_main()
         uint _209 = (asuint(asfloat(heap_ByteAddressBuffer(_163).Load<uint>((min((_158 ? (_156 << 4u) : 0u), 2147483584u) >> 2u) * 4 + 0))) & 31u) << 3u;
         uint _210 = _209 + _207;
         uint packedTile = asuint(heap_RWBuffer_float4(min(tableSlot(_133 + 1920u), 999999u))[min((asuint(asfloat(heap_ByteAddressBuffer(_197).Load<uint>((min(((_210 < _207) ? _209 : _210), 2147483584u) >> 2u) * 4 + 0))) + (_87 >> 3u)), 134217727u)].xxxx.x);
-#ifdef LARP_PC_SHADOW_TILE
+#ifdef BWCOMPAT_PC_SHADOW_TILE
         tile = packedTile;
 #else
         uint _225 = WaveReadLaneFirst(packedTile);
@@ -350,7 +350,7 @@ void comp_main()
     float _275 = _272.y;
     float _276 = _272.z;
     float _277 = _272.w;
-#ifdef LARP_PC_SHADOW_TILE
+#ifdef BWCOMPAT_PC_SHADOW_TILE
     tile = WaveReadLaneFirst(tile);
     uint _281 = (tile & 255u) << 4u;
     uint _282 = ((tile >> 8u) & 255u) << 4u;
@@ -366,7 +366,7 @@ void comp_main()
     uint _286 = asuint(_285);
     float _287 = float(_284);
     uint _288 = asuint(_287);
-#ifdef LARP_PC_SHADOW_TILE
+#ifdef BWCOMPAT_PC_SHADOW_TILE
     uint _289 = tile >> 16u;
 #else
     uint _289 = WaveReadLaneAt(_236, _280);
@@ -451,7 +451,7 @@ void comp_main()
                 bool _186361;
                 if (_493)
                 {
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                     sun_block_clear(uint2(_307, _308));
 #else
                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_297 >> 2u) * 4 + 0))), 999999u))[uint2(_307, _308)] = 0.0f.xxxx;
@@ -11836,13 +11836,13 @@ void comp_main()
                                     }
                                     float _55636 = asfloat((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u == _28355))))) ? asuint((((1069547520u | _55521) & 2147483647u) == 0u) ? asfloat(1069547520u & _55521) : max(1.5f, asfloat(_55521))) : _55521);
                                     float _55637 = 0.02083333395421504974365234375f * _55636;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     uint block_flags = ((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _55546) && _55560))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _54540))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (_55560 && (1.0f == _55546)))))) ? 32u : 0u)) | _55615;
 #else
                                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_297 >> 2u) * 4 + 0))), 999999u))[uint2(_307, _308)] = asfloat(((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _55546) && _55560))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _54540))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (_55560 && (1.0f == _55546)))))) ? 32u : 0u)) | _55615).xxxx;
 #endif
                                     float _55648 = asfloat(_55560 ? 0u : asuint((_55636 == 0.0f) ? 0.0f : _55637));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     sun_block_add(uint2(_307, _308), block_flags, _55546, _55637);
 #else
                                     heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_307, _308)] = float4(_55648, asfloat(_55560 ? 0u : 1065353216u), _55648, _55648);
@@ -23222,13 +23222,13 @@ void comp_main()
                                     }
                                     float _110623 = asfloat((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u == _83332))))) ? asuint((((1069547520u | _110510) & 2147483647u) == 0u) ? asfloat(1069547520u & _110510) : max(1.5f, asfloat(_110510))) : _110510);
                                     float _110624 = 0.02083333395421504974365234375f * _110623;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     uint block_flags = ((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _110533) && _110547))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _109542))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (_110547 && (1.0f == _110533)))))) ? 32u : 0u)) | _110602;
 #else
                                     heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_297 >> 2u) * 4 + 0))), 999999u))[uint2(_307, _308)] = asfloat(((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _110533) && _110547))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _109542))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (_110547 && (1.0f == _110533)))))) ? 32u : 0u)) | _110602).xxxx;
 #endif
                                     float _110634 = asfloat(_110547 ? 0u : asuint((_110623 == 0.0f) ? 0.0f : _110624));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                     sun_block_add(uint2(_307, _308), block_flags, _110533, _110624);
 #else
                                     heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_307, _308)] = float4(_110634, asfloat(_110547 ? 0u : 1065353216u), _110634, _110634);
@@ -33897,13 +33897,13 @@ void comp_main()
                                 }
                                 float _165151 = asfloat((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u == _138123))))) ? asuint((((1069547520u | _165038) & 2147483647u) == 0u) ? asfloat(1069547520u & _165038) : max(1.5f, asfloat(_165038))) : _165038);
                                 float _165152 = 0.02083333395421504974365234375f * _165151;
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                 uint block_flags = ((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _165061) && _165077))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _164073))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((1.0f == _165061) && _165077))))) ? 32u : 0u)) | _165130;
 #else
                                 heap_RWTexture2D_float4(min(asuint(asfloat(table_lists.Load<uint>((_297 >> 2u) * 4 + 0))), 999999u))[uint2(_307, _308)] = asfloat(((((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((0.0f == _165061) && _165077))))) ? 128u : 0u) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : (0u != _164073))))) ? 2u : 0u)) | ((_317 ? false : (_319 ? false : (_321 ? false : (_322 ? false : ((1.0f == _165061) && _165077))))) ? 32u : 0u)) | _165130).xxxx;
 #endif
                                 float _165162 = asfloat(_165077 ? 0u : asuint((_165151 == 0.0f) ? 0.0f : _165152));
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
                                 sun_block_add(uint2(_307, _308), block_flags, _165061, _165152);
 #else
                                 heap_RWTexture2D_float4(min(tableSlot(_101 + 320u), 999999u))[uint2(_307, _308)] = float4(_165162, asfloat(_165077 ? 0u : 1065353216u), _165162, _165162);
@@ -33941,7 +33941,7 @@ void comp_main()
 [numthreads(32, 1, 1)]
 void main(SPIRV_Cross_Input stage_input)
 {
-#ifdef LARP_SUN_BLOCK
+#ifdef BWCOMPAT_SUN_BLOCK
     // Eight groups for each tile of 16x16: 2 beside each other in a row, and the group of the upper half takes the lower one with it.
     if (((stage_input.gl_WorkGroupID.x + asuint(_62_m0[1u]).w) & 2u) != 0u)
         return;

@@ -7,12 +7,12 @@
 //!
 //! Our programs ([`own`]) are the default, and the fallback when the requested library is unavailable or fails.
 //!
-//! The interface is no part of the picture and stays where it is. A picture the engine drew it into (`LARP_UI_PLANE_4K=0`) is not turned: the
+//! The interface is no part of the picture and stays where it is. A picture the engine drew it into (`BWCOMPAT_UI_PLANE_4K=0`) is not turned: the
 //! interface would swim with it.
 //!
 //! A frame's depth and camera come from [`generate`], as those for generated pictures do. With DLSS making those, the engine's picture is turned before
 //! they are made, about the eye alone, and DLSS is told of the turn by a field of where everything went. From Darner's `dlss/framewarp.rs` and
-//! Blackwall Compatibility's `crates/larp-gpu/src/framewarp.rs` (GPL-3.0-or-later).
+//! Blackwall Compatibility's `crates/bwcompat-gpu/src/framewarp.rs` (GPL-3.0-or-later).
 use std::any::Any;
 use std::ffi::{CString, c_void};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::*};
@@ -74,10 +74,10 @@ pub(crate) fn ask_reach(degrees: Option<f64>) {
     }
 }
 
-/// What the environment says beyond the settings (`LARP_FRAME_WARP_...`), once.
+/// What the environment says beyond the settings (`BWCOMPAT_FRAME_WARP_...`), once.
 struct Tuning {
     camera: CameraTuning,
-    /// NVIDIA's library only when explicitly requested, as in larp-gpu's framewarp.rs.
+    /// NVIDIA's library only when explicitly requested, as in bwcompat-gpu's framewarp.rs.
     nvidia: bool,
     /// With generated pictures too (`WITH_FG`), told of the turn (`FG_FIELD`).
     generated: bool,
@@ -111,7 +111,7 @@ fn nvidia_said(value: Option<&str>) -> bool {
 fn tuning() -> &'static Tuning {
     static TUNING: OnceLock<Tuning> = OnceLock::new();
     TUNING.get_or_init(|| {
-        let said = |name: &str| std::env::var(format!("LARP_FRAME_WARP_{name}")).ok();
+        let said = |name: &str| std::env::var(format!("BWCOMPAT_FRAME_WARP_{name}")).ok();
         let late = said("INPUT_DELAY_MS").and_then(|v| v.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(0.0);
         Tuning {
             camera: CameraTuning::parse(said("ORBIT").as_deref(), said("PITCH").as_deref()),
@@ -584,10 +584,10 @@ unsafe impl Send for Made {}
 
 impl Warp {
     /// Whether its programs are there. A thread makes them as soon as it is wanted, and no picture is turned until then: the first that was, in the
-    /// middle of a drive, waited 70 to 110 ms for them. (`LARP_FRAME_WARP_AHEAD=0`: it does so.)
+    /// middle of a drive, waited 70 to 110 ms for them. (`BWCOMPAT_FRAME_WARP_AHEAD=0`: it does so.)
     fn ready(&mut self, device: &ID3D12Device) -> bool {
         if let Ahead::Nothing = self.ahead
-            && std::env::var("LARP_FRAME_WARP_AHEAD").is_ok_and(|v| v.trim() == "0")
+            && std::env::var("BWCOMPAT_FRAME_WARP_AHEAD").is_ok_and(|v| v.trim() == "0")
         {
             self.ahead = Ahead::There;
         }

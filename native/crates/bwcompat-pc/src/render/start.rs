@@ -61,7 +61,7 @@ const STACKS: u32 = 3;
 /// What is told of a game that stands still, behind the first line about it. Nobody can say what it waits for but its threads, and the engine's own
 /// end ten seconds later shows only the one that looked at the clock.
 struct Standing {
-    /// How many times its threads are still told of. `LARP_STALL_STACKS=0`: never.
+    /// How many times its threads are still told of. `BWCOMPAT_STALL_STACKS=0`: never.
     stacks: u32,
 }
 
@@ -82,7 +82,7 @@ impl Standing {
 /// The threads first and the driver last: asked about a card that hangs, it may never answer.
 fn tell_standing(stacks: bool, threads: impl FnOnce(), card: impl FnOnce() -> String, mut say: impl FnMut(&str)) {
     if stacks {
-        say("the game stands still, and this is where its threads are (LARP_STALL_STACKS=0: not told):");
+        say("the game stands still, and this is where its threads are (BWCOMPAT_STALL_STACKS=0: not told):");
         threads();
     }
     say(&format!("while the game stands still {}", card()));
@@ -106,9 +106,9 @@ pub struct Places {
     pub pipelines: PathBuf,
 }
 
-/// The folder for what is kept of pipelines (`LARP_PC_RENDER_KEEP=0`: nothing is).
+/// The folder for what is kept of pipelines (`BWCOMPAT_PC_RENDER_KEEP=0`: nothing is).
 pub(super) fn folder(places: &Places) -> Option<PathBuf> {
-    let kept = !std::env::var("LARP_PC_RENDER_KEEP").is_ok_and(|v| v.trim() == "0");
+    let kept = !std::env::var("BWCOMPAT_PC_RENDER_KEEP").is_ok_and(|v| v.trim() == "0");
     kept.then(|| places.pipelines.join("pc"))
 }
 
@@ -180,17 +180,17 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     let opened = Instant::now();
     crate::mods::profiles::start();
     let pack = Arc::new(Pack::open(&places.programs)?
-        .with_others(std::env::var_os("LARP_PC_RENDER_SWAP").map(Into::into))
+        .with_others(std::env::var_os("BWCOMPAT_PC_RENDER_SWAP").map(Into::into))
         .with_enhanced_gore(&places.programs)
         .with_profiles(&places.programs));
     let mapped = Instant::now();
     super::theirs::says(&pack);
     // SAFETY: the caller's.
     unsafe { raw::install(base, &pack, &device) }?;
-    let most = std::env::var("LARP_PC_RENDER_PIPELINES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or_else(|| super::pipelines::roomier(kept_here(), super::pipelines::memory_here()));
+    let most = std::env::var("BWCOMPAT_PC_RENDER_PIPELINES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or_else(|| super::pipelines::roomier(kept_here(), super::pipelines::memory_here()));
     let preload = Preload::asked(most);
     let most = preload.stays(most);
-    let evicts = std::env::var("LARP_COLD_PSO_EVICT").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"));
+    let evicts = std::env::var("BWCOMPAT_COLD_PSO_EVICT").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"));
     let pipelines = Pipelines::with(&device, pack.clone(), pipeline_threads(), compiled)?.at_most(most).drawn_stay(!evicts).without(broken(&device, folder.as_deref()));
     let workers = Instant::now();
     let space = Arc::new(Space::new(&device)?);
@@ -203,7 +203,7 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     let viewed = Instant::now();
     // A draw waits for its pipeline. What is left out may never come again: the engine fills tables its lighting divides by once, while it
     // starts, and draws into atlases when something appears.
-    let wait = if std::env::var("LARP_PC_RENDER_WAIT").is_ok_and(|v| v.trim() == "0") { Duration::ZERO } else { WAIT };
+    let wait = if std::env::var("BWCOMPAT_PC_RENDER_WAIT").is_ok_and(|v| v.trim() == "0") { Duration::ZERO } else { WAIT };
     let programs = Programs::new(pipelines, Box::new(device::described), wait).noted_in(drawn);
     let seconds = if raw::armed() { raw::forms() } else { Vec::new() };
     let programs = programs.with_seconds(&[seconds, raw_shadows::wanted(), super::recorder::prove::asked(&pack)].concat());
@@ -280,10 +280,10 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
     }
     {
         let (r, lists) = (r.clone(), lists.clone());
-        let mut tell = std::env::var("LARP_PC_RENDER_LEARN").is_ok_and(|v| v.trim() == "0").then(|| device.clone());
+        let mut tell = std::env::var("BWCOMPAT_PC_RENDER_LEARN").is_ok_and(|v| v.trim() == "0").then(|| device.clone());
         let turns = move || {
             let (mut driver_last, mut driver_threads) = (None, Default::default());
-            let mut standing = Standing::asked(std::env::var("LARP_STALL_STACKS").ok().as_deref());
+            let mut standing = Standing::asked(std::env::var("BWCOMPAT_STALL_STACKS").ok().as_deref());
             let (mut stall, mut paging) = (slow::Stall::asked(Instant::now()), slow::Paging::new(Instant::now()));
             for turn in 0u64.. {
                 std::thread::sleep(TURN);
@@ -309,7 +309,7 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
                 if let Some(waiting) = stands {
                     let stacks = standing.stacks(waiting);
                     // (On a thread of its own: this one still has its turns to do if the driver does not answer.)
-                    let tell = move || tell_standing(stacks, larp_loader::dump_stacks, card::standing, |line| tracing::warn!("PC renderer: {line}"));
+                    let tell = move || tell_standing(stacks, bwcompat_loader::dump_stacks, card::standing, |line| tracing::warn!("PC renderer: {line}"));
                     if let Err(e) = std::thread::Builder::new().name("pc-stall".into()).spawn(tell) {
                         tracing::warn!("PC renderer: no thread to look at the others: {e}");
                     }
@@ -329,7 +329,7 @@ pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
         let build = blake3::Hash::from_hex(crate::title::BUILD).ok();
         // SAFETY: the engine's own time of its last frame, eight bytes at an address of eight's multiple, there as long as the program is. It is only
         // ever stored to and compared.
-        let beats = build.and_then(|build| larp_loader::watchdog_heartbeat(base, &build)).map(|at| unsafe { &*(at as *const AtomicU64) });
+        let beats = build.and_then(|build| bwcompat_loader::watchdog_heartbeat(base, &build)).map(|at| unsafe { &*(at as *const AtomicU64) });
         let turns = move || {
             let mut since = None;
             let mut paging = slow::Paging::new(Instant::now());

@@ -15,7 +15,7 @@ use crate::system;
 use profiles::Profile;
 
 /// Which profile plays.
-pub(crate) const PROFILE: &str = "LARP_PROFILE";
+pub(crate) const PROFILE: &str = "BWCOMPAT_PROFILE";
 
 /// What came of a wish.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +143,7 @@ pub fn zip_logs() -> std::io::Result<PathBuf> {
     let to = home.map_or_else(|| data.to_owned(), |home| home.join("logs"));
     let mut files = vec![("settings.ini", data.join("settings.ini")), ("crashes.log", data.join("crashes.log"))];
     files.extend(bwcompat_input::mnk::bindings_path().map(|path| ("bindings.ini", path)));
-    files.extend(of("LARP_LOG_FILE").filter(|own| logs.iter().all(|(_, folder)| own.parent() != Some(folder))).map(|own| ("this-run.log", own)));
+    files.extend(of("BWCOMPAT_LOG_FILE").filter(|own| logs.iter().all(|(_, folder)| own.parent() != Some(folder))).map(|own| ("this-run.log", own)));
     logs.retain(|(_, folder)| folder.is_dir());
     logs::collect(&logs, &files, &to, &save_share::stamp().replace(' ', "_"), save_share::dos_now())
 }
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_save_that_is_there_is_not_replaced_without_a_yes() {
-        let at = std::env::temp_dir().join(format!("larp-player-{}", std::process::id()));
+        let at = std::env::temp_dir().join(format!("bwcompat-player-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&at);
         let (data, share) = (at.join("data"), at.join("share"));
         let put = |path: PathBuf, text: &str| {

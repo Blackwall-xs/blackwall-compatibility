@@ -2,7 +2,7 @@
 //! headers, with `;` or `#` comments. Kept as its lines, so that a value
 //! changed from the menu replaces its one line and every comment stays.
 
-use larp_game::settings::{Page, SETTINGS, Setting, When};
+use bwcompat_game::settings::{Page, SETTINGS, Setting, When};
 
 pub(super) struct File {
     bom: bool,
@@ -47,7 +47,7 @@ const OBSOLETE: &[&str] = &[
     "rr_mode",
     // The menu opens with F1 and F10.
     "panel_key",
-    // Always so here, unless LARP_ANISO_ALL=0.
+    // Always so here, unless BWCOMPAT_ANISO_ALL=0.
     "anisotropic_all",
     // (What it chose there is not known well enough to choose it here.)
     "raw_reflections",

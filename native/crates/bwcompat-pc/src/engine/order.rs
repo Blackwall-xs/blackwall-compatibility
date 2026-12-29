@@ -5,29 +5,29 @@
 //! drive on a Ryzen 7 7800X3D, 54 ms of recording a frame on eight threads) the lighting's took 9.6 ms. It stands so far back in the ring that it was
 //! begun 3.9 ms after the first one, and in 572 of those frames it was the last one done, after 13.9 ms, while the other threads had nothing left.
 //!
-//! A thread that comes for a job gets the longest ready one of at least 1.5 ms (`LARP_PC_ORDER_LONG_US=3000` restores 3 ms).
+//! A thread that comes for a job gets the longest ready one of at least 1.5 ms (`BWCOMPAT_PC_ORDER_LONG_US=3000` restores 3 ms).
 //! All the others keep the frame's order, in which the card runs their lists.
 //!
 //! Some jobs cannot begin at once: all are queued together, and the thread stands in such a one until the engine knows what is seen of it. Taken too
 //! early it is done no sooner, and its thread is missing for the others. The worker's own semaphore tells us when a job can begin. With
-//! `LARP_PC_ORDER_TUNE=0` we use the previous estimate ([`ready_at`]), remaining-work test ([`choice`]) and half-thread limit instead.
+//! `BWCOMPAT_PC_ORDER_TUNE=0` we use the previous estimate ([`ready_at`]), remaining-work test ([`choice`]) and half-thread limit instead.
 //!
 //! The engine hands the memory for commands out in the jobs' order: the first one that is not done can always go on, one far behind it waits until those
 //! before it are done. Were every thread in a job it took ahead of its turn, the first one could wait in the ring for them, and they for it. At least
 //! two of the title's five to eight workers therefore always take the oldest job ([`ahead_limit`]). And a job only goes ahead of its turn if it can have
 //! enough of that memory first: else it stands still in the middle of a draw, and may hold what the first one needs ([`super::command_pages`]).
-//! `LARP_PC_ORDER_PAGES=0` leaves that out, as up to 0.8.2-rc2.
+//! `BWCOMPAT_PC_ORDER_PAGES=0` leaves that out, as up to 0.8.2-rc2.
 //!
 //! Whoever records a long job goes before the engine's other threads as long as it does ([`raise`]): the engine's workers stand above its recording
 //! threads, and pushed the lighting's off its processor twelve times a frame.
 //!
 //! The title's own five, each with a second context of its own, keep the previous choice and 3 ms ([`usual`]): in the reports of v0.8.0 and v0.8.1 every
 //! game that stood still for good had that pool, on PCs where v0.7.2 played for hours. (No report has the threads' stacks: why is not proven.) Three jobs ahead leave two of five threads for the
-//! order, where every larger pool has three or more. `LARP_PC_ORDER_TUNE=1` has the new choice there too.
+//! order, where every larger pool has three or more. `BWCOMPAT_PC_ORDER_TUNE=1` has the new choice there too.
 //!
-//! LARP_PC_JOB_ORDER=0 disables promotion. When lending, a worker can still take the oldest drawing job if all compute contexts are busy.
+//! BWCOMPAT_PC_JOB_ORDER=0 disables promotion. When lending, a worker can still take the oldest drawing job if all compute contexts are busy.
 //!
-//! Async context lending and ordered completion adapted from larp-nerr 7.1 (7c50a66), GPL-3.0-or-later.
+//! Async context lending and ordered completion adapted from bwcompat-nerr 7.1 (7c50a66), GPL-3.0-or-later.
 use std::cell::Cell;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -35,7 +35,7 @@ use std::time::Instant;
 
 use super::beside::{self, Beside};
 use super::command_pages::Pages;
-use larp_game::hooks::{Hooks, PhaseRing};
+use bwcompat_game::hooks::{Hooks, PhaseRing};
 use windows::Win32::System::Threading::{
     GetCurrentThread, GetThreadPriority, SetThreadPriority, THREAD_PRIORITY, THREAD_PRIORITY_HIGHEST, THREAD_PRIORITY_TIME_CRITICAL,
 };
@@ -745,8 +745,8 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     const WHAT: &str = "the recording jobs' order";
     let phases = super::known(hooks.render_phases.as_ref(), WHAT)?;
     let ring = &phases.ring;
-    let on = std::env::var("LARP_PC_JOB_ORDER").map_or(true, |v| v.trim() != "0");
-    let lends = on && tune_enabled(std::env::var("LARP_PC_ORDER_PAGES").ok().as_deref());
+    let on = std::env::var("BWCOMPAT_PC_JOB_ORDER").map_or(true, |v| v.trim() != "0");
+    let lends = on && tune_enabled(std::env::var("BWCOMPAT_PC_ORDER_PAGES").ok().as_deref());
     // SAFETY: by contract.
     let pages = if lends { unsafe { Pages::find(base) } } else { None };
     // (Without its pages no job goes ahead, unless that was asked for.)
@@ -754,7 +754,7 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     let mut take = ring.take;
     let beside = beside::get();
     let five = beside.is_none() && !super::threads::expanded();
-    let asked = ["LARP_PC_ORDER_TUNE", "LARP_PC_ORDER_LONG_US"].map(|name| std::env::var(name).ok());
+    let asked = ["BWCOMPAT_PC_ORDER_TUNE", "BWCOMPAT_PC_ORDER_LONG_US"].map(|name| std::env::var(name).ok());
     let (tune, long) = usual(five, asked[0].as_deref(), asked[1].as_deref());
     let tune = on && tune;
     let lock = beside::goes_to(base, &take);
@@ -784,7 +784,7 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     unsafe {
         super::before(base, &phases.invoke, record as *const () as usize, &RECORD, WHAT)?;
         super::before(base, &ring.task_init, made as *const () as usize, &MADE, WHAT)?;
-        larp_loader::call_site(base + take.rva, &take.bytes, lock_to_take as *const () as usize)
+        bwcompat_loader::call_site(base + take.rva, &take.bytes, lock_to_take as *const () as usize)
             .map_err(|e| format!("the engine: {WHAT} at +{:#x}: {e}", ring.take.rva))?;
     }
     tracing::info!(tune, long_us = long, five, pages_lent = lends && on, "the engine: {}", if on { "the longest recording jobs go first" } else { "its recording jobs keep their order" });

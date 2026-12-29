@@ -10,17 +10,17 @@
 //!
 //! With the mode on the tick is held by us as a rule and not by the driver ([`super::tickhold`]), whose own mode is off then: its sleep has no margin,
 //! and with it on a present stands until the card is nearly done. The markers go on. The driver has the ticks where the screen's refresh holds the
-//! presents, where more than one picture is generated to a frame, and where the hold gave up ([`own_hold`]). `LARP_SL_REFLEX_SLEEP`: `1` the driver
-//! always, `hold` always the hold, `0` nobody. The rules are those of Blackwall Compatibility's `crates/larp-gpu/src/reflex.rs`.
+//! presents, where more than one picture is generated to a frame, and where the hold gave up ([`own_hold`]). `BWCOMPAT_SL_REFLEX_SLEEP`: `1` the driver
+//! always, `hold` always the hold, `0` nobody. The rules are those of Blackwall Compatibility's `crates/bwcompat-gpu/src/reflex.rs`.
 //!
 //! Where NVIDIA's Streamline is set up ([`super::streamline`]) the mode, the sleeps and the markers go through it, which passes them on to the driver: its
 //! frame generation goes by them. At native DLSS 2x the hold can feed the card earlier, as in Classic. When the flip clock regularly holds frames
-//! the driver paces the ticks instead (`LARP_PC_REFLEX_FG_CAP=0` restores the old hold). `LARP_PC_REFLEX_FG_FIX=0` leaves all 2x ticks to the
+//! the driver paces the ticks instead (`BWCOMPAT_PC_REFLEX_FG_CAP=0` restores the old hold). `BWCOMPAT_PC_REFLEX_FG_FIX=0` leaves all 2x ticks to the
 //! driver in auto mode. The driver itself is asked for nothing but what Streamline has no word for
 //! (the card's clocks without the mode; the mode left off behind Streamline while we hold the ticks of a game with generated pictures), and need not be
 //! there.
 //!
-//! Where the driver has them and generates nothing, `LARP_REFLEX_CPU_SLEEP` says whether it holds them while the processor is the limit
+//! Where the driver has them and generates nothing, `BWCOMPAT_REFLEX_CPU_SLEEP` says whether it holds them while the processor is the limit
 //! ([`super::cpubound`]): `auto` (without it) not, `always`, `never` at any time.
 //!
 //! A frame no tick built (the loading screen) gets a number of its own. The driver is not loaded before the mode is on, and on a card that is not
@@ -31,7 +31,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, AtomicUsize,
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Instant;
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, IDXGIAdapter1, IDXGIFactory4};
 use windows::core::Interface;
 
@@ -133,7 +133,7 @@ enum Holder {
 
 fn holder() -> Holder {
     static HOLDER: OnceLock<Holder> = OnceLock::new();
-    *HOLDER.get_or_init(|| held_by(&std::env::var("LARP_SL_REFLEX_SLEEP").unwrap_or_default()))
+    *HOLDER.get_or_init(|| held_by(&std::env::var("BWCOMPAT_SL_REFLEX_SLEEP").unwrap_or_default()))
 }
 
 fn held_by(value: &str) -> Holder {
@@ -150,12 +150,12 @@ static FG_REFUSED: AtomicBool = AtomicBool::new(false);
 
 fn fg_fix() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_REFLEX_FG_FIX").ok().as_deref().and_then(shared_by) != Some(false))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_REFLEX_FG_FIX").ok().as_deref().and_then(shared_by) != Some(false))
 }
 
 fn cap_holds() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_REFLEX_FG_CAP")) && super::pace::capped()
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_REFLEX_FG_CAP")) && super::pace::capped()
 }
 
 /// With a binding flip cap, an idle GPU can coexist with several queued ticks.
@@ -175,7 +175,7 @@ fn own_hold(holder: Holder, each: u32, useful: bool, refresh: bool, given_up: bo
     wanted && !refresh && !given_up
 }
 
-/// `LARP_REFLEX_CPU_SLEEP`.
+/// `BWCOMPAT_REFLEX_CPU_SLEEP`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sleeps {
     Auto,
@@ -186,9 +186,9 @@ enum Sleeps {
 fn sleeps() -> Sleeps {
     static SLEEPS: OnceLock<Sleeps> = OnceLock::new();
     *SLEEPS.get_or_init(|| {
-        let value = std::env::var("LARP_REFLEX_CPU_SLEEP").unwrap_or_default();
+        let value = std::env::var("BWCOMPAT_REFLEX_CPU_SLEEP").unwrap_or_default();
         slept_by(&value).unwrap_or_else(|| {
-            tracing::warn!("Reflex: LARP_REFLEX_CPU_SLEEP={value} is none of auto, always and never; auto it is");
+            tracing::warn!("Reflex: BWCOMPAT_REFLEX_CPU_SLEEP={value} is none of auto, always and never; auto it is");
             Sleeps::Auto
         })
     })
@@ -216,13 +216,13 @@ fn pauses(sleeps: Sleeps, limited: bool, each: u32) -> bool {
 /// The processor is the limit, says [`cpubound`].
 static LIMITED: AtomicBool = AtomicBool::new(false);
 
-// Blackwall Compatibility's larp-gpu/src/reflex.rs::effective: DLSS generation needs Reflex,
+// Blackwall Compatibility's bwcompat-gpu/src/reflex.rs::effective: DLSS generation needs Reflex,
 // but the player's Off must still count when generation stops.
 fn effective(wanted: u8, intel: bool, dlss: bool) -> u8 {
     if intel { OFF } else if dlss && wanted == OFF { ON } else { wanted }
 }
 
-/// `LARP_SL_REFLEX_LIMIT`: what the driver is to hold the frames to, whatever is generated between them.
+/// `BWCOMPAT_SL_REFLEX_LIMIT`: what the driver is to hold the frames to, whatever is generated between them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Limit {
     None,
@@ -239,7 +239,7 @@ fn limit_by(value: &str) -> Limit {
         "output" => Limit::Pictures,
         other => other.parse().ok().filter(|us| (1_000..=200_000).contains(us)).map_or_else(
             || {
-                tracing::warn!("Reflex: LARP_SL_REFLEX_LIMIT={value} is none of base, output and 1000 to 200000 microseconds; the driver limits nothing");
+                tracing::warn!("Reflex: BWCOMPAT_SL_REFLEX_LIMIT={value} is none of base, output and 1000 to 200000 microseconds; the driver limits nothing");
                 Limit::None
             },
             Limit::Fixed,
@@ -248,13 +248,13 @@ fn limit_by(value: &str) -> Limit {
 }
 
 /// The shortest frame the driver's sleep lets through, in microseconds, 0 for any. By itself the limit is [`super::pace`]'s alone: two clocks for one
-/// rate beat against each other. `LARP_REFLEX_FRAME_LIMIT=1` gives it to the driver too, but not with pictures generated, which it would count; 0 takes
-/// [`Limit`] away as well. From Blackwall Compatibility's `crates/larp-gpu/src/reflex.rs` (GPL-3.0-or-later).
+/// rate beat against each other. `BWCOMPAT_REFLEX_FRAME_LIMIT=1` gives it to the driver too, but not with pictures generated, which it would count; 0 takes
+/// [`Limit`] away as well. From Blackwall Compatibility's `crates/bwcompat-gpu/src/reflex.rs` (GPL-3.0-or-later).
 fn least(on: bool, each: u32, dlss: bool) -> u32 {
     static ASKED: OnceLock<(Option<bool>, Limit)> = OnceLock::new();
     let asked = *ASKED.get_or_init(|| {
         let of = |name| std::env::var(name).unwrap_or_default();
-        (shared_by(&of("LARP_REFLEX_FRAME_LIMIT")), limit_by(&of("LARP_SL_REFLEX_LIMIT")))
+        (shared_by(&of("BWCOMPAT_REFLEX_FRAME_LIMIT")), limit_by(&of("BWCOMPAT_SL_REFLEX_LIMIT")))
     });
     if on { least_of(asked, super::vblanks::frame_us(), each, dlss) } else { 0 }
 }
@@ -280,9 +280,9 @@ fn least_of((shared, limit): (Option<bool>, Limit), frame: u32, each: u32, dlss:
 
 /// What the driver should have been told: the mode, and the shortest frame.
 fn meant() -> (u8, u32) {
-    // (Intel's generated pictures come with a latency library of their own. `LARP_REFLEX_WITH_XEFG=1`: both.)
+    // (Intel's generated pictures come with a latency library of their own. `BWCOMPAT_REFLEX_WITH_XEFG=1`: both.)
     static BOTH: OnceLock<bool> = OnceLock::new();
-    let intel = super::generate::by_intel() && !*BOTH.get_or_init(|| std::env::var("LARP_REFLEX_WITH_XEFG").is_ok_and(|v| v.trim() == "1"));
+    let intel = super::generate::by_intel() && !*BOTH.get_or_init(|| std::env::var("BWCOMPAT_REFLEX_WITH_XEFG").is_ok_and(|v| v.trim() == "1"));
     let asked = super::generate::asked();
     let each = super::generate::wanted_by(asked).unwrap_or(0);
     let dlss = each > 0 && asked.1 == super::generate::Generator::Dlss;
@@ -426,8 +426,8 @@ fn give() {
         let holds = match (on, wanted & OWN != 0, paused) {
             (false, ..) => "",
             (_, true, _) => "; we hold the ticks",
-            (.., true) => "; nobody holds the ticks, the processor is the limit (LARP_REFLEX_CPU_SLEEP)",
-            _ if holder() == Holder::Nobody => "; nobody holds the ticks (LARP_SL_REFLEX_SLEEP)",
+            (.., true) => "; nobody holds the ticks, the processor is the limit (BWCOMPAT_REFLEX_CPU_SLEEP)",
+            _ if holder() == Holder::Nobody => "; nobody holds the ticks (BWCOMPAT_SL_REFLEX_SLEEP)",
             _ => "; the driver holds the ticks",
         };
         let through = match wanted & (STREAMLINE | GENERATES) {
@@ -597,11 +597,11 @@ fn tick_ends() {
     }
 }
 
-/// `LARP_REFLEX_SIM_END=flip` (the default) or `tick`: a frame's simulation ends for the driver as it is built, not as its tick returns, which first
+/// `BWCOMPAT_REFLEX_SIM_END=flip` (the default) or `tick`: a frame's simulation ends for the driver as it is built, not as its tick returns, which first
 /// waits for the thread that draws to take the frame.
 fn ends_built() -> bool {
     static BUILT: OnceLock<bool> = OnceLock::new();
-    *BUILT.get_or_init(|| !std::env::var("LARP_REFLEX_SIM_END").is_ok_and(|v| v.trim().eq_ignore_ascii_case("tick")))
+    *BUILT.get_or_init(|| !std::env::var("BWCOMPAT_REFLEX_SIM_END").is_ok_and(|v| v.trim().eq_ignore_ascii_case("tick")))
 }
 
 /// The frame heaps turn: the tick has built its frame. (Outside of a tick, and at its second turn, nothing.)
@@ -758,7 +758,7 @@ pub unsafe fn install(base: usize, hooks: &'static Hooks) {
             continue;
         };
         // SAFETY: by contract; the bytes are compared.
-        if let Err(e) = unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) } {
+        if let Err(e) = unsafe { bwcompat_loader::detour(base + f.rva, f.entry, f.rip_relative, ours, original) } {
             tracing::warn!("Reflex: {what} at +{:#x}: {e}", f.rva);
         }
     }
@@ -853,7 +853,7 @@ pub(super) mod tests {
         // We hold the ticks, or nobody: the driver's mode is off, and the clocks alone it hears of itself.
         assert_eq!([of(ON | OWN), of(ON | PAUSED), of(BOOST | OWN), of(OFF | LIFTED)], [(0, false), (0, false), (0, true), (0, true)]);
         assert_eq!([of(ON | GENERATES), of(BOOST | GENERATES)], [(1, false), (2, false)]);
-        // (By `LARP_SL_REFLEX_SLEEP=hold`: it is on for Streamline, and the driver leaves the ticks to us.)
+        // (By `BWCOMPAT_SL_REFLEX_SLEEP=hold`: it is on for Streamline, and the driver leaves the ticks to us.)
         assert_eq!([of(ON | GENERATES | OWN), of(ON | GENERATES | OWN | LIFTED)], [(1, true), (2, true)]);
         // All of it together is not what stands for nothing.
         assert_ne!(ON | BOOST | OWN | LIFTED | PAUSED | STREAMLINE | GENERATES, NOTHING);

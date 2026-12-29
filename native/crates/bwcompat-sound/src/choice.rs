@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
 
 use crate::{endpoint, level, lock};
 
-/// Whether the savings of processor time in here and around the films (`system/skip.rs`) are on. `LARP_PC_AUDIO_OPT=0`: all as it was before them.
+/// Whether the savings of processor time in here and around the films (`system/skip.rs`) are on. `BWCOMPAT_PC_AUDIO_OPT=0`: all as it was before them.
 pub fn optimized() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| optimized_with(std::env::var("LARP_PC_AUDIO_OPT").ok().as_deref()))
+    *ON.get_or_init(|| optimized_with(std::env::var("BWCOMPAT_PC_AUDIO_OPT").ok().as_deref()))
 }
 
 fn optimized_with(value: Option<&str>) -> bool {

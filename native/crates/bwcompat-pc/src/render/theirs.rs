@@ -1,16 +1,16 @@
 //! Where the title's own programs run in the place of Blackwall Compatibility's: the pack has both (`docs/MAKING_THE_PACK.md`, form 82).
 //!
-//! The switches are Blackwall Compatibility's. `LARP_SHADER_REPLACE=0` (or `off`) asks for all of them, unless a folder has that name; a folder says nothing here, for
-//! the programs in it are made for the classic version's bindings. `LARP_SHADER_REPLACE_SKIP=<hash>,<hash>` asks for some, and
-//! `LARP_STEADY_SHADOW_EDGES=0` for the four that draw the edge of the sun's shadow. `LARP_PC_RENDER_TITLES` is the native version's own word: `1`, or hashes
+//! The switches are Blackwall Compatibility's. `BWCOMPAT_SHADER_REPLACE=0` (or `off`) asks for all of them, unless a folder has that name; a folder says nothing here, for
+//! the programs in it are made for the classic version's bindings. `BWCOMPAT_SHADER_REPLACE_SKIP=<hash>,<hash>` asks for some, and
+//! `BWCOMPAT_STEADY_SHADOW_EDGES=0` for the four that draw the edge of the sun's shadow. `BWCOMPAT_PC_RENDER_TITLES` is the native version's own word: `1`, or hashes
 //! with `+` between them. On NVIDIA's Blackwell cards the drivers 616 to 620 make one of Blackwall Compatibility's programs wrong; there the title's runs.
 //! And where a driver's compiler crashes on one of the four of the shadow's edge ([`super::broken`]), the title's runs, too: with none at all the tiles of
-//! 16 x 16 pixels it is for keep what was in them, and people stand in blocks of light and shadow. `LARP_SHADOW_CRASH_FALLBACK=0`: none, as before.
+//! 16 x 16 pixels it is for keep what was in them, and people stand in blocks of light and shadow. `BWCOMPAT_SHADOW_CRASH_FALLBACK=0`: none, as before.
 //!
 //! The mesh programs written for the native version alone (`shaders/native`, form 83) stand beside the title's own, which have the usual form.
-//! `LARP_NATIVE_MESHES=0` asks for those, and so do the words above.
+//! `BWCOMPAT_NATIVE_MESHES=0` asks for those, and so do the words above.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/shader_replace.rs` (GPL-3.0-or-later).
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/shader_replace.rs` (GPL-3.0-or-later).
 //!
 //! What they need is compiled before play like all else: the names of kept pipelines come from the programs' code, and what says that nothing is
 //! missing goes by [`named`] too.
@@ -52,14 +52,14 @@ impl Asked {
     fn of(value: impl Fn(&str) -> Option<String>, is_folder: impl Fn(&Path) -> bool) -> Asked {
         let said = |name: &str| value(name).unwrap_or_default().trim().to_owned();
         let off = |v: &str| v == "0" || v.eq_ignore_ascii_case("off");
-        let (replace, titles) = (said("LARP_SHADER_REPLACE"), said("LARP_PC_RENDER_TITLES"));
-        let mut some: Vec<u64> = hashes(&titles, '+').chain(hashes(&said("LARP_SHADER_REPLACE_SKIP"), ',')).collect();
-        if off(&said("LARP_STEADY_SHADOW_EDGES")) {
+        let (replace, titles) = (said("BWCOMPAT_SHADER_REPLACE"), said("BWCOMPAT_PC_RENDER_TITLES"));
+        let mut some: Vec<u64> = hashes(&titles, '+').chain(hashes(&said("BWCOMPAT_SHADER_REPLACE_SKIP"), ',')).collect();
+        if off(&said("BWCOMPAT_STEADY_SHADOW_EDGES")) {
             some.extend(EDGES);
         }
         some.sort_unstable();
         some.dedup();
-        Asked { all: titles == "1" || off(&replace) && !is_folder(Path::new(&replace)), some, meshes: off(&said("LARP_NATIVE_MESHES")) }
+        Asked { all: titles == "1" || off(&replace) && !is_folder(Path::new(&replace)), some, meshes: off(&said("BWCOMPAT_NATIVE_MESHES")) }
     }
 
     fn wants(&self, hash: u64) -> bool {
@@ -94,7 +94,7 @@ fn falls_back(value: Option<&str>) -> bool {
 
 /// The list of what the driver's compiler crashes on was read, or has grown. (A crash on the title's own leaves its bit, too: then neither is made.)
 pub(super) fn crashed_on(broken: &super::broken::Broken) {
-    let on = falls_back(std::env::var("LARP_SHADOW_CRASH_FALLBACK").ok().as_deref());
+    let on = falls_back(std::env::var("BWCOMPAT_SHADOW_CRASH_FALLBACK").ok().as_deref());
     let programs = if on { broken.programs() } else { Vec::new() };
     CRASHED.store(edges_in(programs.iter().map(String::as_str)), Relaxed);
 }
@@ -142,7 +142,7 @@ pub(super) fn says(pack: &Pack) {
         tracing::warn!("PC renderer: this driver makes Blackwall Compatibility's programs for the sun's shadow wrong on this card: {which}");
     }
     for hash in crashed() {
-        let which = if there.iter().any(|&(h, _)| h == hash) { "the title's own runs (LARP_SHADOW_CRASH_FALLBACK=0: none)" } else { "the pack has no other, and shadows may stand in blocks" };
+        let which = if there.iter().any(|&(h, _)| h == hash) { "the title's own runs (BWCOMPAT_SHADOW_CRASH_FALLBACK=0: none)" } else { "the pack has no other, and shadows may stand in blocks" };
         tracing::warn!("PC renderer: this driver's compiler crashes on Blackwall Compatibility's program {hash:016x} for the sun's shadow: {which}");
     }
 }
@@ -179,14 +179,14 @@ mod tests {
     #[test]
     fn bwcompats_switches_say_which_programs_are_the_titles() {
         assert_eq!(of(&[]), Asked::default());
-        assert_eq!(of(&[("LARP_SHADER_REPLACE", r"C:\replace")]), Asked::default(), "the launcher always names a folder");
-        assert_eq!(of(&[("LARP_SHADER_REPLACE", "off")]), Asked::default(), "a folder of that name");
-        assert!(of(&[("LARP_SHADER_REPLACE", "0")]).all && of(&[("LARP_SHADER_REPLACE", " OFF ")]).all && of(&[("LARP_PC_RENDER_TITLES", "1")]).all);
-        let some = of(&[("LARP_SHADER_REPLACE_SKIP", " 0x00000000000000AB, ,not,191ecaed66eea3b1"), ("LARP_PC_RENDER_TITLES", "cd+0000000000000009")]);
+        assert_eq!(of(&[("BWCOMPAT_SHADER_REPLACE", r"C:\replace")]), Asked::default(), "the launcher always names a folder");
+        assert_eq!(of(&[("BWCOMPAT_SHADER_REPLACE", "off")]), Asked::default(), "a folder of that name");
+        assert!(of(&[("BWCOMPAT_SHADER_REPLACE", "0")]).all && of(&[("BWCOMPAT_SHADER_REPLACE", " OFF ")]).all && of(&[("BWCOMPAT_PC_RENDER_TITLES", "1")]).all);
+        let some = of(&[("BWCOMPAT_SHADER_REPLACE_SKIP", " 0x00000000000000AB, ,not,191ecaed66eea3b1"), ("BWCOMPAT_PC_RENDER_TITLES", "cd+0000000000000009")]);
         assert_eq!(some, Asked { some: vec![9, 0xab, 0xcd, EDGES[0]], ..Asked::default() });
-        assert!(of(&[("LARP_NATIVE_MESHES", "0")]).meshes && of(&[("LARP_NATIVE_MESHES", "off")]).meshes && !of(&[("LARP_NATIVE_MESHES", "1")]).meshes);
+        assert!(of(&[("BWCOMPAT_NATIVE_MESHES", "0")]).meshes && of(&[("BWCOMPAT_NATIVE_MESHES", "off")]).meshes && !of(&[("BWCOMPAT_NATIVE_MESHES", "1")]).meshes);
         assert!(some.wants(0xab) && !some.wants(0xac));
-        let edges = of(&[("LARP_STEADY_SHADOW_EDGES", "0")]);
+        let edges = of(&[("BWCOMPAT_STEADY_SHADOW_EDGES", "0")]);
         assert!(!edges.all && EDGES.iter().all(|&hash| edges.wants(hash)));
     }
 

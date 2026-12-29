@@ -435,7 +435,7 @@ impl Compiled {
             tracing::warn!("PC renderer: incomplete pipeline cache in {}, keeping {} whole entries", folder.display(), (list_end - HEAD as u64) / ENTRY as u64);
         }
         code.set_len(end).and_then(|()| list.set_len(list_end)).map_err(of)?;
-        let prefix = if end >= 4096 && end <= isize::MAX as u64 && super::dlss_inputs::says("LARP_PC_COMPILED_MMAP") {
+        let prefix = if end >= 4096 && end <= isize::MAX as u64 && super::dlss_inputs::says("BWCOMPAT_PC_COMPILED_MMAP") {
             Prefix::map(&code, end).inspect_err(|why| {
                 tracing::warn!(%why, "PC renderer: could not map the pipeline cache, using file reads");
             }).ok()
@@ -481,7 +481,7 @@ impl Compiled {
             (Sink::Direct(send), thread.spawn(write))
         };
         let writer = writer.map_err(|e| format!("a thread for pipelines: {e}"))?;
-        let shared_reads = super::dlss_inputs::says("LARP_PC_PSO_SHARED_READS");
+        let shared_reads = super::dlss_inputs::says("BWCOMPAT_PC_PSO_SHARED_READS");
         Ok(Compiled { prefix, code, known, shared_reads, coming, to_write: Some(to_write), writer: Some(writer), counts })
     }
 
@@ -611,7 +611,7 @@ pub(super) mod tests {
         let head = [3; HEAD];
         let old = blob(1, 65_537);
         let end = (HEAD + old.len()) as u64;
-        let mapped = super::super::dlss_inputs::says("LARP_PC_COMPILED_MMAP");
+        let mapped = super::super::dlss_inputs::says("BWCOMPAT_PC_COMPILED_MMAP");
         for fast in [false, true] {
             let open = || Compiled::open_with(&at, head, fast).unwrap();
             {

@@ -1,6 +1,6 @@
 //! Rows of the menu that are settings of this program (`crate::settings`): Darner keeps them in the menu's own file, here they are in `settings.ini`
 //! with all the others. A row whose setting this program gets later is found by its name.
-use larp_game::settings::Setting;
+use bwcompat_game::settings::Setting;
 
 use crate::settings::{self, Shown};
 
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn every_value_of_a_row_is_a_choice_of_its_setting() {
         for row in super::super::super::extra::STARTS {
-            let Some(of) = larp_game::settings::SETTINGS.iter().find(|s| s.key == name(row.key)) else { continue };
+            let Some(of) = bwcompat_game::settings::SETTINGS.iter().find(|s| s.key == name(row.key)) else { continue };
             let missing: Vec<_> = row.values.iter().map(|v| v.0).filter(|v| choice(row.key, v, of).is_none()).collect();
             let known: &[&str] = match row.key {
                 "hw_rt_host" => &["inplace"],

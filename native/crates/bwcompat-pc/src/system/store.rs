@@ -11,8 +11,8 @@
 //! were written.
 //!
 //! A store that is small, or a PC with little memory, would then write all day long: from three fifths of the room on, what is large is kept only
-//! when it is unpacked a second time in a run. (That rule and the stretches are from Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage/store.rs`,
-//! GPL-3.0-or-later. `LARP_DSTORAGE_TWO_HIT`: 0 never, 1 always.)
+//! when it is unpacked a second time in a run. (That rule and the stretches are from Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage/store.rs`,
+//! GPL-3.0-or-later. `BWCOMPAT_DSTORAGE_TWO_HIT`: 0 never, 1 always.)
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fs::OpenOptions;
@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, MutexGuard, RwLock};
 use std::time::Duration;
 
-use larp_formats::bcpack;
+use bwcompat_formats::bcpack;
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use zlib_rs::crc32::crc32;
 
@@ -32,7 +32,7 @@ use super::files::File;
 use super::Patience;
 use super::saves::{has_room, stays};
 
-const LETTERS: &[u8; 16] = b"larp dstorage\0\0\0";
+const LETTERS: &[u8; 16] = b"BW dstorage\0\0\0\0\0";
 /// How the two files are laid out.
 const LAYOUT: u32 = 1;
 const START: usize = 48;
@@ -47,7 +47,7 @@ const WAITING: usize = 64 << 20;
 
 /// With less than this it does not go on over what it has when the disk is full: it would be gone before it is of use.
 const WORTH: u64 = 1 << 30;
-/// So much of the disk stays free, if the player says nothing else (`LARP_KEEP_MIN_FREE_MB`). The classic version leaves 4 GiB, but the disk may be the one
+/// So much of the disk stays free, if the player says nothing else (`BWCOMPAT_KEEP_MIN_FREE_MB`). The classic version leaves 4 GiB, but the disk may be the one
 /// Windows is on, and a full one is worse than a texture that is unpacked again. (Tests write little, and to any disk.)
 const LEAVES: u64 = if cfg!(test) { 4 << 30 } else { 40 << 30 };
 /// How many bytes are given up together. (Of a small store a quarter.)
@@ -207,7 +207,7 @@ impl Once {
             let known = unsafe { GlobalMemoryStatusEx(&mut all) } != 0;
             known && all.ullTotalPhys.div_ceil(1 << 30) <= 24
         };
-        match std::env::var("LARP_DSTORAGE_TWO_HIT").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+        match std::env::var("BWCOMPAT_DSTORAGE_TWO_HIT").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
             "1" | "on" | "true" | "yes" => Once::new(true),
             "0" | "off" | "false" | "no" => Once::never(),
             _ => Once::new(most <= 32 << 30 || little()),

@@ -2,8 +2,8 @@
 //! picture made large without it for the few frames that Ray Reconstruction has no surfaces for.
 //!
 //! A number that is none in the picture or in how it moved is spread by DLSS over its block and stays in its history: small black squares that take
-//! frames to fade. The engine's own textures are never written; DLSS reads copies. From Blackwall Compatibility's `crates/larp-gpu/src/dlss.rs` and its
-//! `sanitize.rs`, `bias_mask.rs`, `mask_combine.rs` and `menu.rs`, parts of them after larp-more-better, VODKA and LarpCity (GPL-3.0-or-later).
+//! frames to fade. The engine's own textures are never written; DLSS reads copies. From Blackwall Compatibility's `crates/bwcompat-gpu/src/dlss.rs` and its
+//! `sanitize.rs`, `bias_mask.rs`, `mask_combine.rs` and `menu.rs`, parts of them after upstream, VODKA and upstream (GPL-3.0-or-later).
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
@@ -22,36 +22,36 @@ pub(super) fn unless_off(value: Option<&str>) -> bool {
 
 pub(super) fn nr_force_env() -> bool {
     static FORCE: OnceLock<bool> = OnceLock::new();
-    *FORCE.get_or_init(|| nr_force(std::env::var("LARP_NR_FORCE").ok().as_deref()))
+    *FORCE.get_or_init(|| nr_force(std::env::var("BWCOMPAT_NR_FORCE").ok().as_deref()))
 }
 
 pub(super) fn says(name: &str) -> bool {
     let enabled = unless_off(std::env::var(name).ok().as_deref());
     // Force keeps the selected model through low-headroom warnings and
     // over-budget pauses. This never requests NR on behalf of the player.
-    enabled && !(name == "LARP_PC_NR_PRESSURE" && nr_force_env())
+    enabled && !(name == "BWCOMPAT_PC_NR_PRESSURE" && nr_force_env())
 }
 
 fn nr_force(value: Option<&str>) -> bool {
     value.is_some_and(|v| ["1", "on", "true", "yes"].iter().any(|on| v.trim().eq_ignore_ascii_case(on)))
 }
 
-/// LARP_PC_RR_GPU_OPT=0 restores separate preparation barriers and overlap snapshots.
+/// BWCOMPAT_PC_RR_GPU_OPT=0 restores separate preparation barriers and overlap snapshots.
 pub(super) fn rr_gpu_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_RR_GPU_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_RR_GPU_OPT"))
 }
 
 /// Common rollback for the renderer's idle VRAM and streaming changes.
 pub(super) fn vram_trim() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_VRAM_TRIM_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_VRAM_TRIM_OPT"))
 }
 
-/// `LARP_PC_SCREEN_OPT2=0`: each present and each picture of the upscaler's takes memory anew for its lists of what it uses, as before.
+/// `BWCOMPAT_PC_SCREEN_OPT2=0`: each present and each picture of the upscaler's takes memory anew for its lists of what it uses, as before.
 pub(super) fn screen_opt2() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_SCREEN_OPT2"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_SCREEN_OPT2"))
 }
 
 /// What a frame lists, in the memory the frame before had for it.
@@ -92,7 +92,7 @@ impl Numbers {
 
 // ---- Which mask ----------------------------------------------------------------------------------------------------------------------------
 
-/// `LARP_DLSS_BIAS_MASK`: whose mask DLSS goes by.
+/// `BWCOMPAT_DLSS_BIAS_MASK`: whose mask DLSS goes by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Masks {
     /// The engine's; for Ray Reconstruction one by how bright the picture is where the engine has none.
@@ -116,13 +116,13 @@ impl Masks {
 
     pub(super) fn now() -> Masks {
         static MASKS: OnceLock<Masks> = OnceLock::new();
-        *MASKS.get_or_init(|| Masks::of(&std::env::var("LARP_DLSS_BIAS_MASK").unwrap_or_default()))
+        *MASKS.get_or_init(|| Masks::of(&std::env::var("BWCOMPAT_DLSS_BIAS_MASK").unwrap_or_default()))
     }
 
     /// Whether the engine's two masks are wanted: where light of its own is, and what is seen through.
     pub(super) fn wants(self) -> [bool; 2] {
         static BOTH: OnceLock<bool> = OnceLock::new();
-        let both = *BOTH.get_or_init(|| says("LARP_DLSS_MASK_COMBINE"));
+        let both = *BOTH.get_or_init(|| says("BWCOMPAT_DLSS_MASK_COMBINE"));
         [matches!(self, Masks::Auto | Masks::Engine), self == Masks::Auto && both]
     }
 
@@ -267,17 +267,17 @@ pub(super) fn ahead(device: &ID3D12Device) {
     }
 }
 
-/// Whether DLSS reads copies without what is no number (`LARP_DLSS_SANITIZE`), and whether a broken colour takes those around it and not black
-/// (`LARP_DLSS_SANITIZE_FILL`).
+/// Whether DLSS reads copies without what is no number (`BWCOMPAT_DLSS_SANITIZE`), and whether a broken colour takes those around it and not black
+/// (`BWCOMPAT_DLSS_SANITIZE_FILL`).
 fn cleans() -> (bool, bool) {
     static ON: OnceLock<(bool, bool)> = OnceLock::new();
-    *ON.get_or_init(|| (says("LARP_DLSS_SANITIZE"), says("LARP_DLSS_SANITIZE_FILL")))
+    *ON.get_or_init(|| (says("BWCOMPAT_DLSS_SANITIZE"), says("BWCOMPAT_DLSS_SANITIZE_FILL")))
 }
 
-/// The same for FSR and XeSS (`LARP_UPSCALER_SANITIZE`).
+/// The same for FSR and XeSS (`BWCOMPAT_UPSCALER_SANITIZE`).
 pub(super) fn cleans_for_others() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_UPSCALER_SANITIZE"))
+    *ON.get_or_init(|| says("BWCOMPAT_UPSCALER_SANITIZE"))
 }
 
 /// Records copies of the picture and of how it moved without what is no number, of these corners of them. None: it is read as it is. The textures
@@ -292,7 +292,7 @@ pub(super) fn clean(device: &ID3D12Device, batch: &Batch, of: [(&Arc<Tex>, [u32;
 
 fn batch_inputs() -> bool {
     static BATCH: OnceLock<bool> = OnceLock::new();
-    *BATCH.get_or_init(|| says("LARP_PC_DLSS_SANITIZE_BATCH"))
+    *BATCH.get_or_init(|| says("BWCOMPAT_PC_DLSS_SANITIZE_BATCH"))
 }
 
 /// The resting state of private sanitize copies (`Is::Input` when batched, else `Is::Home`).
@@ -371,7 +371,7 @@ fn sanitize_in(device: &ID3D12Device, batch: &Batch, of: [(&Arc<Tex>, [u32; 2]);
     // The requested corners can differ even when the allocations match (output-resolution motion).
     let areas = of.map(|(t, a)| [a[0].min(t.title.width as u32), a[1].min(t.title.height)]);
     let pair = match (&copies, &mut made.clean_pair) {
-        ([Some(c), Some(v)], Some(pass)) if areas[0] == areas[1] && *PAIR.get_or_init(|| says("LARP_DLSS_CLEAN_PAIR")) => Some((pass, c, v)),
+        ([Some(c), Some(v)], Some(pass)) if areas[0] == areas[1] && *PAIR.get_or_init(|| says("BWCOMPAT_DLSS_CLEAN_PAIR")) => Some((pass, c, v)),
         _ => None,
     };
     if pair.is_none() && made.clean.is_none() {
@@ -498,7 +498,7 @@ fn sanitize_copies_return_home_on_a_compute_list() {
     let full = [16, 16];
     // Count 8x8 groups on the card. The first pair matches only after clamping.
     let cases = [
-        ([(&color, [32, 16]), (&vectors, full)], [true, true], if says("LARP_DLSS_CLEAN_PAIR") { 4 } else { 8 }),
+        ([(&color, [32, 16]), (&vectors, full)], [true, true], if says("BWCOMPAT_DLSS_CLEAN_PAIR") { 4 } else { 8 }),
         ([(&color, full), (&vectors, [7, 13])], [true, true], 6),
         ([(&color, full), (&unorm, full)], [true, false], 4),
         ([(&unorm, full), (&vectors, full)], [false, true], 4),

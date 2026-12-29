@@ -1,4 +1,4 @@
-//! Max Ray Tracing ("Beer RR", the setting `beer_rr` or `LARP_RR_RAW_TITLE=beer`): Ray Reconstruction gets every ray of what the world mirrors as it
+//! Max Ray Tracing ("Beer RR", the setting `beer_rr` or `BWCOMPAT_RR_RAW_TITLE=beer`): Ray Reconstruction gets every ray of what the world mirrors as it
 //! came, where it otherwise gets the engine's smoothed picture of a quarter of them.
 //!
 //! The title is changed for it before it runs ([`super::raw_title`]), so the choice counts at the next start. Then, while Ray Reconstruction makes the
@@ -13,9 +13,9 @@
 //! In between (a menu, Ray Reconstruction switched off) the engine's programs run as they are, but for the one that writes which surfaces are smooth
 //! enough: that one is in the form that goes beside ours ([`TITLES`]). If something is missing the title stays as it is, and the log says what.
 //!
-//! From Blackwall Compatibility's `crates/larp-gpu/src/rrraw.rs` and `rrraw/` and `crates/larp-hle/src/rrtitle.rs`, after larp-more-better v0.8.1 (Beer) and
+//! From Blackwall Compatibility's `crates/bwcompat-gpu/src/rrraw.rs` and `rrraw/` and `crates/bwcompat-hle/src/rrtitle.rs`, after upstream v0.8.1 (Beer) and
 //! Foxhound's beer (GPL-3.0-or-later). (That the engine frees two of its lists twice when nothing is made larger, see `engine/ultra.rs`, and that water
-//! turns to squares if the size changes in play, which it never does here, LarpSandwich Native by MochaMishu has found too.)
+//! turns to squares if the size changes in play, which it never does here, upstream Native by MochaMishu has found too.)
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
@@ -45,8 +45,8 @@ pub(crate) fn ask(on: bool) {
     ASKED.store(on, Relaxed);
 }
 
-/// What the switches and the setting come to, and what is to be said of the switches. `title`, `raw`: `LARP_RR_RAW_TITLE`, which goes before the
-/// setting, and `LARP_RR_RAW`, which can only take it back.
+/// What the switches and the setting come to, and what is to be said of the switches. `title`, `raw`: `BWCOMPAT_RR_RAW_TITLE`, which goes before the
+/// setting, and `BWCOMPAT_RR_RAW`, which can only take it back.
 fn wants(title: Option<&str>, raw: Option<&str>, setting: bool) -> (bool, Option<String>) {
     let said = |v: Option<&str>| v.map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty());
     let (title, raw) = (said(title), said(raw));
@@ -54,10 +54,10 @@ fn wants(title: Option<&str>, raw: Option<&str>, setting: bool) -> (bool, Option
         None => (setting, None),
         Some("beer") => (true, None),
         Some("0" | "off") => (false, None),
-        Some(other) => (false, Some(format!("LARP_RR_RAW_TITLE={other}: only `beer` is known here; it stays off"))),
+        Some(other) => (false, Some(format!("BWCOMPAT_RR_RAW_TITLE={other}: only `beer` is known here; it stays off"))),
     };
     let taken_back = on && raw.as_deref().is_some_and(|raw| !matches!(raw, "1" | "arm"));
-    if taken_back { (false, Some("LARP_RR_RAW says no; it stays off".into())) } else { (on, why) }
+    if taken_back { (false, Some("BWCOMPAT_RR_RAW says no; it stays off".into())) } else { (on, why) }
 }
 
 /// [`wants`], but never where rays find nothing: the buffers it would hand on are empty then. (`rays` is asked only if it is wanted at all.)
@@ -68,7 +68,7 @@ fn wants_with_rays((on, why): (bool, Option<String>), rays: impl FnOnce() -> boo
 /// What this start is to have, of the switches, the setting and ray tracing.
 fn decided() -> (bool, Option<String>) {
     let of = |name| std::env::var(name).ok();
-    wants_with_rays(wants(of("LARP_RR_RAW_TITLE").as_deref(), of("LARP_RR_RAW").as_deref(), ASKED.load(Relaxed)), super::light::rays)
+    wants_with_rays(wants(of("BWCOMPAT_RR_RAW_TITLE").as_deref(), of("BWCOMPAT_RR_RAW").as_deref(), ASKED.load(Relaxed)), super::light::rays)
 }
 
 /// Whether this start is to have it.
@@ -81,7 +81,7 @@ pub(super) fn wanted() -> bool {
 /// which are what it is for, lie well below.
 const ROUGH: f32 = 0.35;
 
-/// `LARP_RR_RAW_ROUGH`: a roughness between 0 and 1 (none: [`ROUGH`]); `1`, `all` or `off` give every surface its raw rays, as before. And what is to
+/// `BWCOMPAT_RR_RAW_ROUGH`: a roughness between 0 and 1 (none: [`ROUGH`]); `1`, `all` or `off` give every surface its raw rays, as before. And what is to
 /// be said of it.
 fn rough_from(said: Option<&str>) -> (f32, Option<String>) {
     let Some(said) = said.map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty()) else { return (ROUGH, None) };
@@ -91,7 +91,7 @@ fn rough_from(said: Option<&str>) -> (f32, Option<String>) {
     match said.parse::<f32>() {
         Ok(v) if v >= 1.0 => (1.0, None),
         Ok(v) if v > 0.0 => (v, None),
-        _ => (ROUGH, Some(format!("LARP_RR_RAW_ROUGH={said}: a roughness between 0 and 1, or `all`, is known; {ROUGH} it is"))),
+        _ => (ROUGH, Some(format!("BWCOMPAT_RR_RAW_ROUGH={said}: a roughness between 0 and 1, or `all`, is known; {ROUGH} it is"))),
     }
 }
 
@@ -99,7 +99,7 @@ fn rough_from(said: Option<&str>) -> (f32, Option<String>) {
 /// keeps the engine's own. A door handle or a hinge has a few, the corner of a wall 25, its edge 45.
 const ALIKE: u32 = 20;
 
-/// `LARP_RR_RAW_ALIKE`: 0 to 81 (none: [`ALIKE`]); 0 or `off` give small things their raw rays, as before. And what is to be said of it.
+/// `BWCOMPAT_RR_RAW_ALIKE`: 0 to 81 (none: [`ALIKE`]); 0 or `off` give small things their raw rays, as before. And what is to be said of it.
 fn alike_from(said: Option<&str>) -> (u32, Option<String>) {
     let Some(said) = said.map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty()) else { return (ALIKE, None) };
     if said == "off" {
@@ -107,7 +107,7 @@ fn alike_from(said: Option<&str>) -> (u32, Option<String>) {
     }
     match said.parse::<u32>() {
         Ok(n) if n <= 81 => (n, None),
-        _ => (ALIKE, Some(format!("LARP_RR_RAW_ALIKE={said}: a number from 0 to 81, or `off`, is known; {ALIKE} it is"))),
+        _ => (ALIKE, Some(format!("BWCOMPAT_RR_RAW_ALIKE={said}: a number from 0 to 81, or `off`, is known; {ALIKE} it is"))),
     }
 }
 
@@ -115,7 +115,7 @@ fn alike_from(said: Option<&str>) -> (u32, Option<String>) {
 fn alike() -> u32 {
     static ALIKE_NOW: OnceLock<u32> = OnceLock::new();
     *ALIKE_NOW.get_or_init(|| {
-        let (alike, why) = alike_from(std::env::var("LARP_RR_RAW_ALIKE").ok().as_deref());
+        let (alike, why) = alike_from(std::env::var("BWCOMPAT_RR_RAW_ALIKE").ok().as_deref());
         if let Some(why) = why {
             tracing::warn!("Max Ray Tracing: {why}");
         }
@@ -127,7 +127,7 @@ fn alike() -> u32 {
 fn rough() -> f32 {
     static ROUGHEST: OnceLock<f32> = OnceLock::new();
     *ROUGHEST.get_or_init(|| {
-        let (rough, why) = rough_from(std::env::var("LARP_RR_RAW_ROUGH").ok().as_deref());
+        let (rough, why) = rough_from(std::env::var("BWCOMPAT_RR_RAW_ROUGH").ok().as_deref());
         if let Some(why) = why {
             tracing::warn!("Max Ray Tracing: {why}");
         }
@@ -181,7 +181,7 @@ pub(super) unsafe fn install(base: usize, pack: &Pack, device: &ID3D12Device) ->
     if !on {
         return Ok(());
     }
-    for name in ["LARP_RR_RAW_KEEP", "LARP_RR_RAW_GUIDES", "LARP_RR_RAW_SPECMV"] {
+    for name in ["BWCOMPAT_RR_RAW_KEEP", "BWCOMPAT_RR_RAW_GUIDES", "BWCOMPAT_RR_RAW_SPECMV"] {
         if of(name).is_some_and(|v| !v.trim().is_empty()) {
             tracing::warn!("Max Ray Tracing: {name} does nothing here");
         }
@@ -556,10 +556,10 @@ struct Energy<'a> {
     alike: u32,
 }
 
-/// `LARP_RR_RAW_FINITE=0`: a pixel in a place without traced rays keeps an endless sample, as before. It is packed as the brightest there is: a white dot.
+/// `BWCOMPAT_RR_RAW_FINITE=0`: a pixel in a place without traced rays keeps an endless sample, as before. It is packed as the brightest there is: a white dot.
 fn finite_only() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_RR_RAW_FINITE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_RR_RAW_FINITE"))
 }
 
 fn energy(device: &ID3D12Device, list: &ID3D12GraphicsCommandList7, e: &Energy) -> Result<(), String> {
@@ -817,7 +817,7 @@ impl Recorder {
     /// None: there is no such texture (any more), which is no failure.
     unsafe fn exposure(&mut self, pipe: Pipe) -> Result<Option<Exposure>, String> {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*ON.get_or_init(|| super::dlss_inputs::says("LARP_RR_RAW_EXPOSURE")) {
+        if !*ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_RR_RAW_EXPOSURE")) {
             // SAFETY: as for raw_solid.
             return Ok(unsafe { self.shown_if_present(pipe, EXPOSURE, "how bright the picture is") }?.map(Exposure::Target));
         }

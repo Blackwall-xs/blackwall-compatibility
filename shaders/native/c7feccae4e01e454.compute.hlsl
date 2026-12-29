@@ -1,4 +1,4 @@
-// LARP_PC_C7FECCAE. The class-zero march in the pack is already gather_classified.
+// BWCOMPAT_PC_C7FECCAE. The class-zero march in the pack is already gather_classified.
 // In this class every broadcast is of a root/constant value, a group-indexed tile,
 // a read-only buffer at a group-uniform address, or a function of those values.
 // In particular detailRow comes from M[31].z, never a per-ray step. Let the

@@ -4,20 +4,20 @@
 //! `darner run` before the title starts).
 //!
 //! What each row does in this build:
-//! - Console add-ons owned (`LARP_DLC_OWNED`): the store answers that the
+//! - Console add-ons owned (`BWCOMPAT_DLC_OWNED`): the store answers that the
 //!   player owns the title's add-ons, for players who own them on their console
 //!   (`darner_hle` `xstore.rs`; default off).
-//! - Early depth test (`LARP_EARLY_DEPTH`): the base's early depth test of
+//! - Early depth test (`BWCOMPAT_EARLY_DEPTH`): the base's early depth test of
 //!   the translation, `0` takes it away (`darner_shader::emit::early_depth_on`).
-//! - Card compares from (`LARP_CARD_BUFFERS_MIN_KB`): the least size of a
+//! - Card compares from (`BWCOMPAT_CARD_BUFFERS_MIN_KB`): the least size of a
 //!   title buffer copy in the card's memory (`darner_gpu` `shadow::card_least`;
 //!   the base's 1024 stays its default).
-//! - Recording threads (`LARP_RECORDING_THREADS`): the base's added
+//! - Recording threads (`BWCOMPAT_RECORDING_THREADS`): the base's added
 //!   recording threads (`apps/darner` `subrender.rs`; the base's default,
 //!   the most the build allows, stays).
-//! - Rain fog fix (`LARP_RAIN_RANGE`), Record set guard
-//!   (`LARP_RECORD_GUARD`), Step over game checks
-//!   (`LARP_SKIP_TITLE_ASSERTS`): fixes of the title's code
+//! - Rain fog fix (`BWCOMPAT_RAIN_RANGE`), Record set guard
+//!   (`BWCOMPAT_RECORD_GUARD`), Step over game checks
+//!   (`BWCOMPAT_SKIP_TITLE_ASSERTS`): fixes of the title's code
 //!   (`apps/darner` `hooks.rs`, `record_guard.rs`; `darner_loader` `crash.rs`).
 //!
 //! The others ([`WAITING`]) drive parts of Darner's renderer the base does

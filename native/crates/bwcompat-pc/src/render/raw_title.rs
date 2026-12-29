@@ -2,7 +2,7 @@
 //! drawn, every ray of them, and neither made larger nor smoothed over the screen. Every place is looked at before any is changed; if one is not what
 //! it should be, none is.
 //!
-//! From Blackwall Compatibility's `crates/larp-hle/src/rrtitle.rs`, after larp-more-better v0.8.1 (Beer, GPL-3.0-or-later).
+//! From Blackwall Compatibility's `crates/bwcompat-hle/src/rrtitle.rs`, after upstream v0.8.1 (Beer, GPL-3.0-or-later).
 
 struct Site {
     what: &'static str,
@@ -15,7 +15,7 @@ struct Site {
 const HALVED: &[u8] = &[1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 const WHOLE: &[u8] = &[0; 12];
 
-/// (The first three are changed for `LARP_TITLE_DENOISERS=0` as well, [`super::rr::filters_off`]: they may be done already.)
+/// (The first three are changed for `BWCOMPAT_TITLE_DENOISERS=0` as well, [`super::rr::filters_off`]: they may be done already.)
 const SITES: [Site; 7] = [
     Site { what: "its reflections are not made larger", at: 0x015E_B674, has: &[0x0f, 0x97, 0x05, 0xdd, 0x28, 0x56, 0x05], gets: &[0xc6, 0x05, 0xdd, 0x28, 0x56, 0x05, 0x00] },
     Site { what: "nor smoothed", at: 0x01EE_D726, has: &[0x8b, 0x8d, 0x38, 0x01, 0x00, 0x00], gets: &[0x31, 0xc9, 0x0f, 0x1f, 0x40, 0x00] },
@@ -41,7 +41,7 @@ pub(super) enum Refused {
 /// The program of the build all of this is for is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn change(base: usize) -> Result<(), Refused> {
     // SAFETY: by contract; what is at each place is compared by the loader once more.
-    unsafe { change_with(base, &SITES, |at, has, gets| larp_loader::patch(at, has, gets).map_err(|e| e.to_string())) }
+    unsafe { change_with(base, &SITES, |at, has, gets| bwcompat_loader::patch(at, has, gets).map_err(|e| e.to_string())) }
 }
 
 /// # Safety
@@ -112,10 +112,10 @@ mod tests {
         assert!(SITES.iter().all(|s| s.has.len() == s.gets.len() && s.has != s.gets));
     }
 
-    /// The first three are `larp-game`'s too.
+    /// The first three are `bwcompat-game`'s too.
     #[test]
     fn the_places_are_those_of_the_engine_s_filters() {
-        let build = larp_game::identify(crate::title::BUILD).unwrap();
+        let build = bwcompat_game::identify(crate::title::BUILD).unwrap();
         let known: Vec<_> = [build.denoiser_filters, build.denoiser_histories].into_iter().flatten().collect();
         for site in &SITES[..3] {
             assert!(known.iter().any(|p| (p.rva, p.expect, p.write) == (site.at, site.has, site.gets)), "{}", site.what);

@@ -13,9 +13,9 @@ pub(super) fn compatible(bindings: &[u8], code: &[u8]) -> bool {
     blake3::hash(bindings).to_hex().as_str() == BINDINGS && blake3::hash(code).to_hex().as_str() == ORIGINAL
 }
 
-/// `LARP_RDNA2_NIGHT_SHADOWS=0`: the pack's own runs, to compare.
+/// `BWCOMPAT_RDNA2_NIGHT_SHADOWS=0`: the pack's own runs, to compare.
 pub(super) fn enabled() -> bool {
-    enabled_for(card::radeon(), light::rays(), super::super::dlss_inputs::says("LARP_RDNA2_NIGHT_SHADOWS"))
+    enabled_for(card::radeon(), light::rays(), super::super::dlss_inputs::says("BWCOMPAT_RDNA2_NIGHT_SHADOWS"))
 }
 
 fn enabled_for(radeon: Option<card::Radeon>, rays: bool, allowed: bool) -> bool {

@@ -9,9 +9,9 @@
 //! A program's binding data is read when it is first asked for and kept.
 //!
 //! For the usual form, a swap folder wins over verified DXIL embedded in the executable, then the pack supplies form 83 or 0.
-//! `LARP_PC_NATIVE_SHADERS=0` disables only the embedded programs. Explicit requests for the title's own programs still apply.
-//! `LARP_PC_ROAD_NORMALS=0` returns just the concrete road pixel and quad programs to the pack.
-//! `LARP_PC_MESH_2EE0=1` opts back into the embedded `2ee026ab4e20bbd5` mesh override (off by default).
+//! `BWCOMPAT_PC_NATIVE_SHADERS=0` disables only the embedded programs. Explicit requests for the title's own programs still apply.
+//! `BWCOMPAT_PC_ROAD_NORMALS=0` returns just the concrete road pixel and quad programs to the pack.
+//! `BWCOMPAT_PC_MESH_2EE0=1` opts back into the embedded `2ee026ab4e20bbd5` mesh override (off by default).
 //!
 //! Of the forms two are of use here. [`USUAL`] is the program as it is. [`JOINED`] is one half of a pair of a mesh and a pixel program
 //! whose values between them would not fit a mesh program's output if the mesh program handed on all it can: there the usual mesh program
@@ -53,7 +53,7 @@ const PLAIN: u8 = 3;
 const SECOND: std::ops::RangeInclusive<u8> = 80..=95;
 /// Hands Ray Reconstruction the reflection rays raw: for Max Ray Tracing.
 pub const REFLECTIONS: u8 = 80;
-/// Hands Ray Reconstruction the shadow rays raw: for `LARP_RAW_SHADOWS`.
+/// Hands Ray Reconstruction the shadow rays raw: for `BWCOMPAT_RAW_SHADOWS`.
 pub const RAW_SHADOWS: u8 = 81;
 /// The title's own program where the usual form is one of ours.
 pub const TITLES: u8 = 82;
@@ -153,7 +153,7 @@ impl Deref for Code {
 }
 
 /// Promote only verified usual-form DXIL here (`include_bytes!`). Never discover work in progress in `shaders/native`.
-/// Check the shader interface and wave requirements before promotion, as for `larp-pack`'s form 83.
+/// Check the shader interface and wave requirements before promotion, as for `bwcompat-pack`'s form 83.
 const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0x0c02_8454_b585_43f0, stage: Stage::Compute, expected_binds: "92a48d1eeb3d5a39", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/0c028454b58543f0.compute.dxil") },
     BuiltinNative { hash: 0x191e_caed_66ee_a3b1, stage: Stage::Compute, expected_binds: "6866917a4b866c6d", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/191ecaed66eea3b1.compute.dxil") },
@@ -310,8 +310,8 @@ fn opt_in(setting: Option<&str>) -> bool {
 impl Builtins {
     fn new(shaders: &'static [BuiltinNative], setting: Option<&str>, nvidia: bool) -> Self {
         let off = setting.is_some_and(|s| matches!(s.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
-        let road_normals = !std::env::var("LARP_PC_ROAD_NORMALS").is_ok_and(|v| v.trim() == "0");
-        let mesh_2ee0 = opt_in(std::env::var("LARP_PC_MESH_2EE0").ok().as_deref());
+        let road_normals = !std::env::var("BWCOMPAT_PC_ROAD_NORMALS").is_ok_and(|v| v.trim() == "0");
+        let mesh_2ee0 = opt_in(std::env::var("BWCOMPAT_PC_MESH_2EE0").ok().as_deref());
         Self { enabled: !off, shaders: if off { &[] } else { shaders }, nvidia, road_normals, mesh_2ee0, usual: super::prepare::fast().then(OnceLock::new) }
     }
 
@@ -332,7 +332,7 @@ impl Builtins {
 /// Another name when other programs of ours run in the place of the pack's: what is compiled of those before is of no use, and the pack's file says
 /// nothing of it.
 pub(super) fn ours() -> super::compiled::Name {
-    let off = std::env::var("LARP_PC_NATIVE_SHADERS").ok();
+    let off = std::env::var("BWCOMPAT_PC_NATIVE_SHADERS").ok();
     let builtins = Builtins::new(BUILTIN_NATIVE, off.as_deref(), super::is_nvidia());
     let base = named_by(builtins.shaders, builtins.road_normals, builtins.mesh_2ee0);
     night::named(base, builtins.enabled && night::enabled())
@@ -394,7 +394,7 @@ impl Pack {
     pub fn open(path: &Path) -> Result<Self, String> {
         let map = Map::of(path)?;
         let programs = index(map.bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
-        let builtins = Builtins::new(BUILTIN_NATIVE, std::env::var("LARP_PC_NATIVE_SHADERS").ok().as_deref(), super::is_nvidia());
+        let builtins = Builtins::new(BUILTIN_NATIVE, std::env::var("BWCOMPAT_PC_NATIVE_SHADERS").ok().as_deref(), super::is_nvidia());
         Ok(Self { map: Arc::new(map), programs, others: None, builtins, enhanced: None, layers: Vec::new(), overlays: Default::default() })
     }
 
@@ -626,10 +626,10 @@ const FOG_TARGETS: [u32; 9] = [17, 18, 19, 20, 21, 22, 23, 24, 25];
 /// blocks with upright edges in it, the clouds in them gray (issue #91, found by Stervakim; #95 by Ememas07).
 const FOG_TARGETS_BEFORE: [u32; 9] = [17, 21, 22, 20, 18, 19, 24, 23, 25];
 
-/// `LARP_FOG_TARGETS=0`: such a pack is taken as it is.
+/// `BWCOMPAT_FOG_TARGETS=0`: such a pack is taken as it is.
 fn fog_targets_mended() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_FOG_TARGETS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_FOG_TARGETS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
 }
 
 /// A pack is made anew after an update, but the player may play with the old one meanwhile, for as long as they like. So its one table that is known
@@ -685,7 +685,7 @@ pub(crate) mod tests {
 
     /// The pack of this PC, for the tests that go through all of it (another one: `BWCOMPAT_TEST_PACK=<file>`).
     pub(crate) fn real() -> PathBuf {
-        std::env::var_os("BWCOMPAT_TEST_PACK").map_or_else(|| PathBuf::from(r"WORK\Larp\bin-htest\shader-replace\native.pack"), PathBuf::from)
+        std::env::var_os("BWCOMPAT_TEST_PACK").map_or_else(|| PathBuf::from(r"WORK\BwCompat\bin-htest\shader-replace\native.pack"), PathBuf::from)
     }
 
     /// A pack to write: hash, stage, form, binding data, code.

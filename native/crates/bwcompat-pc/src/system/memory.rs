@@ -199,7 +199,7 @@ static HEAP: OnceLock<Heap> = OnceLock::new();
 
 impl Heap {
     fn new(bytes: usize, align: usize) -> Option<Heap> {
-        let asked = larp_core::switch::word("LARP_PC_HEAP_PIECE_MB", &["16", "32"]);
+        let asked = bwcompat_core::switch::word("BWCOMPAT_PC_HEAP_PIECE_MB", &["16", "32"]);
         let piece = piece_bytes(physical_memory(), asked);
         Self::with_piece(bytes, align, piece)
     }
@@ -475,25 +475,25 @@ const TABLE_NAMED: [usize; 3] = [0x247_3FA1, 0x247_4079, 0x247_40EC];
 pub(super) unsafe fn install(base: usize) -> Result<(), String> {
     // SAFETY (all of it): functions, code and data of the build's, each compared with what it should be before it is written.
     unsafe {
-        let replace = |rva: usize, entry: &[u8], ours: usize| larp_loader::replace(base + rva, entry, ours).map_err(|e| format!("the memory function at +{rva:x}: {e}"));
+        let replace = |rva: usize, entry: &[u8], ours: usize| bwcompat_loader::replace(base + rva, entry, ours).map_err(|e| format!("the memory function at +{rva:x}: {e}"));
         replace(0x1D4_88A0, &[0x56, 0x48, 0x83, 0xEC, 0x20], pool as *const () as usize)?;
         replace(0x5EB_1FA0, &[0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCA], pool_range as *const () as usize)?;
         replace(0x247_4660, &[0x48, 0x83, 0xEC, 0x28, 0x4C, 0x8D, 0x44, 0x24, 0x20], pool_page as *const () as usize)?;
         replace(0x1E8_6440, &[0x55, 0x41, 0x57, 0x41, 0x56], frames as *const () as usize)?;
         replace(0x221_A620, &[0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28], hand_out as *const () as usize)?;
         for (rva, was, gets) in HEAP_SIZES {
-            larp_loader::patch(base + rva, &was.to_le_bytes(), &gets.to_le_bytes()).map_err(|e| format!("a heap's size at +{rva:x}: {e}"))?;
+            bwcompat_loader::patch(base + rva, &was.to_le_bytes(), &gets.to_le_bytes()).map_err(|e| format!("a heap's size at +{rva:x}: {e}"))?;
         }
         let (rva, was, gets) = SHARED_PAGES;
-        larp_loader::patch(base + rva, &was, &gets).map_err(|e| format!("the pools' shared pages: {e}"))?;
-        let table = larp_loader::near_data(base + TABLE, POOL_PAGES * 8).map_err(|e| format!("the pool's table: {e}"))?;
+        bwcompat_loader::patch(base + rva, &was, &gets).map_err(|e| format!("the pools' shared pages: {e}"))?;
+        let table = bwcompat_loader::near_data(base + TABLE, POOL_PAGES * 8).map_err(|e| format!("the pool's table: {e}"))?;
         for rva in TABLE_NAMED {
             let named = |at: usize| {
                 let mut code = [0x4C, 0x8D, 0x1D, 0, 0, 0, 0];
                 code[3..].copy_from_slice(&((at as i64 - (base + rva + 7) as i64) as i32).to_le_bytes());
                 code
             };
-            larp_loader::patch(base + rva, &named(base + TABLE), &named(table)).map_err(|e| format!("the pool's table at +{rva:x}: {e}"))?;
+            bwcompat_loader::patch(base + rva, &named(base + TABLE), &named(table)).map_err(|e| format!("the pool's table at +{rva:x}: {e}"))?;
         }
         POOL_TABLE.store(table, Relaxed);
     }

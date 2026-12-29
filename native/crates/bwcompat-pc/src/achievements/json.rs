@@ -1,4 +1,4 @@
-// Adapted from VODKA v0.8.0 / larp-more-better v0.7.0, GPL-3.0-or-later (862f596).
+// Adapted from VODKA v0.8.0 / upstream v0.7.0, GPL-3.0-or-later (862f596).
 //! Depth-limited RFC 8259 parser for the local store.
 use std::collections::BTreeMap;
 

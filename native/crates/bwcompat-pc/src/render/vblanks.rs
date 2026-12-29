@@ -4,8 +4,8 @@
 //! ([`super::pace`]) runs a thousandth faster than that, so as to be never the one that is waited for. After the present the queue of pictures is let
 //! run empty but for one, or each frame would be shown two late.
 //!
-//! Not with generated pictures or Frame Warp, whose presents have a time of their own. `LARP_VSYNC_HOLD=0`: a present waits for one refresh. From
-//! Blackwall Compatibility's `crates/larp-gpu/src/host/vblanks.rs`, which has it from larp-more-better v0.6.3 (GPL-3.0-or-later).
+//! Not with generated pictures or Frame Warp, whose presents have a time of their own. `BWCOMPAT_VSYNC_HOLD=0`: a present waits for one refresh. From
+//! Blackwall Compatibility's `crates/bwcompat-gpu/src/host/vblanks.rs`, which has it from upstream v0.6.3 (GPL-3.0-or-later).
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -72,7 +72,7 @@ pub(super) fn frame_us() -> u32 {
 pub(super) fn held(window: usize, alone: bool) -> u32 {
     static ON: OnceLock<bool> = OnceLock::new();
     static SAID: AtomicU32 = AtomicU32::new(1);
-    let on = || *ON.get_or_init(|| !std::env::var("LARP_VSYNC_HOLD").is_ok_and(|v| matches!(v.trim(), "0" | "off")));
+    let on = || *ON.get_or_init(|| !std::env::var("BWCOMPAT_VSYNC_HOLD").is_ok_and(|v| matches!(v.trim(), "0" | "off")));
     let frame = Duration::from_nanos(FRAME.load(Relaxed));
     let rate = if alone && on() { rate_of(window) } else { None };
     let n = rate.map_or(1, |rate| refreshes(rate, frame));
@@ -325,7 +325,7 @@ mod tests {
         // An answer that comes too late says nothing of the new one.
         answered(&seen, 1, mode(60), Some((60, 1)));
         assert_eq!(rate_in(&seen, 2, Instant::now(), |_| false, never), Some((75, 1)));
-        // `LARP_PC_PACE_OPT2=0`, or no thread to ask: right here.
+        // `BWCOMPAT_PC_PACE_OPT2=0`, or no thread to ask: right here.
         assert_eq!(rate_in(&seen, 2, Instant::now() + HOLDS, |_| false, |_, before| (mode(60), before.unwrap().3)), Some((75, 1)));
     }
 

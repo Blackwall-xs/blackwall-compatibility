@@ -2,7 +2,7 @@
 //! title imports and the original image size, before the first game frame.
 //! The regular mods pass is too early. Keep the plugin and game files untouched.
 use super::{PeSizeRestore, mapped_image_size, patch_pe_size_of_image};
-use larp_loader::LoadedImage;
+use bwcompat_loader::LoadedImage;
 use std::{
     os::windows::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
@@ -31,7 +31,7 @@ fn selected(path: &Path) -> bool {
 }
 pub(super) fn defer(path: &Path) -> bool {
     if !super::compat_enabled()
-        || ["BWCOMPAT_TRUEKEYS", "LARP_MOD_PE_COMPAT"]
+        || ["BWCOMPAT_TRUEKEYS", "BWCOMPAT_MOD_PE_COMPAT"]
             .iter()
             .any(|k| std::env::var(k).is_ok_and(|v| super::asks_off(&v)))
         || !selected(path)
@@ -231,10 +231,10 @@ fn attach(
 
 pub(crate) fn start(image: &LoadedImage, game: &Path, program: &Path) {
     let Some(path) = PENDING.get() else { return };
-    // Keep the existing game-folder path and explicit LARP_TRUEKEYS policy.
-    if larp_modman::truekeys::asked() == Some(false)
-        || larp_modman::truekeys::stand_in(game).is_some()
-        || (bwcompat_input::truekeys() && larp_modman::truekeys::asked() != Some(true))
+    // Keep the existing game-folder path and explicit BWCOMPAT_TRUEKEYS policy.
+    if bwcompat_modman::truekeys::asked() == Some(false)
+        || bwcompat_modman::truekeys::stand_in(game).is_some()
+        || (bwcompat_input::truekeys() && bwcompat_modman::truekeys::asked() != Some(true))
     {
         return;
     }

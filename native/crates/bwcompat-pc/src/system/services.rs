@@ -191,7 +191,7 @@ pub(super) unsafe fn install(base: usize, of: Game, story: Option<super::program
             _ => *ours,
         };
         // SAFETY: a function of the build's, whose beginning is compared first; ours has its signature, and nothing of the game runs yet.
-        unsafe { larp_loader::replace(base + rva, entry, target) }.map_err(|e| format!("the service at +{rva:x}: {e}"))?;
+        unsafe { bwcompat_loader::replace(base + rva, entry, target) }.map_err(|e| format!("the service at +{rva:x}: {e}"))?;
     }
     if story.is_some() {
         tracing::info!("Story save API: {} service entries in the Native executable", STORY.len());
@@ -221,7 +221,7 @@ mod tests {
     #[ignore = "needs the game's program"]
     fn the_table_is_the_programs() {
         let file = std::fs::read(std::env::var_os("BWCOMPAT_TEST_PROGRAM").expect("BWCOMPAT_TEST_PROGRAM")).unwrap();
-        let info = larp_pe::ImageInfo::parse(&file).unwrap();
+        let info = bwcompat_pe::ImageInfo::parse(&file).unwrap();
         for Service { rva, entry, .. } in services() {
             let section = info.sections.iter().find(|s| (s.rva..s.rva + s.virtual_size).contains(&(rva as u32))).unwrap();
             let at = section.file_offset as usize + rva - section.rva as usize;

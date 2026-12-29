@@ -6,15 +6,15 @@
 //!
 //! What the engine reports in the first minute of all is what the save had already: it is written down and not announced.
 //!
-//! Only with `LARP_ACHIEVEMENTS=1`, as in Blackwall Compatibility: none of this without it. `LARP_ACHIEVEMENT_TOASTS=on|off`: say it when one is got, or never; without it another program's notices of them
-//! come first. `LARP_ACHIEVEMENT_PROGRESS=1`: say a quarter, a half and three quarters too. `LARP_ACHIEVEMENT_VOLUME=0..100`: of the sound (50).
-//! (List and rules from Darner, `darner-hle` `achievements.rs`; file, notices and sound from Blackwall Compatibility, `larp-hle` `achievements/`; GPL-3.0-or-later.)
+//! Only with `BWCOMPAT_ACHIEVEMENTS=1`, as in Blackwall Compatibility: none of this without it. `BWCOMPAT_ACHIEVEMENT_TOASTS=on|off`: say it when one is got, or never; without it another program's notices of them
+//! come first. `BWCOMPAT_ACHIEVEMENT_PROGRESS=1`: say a quarter, a half and three quarters too. `BWCOMPAT_ACHIEVEMENT_VOLUME=0..100`: of the sound (50).
+//! (List and rules from Darner, `darner-hle` `achievements.rs`; file, notices and sound from Blackwall Compatibility, `bwcompat-hle` `achievements/`; GPL-3.0-or-later.)
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use larp_loader::callhook::{Regs, hook_entry};
+use bwcompat_loader::callhook::{Regs, hook_entry};
 
 use crate::panels::{self, trophy::{Notice, show}};
 use kept::{Entry, Progress};
@@ -85,7 +85,7 @@ impl Notices {
 
     fn from_env() -> Notices {
         let of = |name| std::env::var(name).ok();
-        Notices::of(of("LARP_ACHIEVEMENT_TOASTS").as_deref(), of("LARP_ACHIEVEMENT_PROGRESS").as_deref(), of("LARP_ACHIEVEMENT_VOLUME").as_deref())
+        Notices::of(of("BWCOMPAT_ACHIEVEMENT_TOASTS").as_deref(), of("BWCOMPAT_ACHIEVEMENT_PROGRESS").as_deref(), of("BWCOMPAT_ACHIEVEMENT_VOLUME").as_deref())
     }
 
     fn says(self) -> bool {
@@ -125,7 +125,7 @@ fn text_in(all: &str, key: &str) -> Option<String> {
 fn texts() -> &'static str {
     static TEXT: OnceLock<&str> = OnceLock::new();
     TEXT.get_or_init(|| {
-        let named = std::env::var("LARP_LANGUAGE").ok().filter(|tag| !matches!(tag.trim(), "" | "auto" | "system"));
+        let named = std::env::var("BWCOMPAT_LANGUAGE").ok().filter(|tag| !matches!(tag.trim(), "" | "auto" | "system"));
         let tag = named.unwrap_or_else(|| {
             let mut name = [0; 85];
             // SAFETY: room for a name as long as they get.
@@ -325,7 +325,7 @@ fn seconds() -> u64 {
 
 /// The player wants them kept.
 pub(crate) fn wanted() -> bool {
-    std::env::var("LARP_ACHIEVEMENTS").is_ok_and(|v| v.trim() == "1")
+    std::env::var("BWCOMPAT_ACHIEVEMENTS").is_ok_and(|v| v.trim() == "1")
 }
 
 /// Begins to listen. Without it the game runs as well.
@@ -335,7 +335,7 @@ pub(crate) fn wanted() -> bool {
 /// `storage`: the folder of the game's own files, beside which Blackwall Compatibility has the file.
 pub(crate) unsafe fn install(base: usize, storage: &Path) {
     if !wanted() {
-        return tracing::info!("achievements: none are kept (LARP_ACHIEVEMENTS=1 keeps them)");
+        return tracing::info!("achievements: none are kept (BWCOMPAT_ACHIEVEMENTS=1 keeps them)");
     }
     let begin = || -> Result<PathBuf, String> {
         let file = storage.with_file_name("achievements.json");

@@ -184,7 +184,7 @@ pub(crate) unsafe fn install(base: usize) -> Result<(), String> {
     const ENTRY: &[u8] = &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53];
     let _ = CALLS.set(Calls::of(base));
     // SAFETY: the engine's function, compared with how it begins; ours takes what it takes.
-    unsafe { larp_loader::replace(base + 0x97_99E0, ENTRY, item_placed as *const () as usize) }.map_err(|e| format!("the memory of what the processor reads: {e}"))
+    unsafe { bwcompat_loader::replace(base + 0x97_99E0, ENTRY, item_placed as *const () as usize) }.map_err(|e| format!("the memory of what the processor reads: {e}"))
 }
 
 #[cfg(test)]

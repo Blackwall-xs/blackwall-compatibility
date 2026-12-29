@@ -11,7 +11,7 @@
 //! * what the frames before leave of the light from other surfaces: on shelves, caps and all else that is small, and wherever the view moves, it was
 //!   forgotten after a frame or two, and soft spots of shadow or light came and went there, most of all with DLSS and Ray Reconstruction. From Beer 0.15.6
 //!   (Beer-XOF, GPL-3.0-or-later), with rules against light that stays behind vehicles from Fidelity (808squigg, GPL-3.0-or-later) and of our own;
-//!   the source says what was changed. `LARP_STEADY_INDIRECT_LIGHT=1`, a switch in the launcher (off by default), enables it instead of the pack's own.
+//!   the source says what was changed. `BWCOMPAT_STEADY_INDIRECT_LIGHT=1`, a switch in the launcher (off by default), enables it instead of the pack's own.
 //!
 //! Darner has seven more here: the five shadows of local lights (VODKA #2460) and their two filters (VODKA #4057). Blackwall Compatibility's packs have those
 //! already, in versions of its own that are faster, so they stay out.
@@ -31,9 +31,9 @@ const LIGHT: u64 = 0x34fb_51b8_a031_2e82;
 const BENT_CONES: u64 = 0x1171_43a2_78e9_a631;
 static SIGNED_CONES: &[u8] = include_bytes!("../../shaders/programs/117143a278e9a631.dxil");
 
-/// `LARP_RDNA2_BENT_CONES=0`: the pack's own runs, to compare.
+/// `BWCOMPAT_RDNA2_BENT_CONES=0`: the pack's own runs, to compare.
 fn use_signed_cones() -> bool {
-    super::card::radeon() == Some(super::card::Radeon::Rdna2) && super::light::rays() && super::dlss_inputs::says("LARP_RDNA2_BENT_CONES")
+    super::card::radeon() == Some(super::card::Radeon::Rdna2) && super::light::rays() && super::dlss_inputs::says("BWCOMPAT_RDNA2_BENT_CONES")
 }
 
 /// Compute programs by hash, each in the forms a pack may have it in.
@@ -46,15 +46,15 @@ fn on(said: &str) -> bool {
     matches!(said.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
 }
 
-/// Whether the pack's own [`LIGHT`] runs (default: off unless `LARP_STEADY_INDIRECT_LIGHT=1`).
+/// Whether the pack's own [`LIGHT`] runs (default: off unless `BWCOMPAT_STEADY_INDIRECT_LIGHT=1`).
 fn light_stays() -> bool {
     static STAYS: OnceLock<bool> = OnceLock::new();
     *STAYS.get_or_init(|| {
-        let enabled = std::env::var("LARP_STEADY_INDIRECT_LIGHT").is_ok_and(|v| on(&v));
+        let enabled = std::env::var("BWCOMPAT_STEADY_INDIRECT_LIGHT").is_ok_and(|v| on(&v));
         if enabled {
-            tracing::info!("PC renderer: LARP_STEADY_INDIRECT_LIGHT is on: using steady indirect light program");
+            tracing::info!("PC renderer: BWCOMPAT_STEADY_INDIRECT_LIGHT is on: using steady indirect light program");
         } else {
-            tracing::info!("PC renderer: LARP_STEADY_INDIRECT_LIGHT is off: light from other surfaces keeps as few frames as the title does");
+            tracing::info!("PC renderer: BWCOMPAT_STEADY_INDIRECT_LIGHT is off: light from other surfaces keeps as few frames as the title does");
         }
         !enabled
     })

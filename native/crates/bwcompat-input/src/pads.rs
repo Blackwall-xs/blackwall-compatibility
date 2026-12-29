@@ -1,7 +1,7 @@
 //! Where the pads that are not Sony's come from: SDL if its library is there ([`sdl`]), else Windows' Xbox pads ([`xinput`]) and, in the places
 //! these leave empty, those read by ourselves ([`generic`], [`stadia`]).
 //!
-//! `LARP_GENERIC_PADS=0`: no other controllers; `LARP_HID_PADS=0`: no Stadia controller; `LARP_PAD_BUTTONS`: the numbers of a pad's buttons. A
+//! `BWCOMPAT_GENERIC_PADS=0`: no other controllers; `BWCOMPAT_HID_PADS=0`: no Stadia controller; `BWCOMPAT_PAD_BUTTONS`: the numbers of a pad's buttons. A
 //! menu changes the first two while the game runs, and sets the player's own map of the buttons.
 
 use std::sync::LazyLock;
@@ -17,8 +17,8 @@ fn asked(name: &str) -> AtomicBool {
     AtomicBool::new(std::env::var(name).map_or(true, |value| value.trim() != "0"))
 }
 
-static GENERIC: LazyLock<AtomicBool> = LazyLock::new(|| asked("LARP_GENERIC_PADS"));
-static STADIA: LazyLock<AtomicBool> = LazyLock::new(|| asked("LARP_HID_PADS"));
+static GENERIC: LazyLock<AtomicBool> = LazyLock::new(|| asked("BWCOMPAT_GENERIC_PADS"));
+static STADIA: LazyLock<AtomicBool> = LazyLock::new(|| asked("BWCOMPAT_HID_PADS"));
 /// Counts the changes of the two: who left a pad out looks at it again.
 static CHANGES: AtomicU64 = AtomicU64::new(0);
 /// SDL is not there: we look for the other pads ourselves.
@@ -94,9 +94,9 @@ pub(crate) fn start(map: Option<&str>) {
 /// (GPL-3.0-or-later).
 const IDLE: Duration = Duration::from_millis(16);
 
-/// How long such a thread sleeps: `busy` while a pad is there (`any`), else [`IDLE`]. `LARP_PAD_IDLE_POLL=0`: always `busy`.
+/// How long such a thread sleeps: `busy` while a pad is there (`any`), else [`IDLE`]. `BWCOMPAT_PAD_IDLE_POLL=0`: always `busy`.
 pub(crate) fn period(busy: Duration, any: bool) -> Duration {
-    static RESTS: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| rests(std::env::var("LARP_PAD_IDLE_POLL").ok().as_deref()));
+    static RESTS: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| rests(std::env::var("BWCOMPAT_PAD_IDLE_POLL").ok().as_deref()));
     period_of(busy, any, *RESTS)
 }
 
@@ -132,9 +132,9 @@ fn fill(places: &mut [Option<PadState>; PADS], others: Vec<PadState>) {
     }
 }
 
-/// Whether the player wants the keyboard and the mouse only (`LARP_NO_PADS=1`, the menu's Controls): no pad has a say then.
+/// Whether the player wants the keyboard and the mouse only (`BWCOMPAT_NO_PADS=1`, the menu's Controls): no pad has a say then.
 pub(crate) fn left_out() -> bool {
-    static OUT: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("LARP_NO_PADS").is_ok_and(|on| on.trim() == "1"));
+    static OUT: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("BWCOMPAT_NO_PADS").is_ok_and(|on| on.trim() == "1"));
     *OUT
 }
 

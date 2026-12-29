@@ -172,7 +172,7 @@ pub(in crate::system) fn widened(name: &str) -> Vec<u16> {
 #[ignore = "needs the game's program (BWCOMPAT_TEST_PROGRAM)"]
 fn the_gallery_uses_local_storage_and_a_wide_directory_search() {
     let file = std::fs::read(std::env::var_os("BWCOMPAT_TEST_PROGRAM").unwrap()).unwrap();
-    let info = larp_pe::ImageInfo::parse(&file).unwrap();
+    let info = bwcompat_pe::ImageInfo::parse(&file).unwrap();
     let at = |rva| &file[info.rva_to_file_offset(rva).unwrap() as usize..];
     let target = |rva: u32, opcode: &[u8]| {
         let code = at(rva);

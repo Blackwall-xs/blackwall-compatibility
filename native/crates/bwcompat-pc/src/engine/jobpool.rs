@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Adapted from larp-more-better v0.6.3 (apps/larp/src/jobpool.rs and crates/larp-game/src/hooks.rs).
+// Adapted from upstream v0.6.3 (apps/bwcompat/src/jobpool.rs and crates/bwcompat-game/src/hooks.rs).
 //! The frame task graph's pool of parallel-for batch contexts
 //! and how many the title's config gives it,
 //! how many are in use, and how to expand it.
@@ -12,26 +12,26 @@
 //! job workers short of CPU while batches kept being started. By default it
 //! waits for a context instead.
 //!
-//! - `LARP_JOBPOOL_LOG` (off by default, `1` enables sampling): at boot,
+//! - `BWCOMPAT_JOBPOOL_LOG` (off by default, `1` enables sampling): at boot,
 //!   the count the title's pool-size lookup gives the pool and whether its
 //!   config has an entry; every 5 s, the contexts in use and the peak seen
 //!   since the last line (sampled every 2 ms, so a lower bound).
-//! - `LARP_JOBPOOL_SCALE=<n>` (2 to 64; unset: [`DEFAULT_SCALE`], 4; `1`,
+//! - `BWCOMPAT_JOBPOOL_SCALE=<n>` (2 to 64; unset: [`DEFAULT_SCALE`], 4; `1`,
 //!   `0`, `off` or empty: as the title has it): the pool is made with n
 //!   times the count the lookup gives, at most [`MAX_COUNT`]. Each context
 //!   is 38.5 KB (0x9660 bytes), made once at boot and kept. The default of
 //!   4 is what our play setup ran with after a run whose pool ran out.
-//! - `LARP_JOBPOOL_WAIT` (on by default; `0`, `off`, `false`, `no` or empty:
+//! - `BWCOMPAT_JOBPOOL_WAIT` (on by default; `0`, `off`, `false`, `no` or empty:
 //!   the title's assert): a batch that finds every context taken waits up to
-//!   5 s for one ([`larp_loader::enable_frame_batch_take`]).
+//!   5 s for one ([`bwcompat_loader::enable_frame_batch_take`]).
 //!
 //! The lookup (`sub_1450CEF40`) is the title's for every pool's size (1,326
 //! calls) and its entry is a short `jz`, so it is not detoured: the pool's
-//! maker's one call of it is retargeted ([`larp_loader::call_site`]), and
+//! maker's one call of it is retargeted ([`bwcompat_loader::call_site`]), and
 //! no other pool's size changes. The wait changes no code of the title: it
 //! is in the handler of the assert's exception.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/jobpool.rs`), GPL-3.0-or-later.
+//! From Blackwall Compatibility (`apps/bwcompat/src/jobpool.rs`), GPL-3.0-or-later.
 
 use super::image;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
@@ -52,7 +52,7 @@ const ELEMENT_BYTES: u64 = 0x9660;
 const MAX_COUNT: u32 = 4096;
 /// The largest scale taken.
 const MAX_SCALE: u32 = 64;
-/// The scale when `LARP_JOBPOOL_SCALE` is unset.
+/// The scale when `BWCOMPAT_JOBPOOL_SCALE` is unset.
 const DEFAULT_SCALE: u32 = 4;
 /// How often the in-use count is read, and how often a line is written.
 const SAMPLE_EVERY: Duration = Duration::from_millis(2);
@@ -62,13 +62,13 @@ const LINE_EVERY: Duration = Duration::from_secs(5);
 static LOOKUP: AtomicUsize = AtomicUsize::new(0);
 static SCALE: AtomicU32 = AtomicU32::new(1);
 
-/// Whether the 2 ms polling log is on: opt-in with `LARP_JOBPOOL_LOG=1`
-/// (off by default so `LARP_JOBPOOL_SCALE=4` has zero background thread cost).
+/// Whether the 2 ms polling log is on: opt-in with `BWCOMPAT_JOBPOOL_LOG=1`
+/// (off by default so `BWCOMPAT_JOBPOOL_SCALE=4` has zero background thread cost).
 fn log_on(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim() == "1")
 }
 
-/// The scale `LARP_JOBPOOL_SCALE` asks for: [`DEFAULT_SCALE`] when unset,
+/// The scale `BWCOMPAT_JOBPOOL_SCALE` asks for: [`DEFAULT_SCALE`] when unset,
 /// `Ok(None)` (the title's count) for empty, `0`, `1`, `off`, `false` or
 /// `no`, `Ok(Some(n))` for 2 to [`MAX_SCALE`] (more is taken as
 /// [`MAX_SCALE`]), `Err` for anything else (then unchanged).
@@ -81,7 +81,7 @@ fn parse_scale(value: Option<&str>) -> Result<Option<u32>, String> {
     }
     match v.parse::<u32>() {
         Err(_) => Err(format!(
-            "LARP_JOBPOOL_SCALE={v} is not a whole number from 0 to {MAX_SCALE}"
+            "BWCOMPAT_JOBPOOL_SCALE={v} is not a whole number from 0 to {MAX_SCALE}"
         )),
         Ok(0 | 1) => Ok(None),
         Ok(n) => Ok(Some(n.min(MAX_SCALE))),
@@ -165,7 +165,7 @@ extern "system" fn size_looked_up(table: usize, buckets: u32, hash: u32, default
         mib(count),
         mib(made),
         if scale > 1 {
-            format!(", LARP_JOBPOOL_SCALE={scale}")
+            format!(", BWCOMPAT_JOBPOOL_SCALE={scale}")
         } else {
             String::new()
         },
@@ -213,14 +213,14 @@ impl Window {
     fn text(&self) -> String {
         let full = if self.full > 0 {
             format!(
-                "; every context taken in {} samples (the next batch then waits, or with LARP_JOBPOOL_WAIT=0 asserts at title+0x8f67e7)",
+                "; every context taken in {} samples (the next batch then waits, or with BWCOMPAT_JOBPOOL_WAIT=0 asserts at title+0x8f67e7)",
                 self.full
             )
         } else {
             String::new()
         };
         format!(
-            "job pool: {} of {} batch contexts in use, peak {} in the last 5 s (sampled every 2 ms) (LARP_JOBPOOL_LOG){full}",
+            "job pool: {} of {} batch contexts in use, peak {} in the last 5 s (sampled every 2 ms) (BWCOMPAT_JOBPOOL_LOG){full}",
             self.now, self.count, self.peak
         )
     }
@@ -268,7 +268,7 @@ fn sample(at: usize, element_size: u32) {
 /// exception handler they wait in must not log.
 pub fn say_waits() {
     static SAID_US: AtomicU64 = AtomicU64::new(0);
-    let (batches, us) = larp_loader::frame_batch_waits();
+    let (batches, us) = bwcompat_loader::frame_batch_waits();
     if us != SAID_US.load(Ordering::Relaxed) && us != SAID_US.swap(us, Ordering::Relaxed) {
         tracing::warn!(
             "job pool: every batch context was taken; {batches} batches so far waited for one, {:.1} ms in all",
@@ -282,17 +282,17 @@ pub fn say_waits() {
 /// is on), in the image at `base`, if it is a build we have the pool for.
 /// Call before the title runs.
 pub(super) fn install(blake3_hex: &str, base: usize) {
-    if super::vehfree::on(std::env::var("LARP_JOBPOOL_WAIT").ok().as_deref(), true) {
-        if larp_loader::enable_frame_batch_take(blake3_hex, base) {
-            tracing::info!("job pool: a batch that finds every context taken waits for one (LARP_JOBPOOL_WAIT)");
+    if super::vehfree::on(std::env::var("BWCOMPAT_JOBPOOL_WAIT").ok().as_deref(), true) {
+        if bwcompat_loader::enable_frame_batch_take(blake3_hex, base) {
+            tracing::info!("job pool: a batch that finds every context taken waits for one (BWCOMPAT_JOBPOOL_WAIT)");
         } else {
             tracing::warn!(
                 "job pool: unsupported build or unexpected code at the take: a batch that finds every context taken asserts"
             );
         }
     }
-    let log = log_on(std::env::var("LARP_JOBPOOL_LOG").ok().as_deref());
-    let scale = match parse_scale(std::env::var("LARP_JOBPOOL_SCALE").ok().as_deref()) {
+    let log = log_on(std::env::var("BWCOMPAT_JOBPOOL_LOG").ok().as_deref());
+    let scale = match parse_scale(std::env::var("BWCOMPAT_JOBPOOL_SCALE").ok().as_deref()) {
         Ok(scale) => scale,
         Err(e) => {
             tracing::warn!("job pool: {e}; the pool is made as the title has it");
@@ -316,7 +316,7 @@ pub(super) fn install(blake3_hex: &str, base: usize) {
     // SAFETY: the table is for this exact image (its hash), mapped at `base`; the call's bytes
     // are compared by `call_site`; the hook has the lookup's signature; no title code runs yet.
     match unsafe {
-        larp_loader::call_site(
+        bwcompat_loader::call_site(
             base + SIZE_CALL,
             &CALL_BYTES,
             size_looked_up as *const () as usize,
@@ -339,7 +339,7 @@ pub(super) fn install(blake3_hex: &str, base: usize) {
         let at = base + POOL_GLOBAL;
         let element_size = ELEMENT_BYTES as u32;
         if let Err(e) = std::thread::Builder::new()
-            .name("larp jobpool".into())
+            .name("bwcompat jobpool".into())
             .spawn(move || sample(at, element_size))
         {
             tracing::warn!("job pool: no 5 s lines: {e}");

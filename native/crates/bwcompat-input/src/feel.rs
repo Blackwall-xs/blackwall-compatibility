@@ -1,5 +1,5 @@
-// Ported from larp-more-better v0.8.1, GPL-3.0-or-later
-//! The PS5 build's haptic feel in the Xbox build 1.0.2.1 (`LARP_DS_PS5_FEEL`,
+// Ported from upstream v0.8.1, GPL-3.0-or-later
+//! The PS5 build's haptic feel in the Xbox build 1.0.2.1 (`BWCOMPAT_DS_PS5_FEEL`,
 //! auto installs only with a PlayStation pad attached at startup): the haptics gain the PS5 mixes
 //! `PadHaptics` at, the PS5's engine haptics settings per vehicle class, and
 //! the PS5's pad-shake motor levels. Every site is compared with the bytes it

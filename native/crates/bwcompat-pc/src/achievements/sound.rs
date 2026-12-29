@@ -1,4 +1,4 @@
-// Adapted from VODKA v0.8.0 / larp-more-better v0.7.0, GPL-3.0-or-later (862f596).
+// Adapted from VODKA v0.8.0 / upstream v0.7.0, GPL-3.0-or-later (862f596).
 //! The sound of an unlocked trophy, and its playback by Windows on a thread of
 //! its own. Ours are `trophy.wav`, three soft notes made for Blackwall Compatibility, and
 //! `trophy-gold.wav`, one step more and a wider chord for the few worth most; the
@@ -9,7 +9,7 @@ use std::path::Path;
 
 /// 44.1 kHz, 16 bits, two channels.
 /// The second for the few worth most.
-static OURS: [&[u8]; 2] = [include_bytes!("../../../../../crates/larp-hle/src/modules/achievements/trophy.wav"), include_bytes!("../../../../../crates/larp-hle/src/modules/achievements/trophy-gold.wav")];
+static OURS: [&[u8]; 2] = [include_bytes!("../../../../../crates/bwcompat-hle/src/modules/achievements/trophy.wav"), include_bytes!("../../../../../crates/bwcompat-hle/src/modules/achievements/trophy-gold.wav")];
 const MAX_OVERRIDE_WAV_BYTES: usize = 4 * 1024 * 1024;
 
 fn ours(rich: bool, volume: u8) -> Vec<u8> {
@@ -269,7 +269,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("larp-wav-bounds-{nonce}"));
+        let dir = std::env::temp_dir().join(format!("bwcompat-wav-bounds-{nonce}"));
         std::fs::create_dir_all(&dir).unwrap();
         let bad_path = dir.join("bad.wav");
         let good_path = dir.join("good.wav");

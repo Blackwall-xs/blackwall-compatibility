@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 use super::{config, gpu, lights, radiance_cache, reuse, switches};
 use std::mem::ManuallyDrop;
 use std::sync::{
@@ -102,7 +102,7 @@ impl Switch {
     }
 }
 
-static RESERVOIRS: Switch = Switch::new("LARP_PT_RESERVOIRS");
+static RESERVOIRS: Switch = Switch::new("BWCOMPAT_PT_RESERVOIRS");
 
 pub fn set_pt_reservoirs_enabled(enabled: bool) {
     switches::changing(|| RESERVOIRS.set(enabled));

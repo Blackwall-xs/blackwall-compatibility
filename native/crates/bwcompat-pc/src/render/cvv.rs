@@ -3,15 +3,15 @@
 //! Windows offers such heaps (`GPU_UPLOAD`) from Windows 11 24H2 on, and not for every card, however much of the card's memory the processor can
 //! reach. An older one, 10 included, has them for a program that asks before its first device, in Developer Mode only (`probe::ask_windows`).
 //! NVIDIA's driver makes them where Windows does not (`NvAPI_D3D12_CreateHeap2`), and says how much there is
-//! (`NvAPI_D3D12_QueryCpuVisibleVidmem`). It is asked where Windows has none, unless `LARP_CVV=0` says not to.
+//! (`NvAPI_D3D12_QueryCpuVisibleVidmem`). It is asked where Windows has none, unless `BWCOMPAT_CVV=0` says not to.
 //! With Resizable BAR off a card shows up to 256 MiB, which is not enough. From Darner's `nvapi.rs` (GPL-3.0-or-later).
 //!
-//! Without either provider, LARP_PC_RENDER_SHARED=1 opts into staging engine buffer writes in ordinary memory for a copy to VRAM.
-//! LARP_PC_RENDER_SHARED=bus keeps the slower direct reads over the bus. Otherwise the classic version draws.
+//! Without either provider, BWCOMPAT_PC_RENDER_SHARED=1 opts into staging engine buffer writes in ordinary memory for a copy to VRAM.
+//! BWCOMPAT_PC_RENDER_SHARED=bus keeps the slower direct reads over the bus. Otherwise the classic version draws.
 //! If Windows or NVIDIA refuses an individual local allocation, ordinary memory also stands in for it.
-//! (After `space.rs` of LarpSandwich Native by MochaMishu, GPL-3.0-or-later, where it is what every such card gets.)
+//! (After `space.rs` of upstream Native by MochaMishu, GPL-3.0-or-later, where it is what every such card gets.)
 //!
-//! `LARP_PC_RENDER_GPU_UPLOAD=0` does as if Windows had none, to try this on a card that has both.
+//! `BWCOMPAT_PC_RENDER_GPU_UPLOAD=0` does as if Windows had none, to try this on a card that has both.
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::*};
 
@@ -20,7 +20,7 @@ use windows::core::Interface;
 
 // The launcher and Native are separate Cargo workspaces. Compile the same
 // read-only probe in both, keeping device state and heap allocation here.
-#[path = "../../../../../apps/larp/src/native/card.rs"]
+#[path = "../../../../../apps/bwcompat/src/native/card.rs"]
 mod adapter;
 
 // The shared launcher probe recognizes the normal opt-in. Native also accepts
@@ -42,7 +42,7 @@ pub(crate) mod probe {
             if !can.lacks().is_empty() {
                 return Err(why);
             }
-            tracing::warn!("PC renderer: {why}. Reading shared memory over the bus (LARP_PC_RENDER_SHARED=bus)");
+            tracing::warn!("PC renderer: {why}. Reading shared memory over the bus (BWCOMPAT_PC_RENDER_SHARED=bus)");
             Ok((can, Upload::Shared))
         })
     }
@@ -67,7 +67,7 @@ fn over_the_bus(value: Option<&str>) -> bool {
 
 fn bus() -> bool {
     static BUS: OnceLock<bool> = OnceLock::new();
-    *BUS.get_or_init(|| over_the_bus(std::env::var("LARP_PC_RENDER_SHARED").ok().as_deref()))
+    *BUS.get_or_init(|| over_the_bus(std::env::var("BWCOMPAT_PC_RENDER_SHARED").ok().as_deref()))
 }
 
 /// Choose once per space. An individual refusal must never switch a local adapter to staging.
@@ -93,7 +93,7 @@ pub(super) fn select(upload: Upload, device: &ID3D12Device) {
         Upload::Nvidia((_, makes)) => {
             let _ = MAKES.set((identity(device), makes));
         }
-        Upload::Shared if !bus() => tracing::info!("PC renderer: staging shared buffer writes to VRAM (LARP_PC_RENDER_SHARED=1)"),
+        Upload::Shared if !bus() => tracing::info!("PC renderer: staging shared buffer writes to VRAM (BWCOMPAT_PC_RENDER_SHARED=1)"),
         _ => {}
     }
 }
@@ -113,7 +113,7 @@ fn for_adapter(id: u64, makes: CreateHeap, selected: u64) -> Option<CreateHeap> 
 }
 
 pub(super) fn requested() -> bool {
-    ASKED.load(Relaxed) || probe::driver_allowed(std::env::var("LARP_CVV").ok().as_deref())
+    ASKED.load(Relaxed) || probe::driver_allowed(std::env::var("BWCOMPAT_CVV").ok().as_deref())
 }
 
 /// A provider of local heaps. Individual allocations may still fall back to L0.
@@ -128,7 +128,7 @@ pub(super) fn has(device: &ID3D12Device) -> bool {
 
 #[cfg(test)]
 pub(super) fn tried(device: &ID3D12Device) {
-    if !by_windows(device) && std::env::var("LARP_CVV").as_deref() != Ok("0") && let Ok(found) = probe::seen(device) {
+    if !by_windows(device) && std::env::var("BWCOMPAT_CVV").as_deref() != Ok("0") && let Ok(found) = probe::seen(device) {
         select(Upload::Nvidia(found), device);
     }
 }
@@ -394,7 +394,7 @@ mod tests {
         };
         if by_windows(&gpu.device) {
             // (`heap` would go to Windows: the driver's own way is what is tried here.)
-            println!("Windows has it too; LARP_PC_RENDER_GPU_UPLOAD=0 tries the driver's");
+            println!("Windows has it too; BWCOMPAT_PC_RENDER_GPU_UPLOAD=0 tries the driver's");
             return;
         }
         let heap = heap(&gpu.device, &desc).expect("a heap");

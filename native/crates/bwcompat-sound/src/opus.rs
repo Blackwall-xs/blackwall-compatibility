@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::*};
 use std::time::Instant;
 
-use larp_opus::Decoder;
+use bwcompat_opus::Decoder;
 
 use crate::counts::{add, time};
 use crate::crew::{Haste, Job};
@@ -357,7 +357,7 @@ pub mod testing {
     //! Packets made by the encoder that comes with the library's decoder.
     use std::ffi::{c_int, c_uchar, c_void};
 
-    // (As `larp-opus` declares them.)
+    // (As `bwcompat-opus` declares them.)
     unsafe extern "C" {
         fn opus_encoder_create(fs: i32, channels: c_int, application: c_int, error: *mut c_int) -> *mut c_void;
         fn opus_encode_float(st: *mut c_void, pcm: *const f32, frame_size: c_int, data: *mut c_uchar, max_data_bytes: i32) -> i32;

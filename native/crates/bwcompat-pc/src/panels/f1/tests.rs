@@ -71,7 +71,7 @@ fn the_menu_opens_changes_what_it_shows_and_closes() {
     assert!(!input_with_state(0, 0, &[]) && overlay::painted((output[0], output[1])).is_none());
     assert!(press(TOGGLE) && menu_open());
 
-    let pictures = std::env::var_os("LARP_TEST_PICTURES").map(PathBuf::from);
+    let pictures = std::env::var_os("BWCOMPAT_TEST_PICTURES").map(PathBuf::from);
     for page in 0..12 {
         let pane = overlay::painted((output[0], output[1])).expect("the menu can be painted");
         assert!(pane.texels.iter().any(|t| t >> 24 == 255) && pane.at[0] + pane.size[0] <= output[0] && pane.at[1] + pane.size[1] <= output[1]);
@@ -184,16 +184,16 @@ fn the_menu_opens_changes_what_it_shows_and_closes() {
 fn every_shared_setting_offers_the_same_choices() {
     let mut shared = 0;
     for of in SETTINGS.iter() {
-        let Some(ours) = larp_game::settings::SETTINGS.iter().find(|o| o.key == of.key) else { continue };
+        let Some(ours) = bwcompat_game::settings::SETTINGS.iter().find(|o| o.key == of.key) else { continue };
         shared += 1;
         let choices: Vec<_> = of.choices.iter().map(|c| (c.text, c.value)).collect();
         assert_eq!(choices, ours.choices.iter().map(|c| (c.text, c.value)).collect::<Vec<_>>(), "{}", of.key);
     }
-    assert!(shared > larp_game::settings::SETTINGS.len() / 2, "{shared}");
+    assert!(shared > bwcompat_game::settings::SETTINGS.len() / 2, "{shared}");
     // This program's own rows are in the menu too, among its start rows, and off or automatic unless chosen.
     for (key, usual) in [("fog_filter", None), ("path_tracing", Some("off")), ("standalone_rtao", Some("off")), ("rr_preset", Some("auto"))] {
         assert!(extra::STARTS.iter().any(|row| row.key == key), "{key}");
-        let ours = larp_game::settings::SETTINGS.iter().find(|s| s.key == key);
+        let ours = bwcompat_game::settings::SETTINGS.iter().find(|s| s.key == key);
         assert_eq!(ours.and_then(|s| s.target.layer_default()), usual, "{key}");
     }
     let rate = SETTINGS.iter().find(|s| s.key == "frame_rate").unwrap();
@@ -216,7 +216,7 @@ fn lighting_that_breaks_when_changed_during_play_waits_for_the_next_start() {
 #[test]
 fn darners_table_keeps_all_of_its_choices() {
     use super::base::game::settings::DARNERS;
-    let size = larp_game::settings::size;
+    let size = bwcompat_game::settings::size;
     let expected: [(&str, &[(&str, f64)]); 6] = [
         (
             "resolution",
@@ -247,7 +247,7 @@ fn darners_table_keeps_all_of_its_choices() {
 
 #[test]
 fn a_choice_is_found_by_its_text_and_not_by_its_place() {
-    let ours = larp_game::settings::SETTINGS.iter().find(|s| s.key == "resolution").unwrap();
+    let ours = bwcompat_game::settings::SETTINGS.iter().find(|s| s.key == "resolution").unwrap();
     let turned: Vec<_> = SETTINGS.iter().find(|s| s.key == "resolution").unwrap().choices.iter().rev().copied().collect();
     let menus = Setting { choices: turned.leak(), ..*SETTINGS.iter().find(|s| s.key == "resolution").unwrap() };
     for (i, c) in ours.choices.iter().enumerate() {

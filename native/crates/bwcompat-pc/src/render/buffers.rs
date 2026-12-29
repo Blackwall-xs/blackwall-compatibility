@@ -71,10 +71,10 @@ struct Record {
     shown: bool,
 }
 
-/// LARP_PC_BUF_SIMD_OPT=0 restores the locked registry walks and the original diff dispatch.
+/// BWCOMPAT_PC_BUF_SIMD_OPT=0 restores the locked registry walks and the original diff dispatch.
 fn buffer_simd_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_BUF_SIMD_OPT"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_BUF_SIMD_OPT"))
 }
 
 /// Both hints are maintained under the owning shard lock. Neither holds a pointer to a buffer.
@@ -269,7 +269,7 @@ const FLUSH_SPAN: usize = 64 << 10;
 const MAX_SHADOWS: usize = 1024;
 const MAX_SHADOW_BYTES: u64 = 256 << 20;
 
-// Ordinary CPU memory. LARP_PC_BUFFER_DIFF_WIDE=0 restores the smaller table and size range.
+// Ordinary CPU memory. BWCOMPAT_PC_BUFFER_DIFF_WIDE=0 restores the smaller table and size range.
 #[derive(Clone, Copy)]
 struct Limits {
     min: u64,
@@ -384,10 +384,10 @@ impl ShadowIndex {
     }
 }
 
-/// `LARP_PC_BUFFERS_OPT2=0` looks for overlaps as far back as the longest shadow allowed, and makes new lists for what goes.
+/// `BWCOMPAT_PC_BUFFERS_OPT2=0` looks for overlaps as far back as the longest shadow allowed, and makes new lists for what goes.
 fn buffers_opt2() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_BUFFERS_OPT2"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_BUFFERS_OPT2"))
 }
 
 pub(super) struct Shadows {
@@ -403,7 +403,7 @@ pub(super) struct Shadows {
 
 impl Shadows {
     pub(super) fn configured() -> Option<Self> {
-        says("LARP_PC_BUFFER_DIFF").then(|| Self::new(if super::screen::on("LARP_PC_BUFFER_DIFF_WIDE") { Limits::WIDE } else { Limits::SMALL }))
+        says("BWCOMPAT_PC_BUFFER_DIFF").then(|| Self::new(if super::screen::on("BWCOMPAT_PC_BUFFER_DIFF_WIDE") { Limits::WIDE } else { Limits::SMALL }))
     }
 
     fn new(limits: Limits) -> Self {
@@ -682,7 +682,7 @@ fn upload_dirty(source: &[u8], shadow: &mut [u8], send: impl FnMut(usize, &[u8])
         static OPT2: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         // Dispatch before entering AVX2 so the new loop doesn't save the legacy loop's
         // nonvolatile XMM registers. SAFETY: AVX2 checked once per unlock.
-        if !*OPT2.get_or_init(|| says("LARP_PC_BUFFER_DIFF_OPT2")) {
+        if !*OPT2.get_or_init(|| says("BWCOMPAT_PC_BUFFER_DIFF_OPT2")) {
             return unsafe { upload_avx2::<false>(source, shadow, send) };
         }
         if !buffer_simd_opt() {
@@ -823,7 +823,7 @@ struct Counts {
     bypasses: AtomicU64,
 }
 
-/// LARP_PC_BUFFER_PROFILE=1 breaks down the cumulative, all-thread totals. No additional clock reads in a normal run.
+/// BWCOMPAT_PC_BUFFER_PROFILE=1 breaks down the cumulative, all-thread totals. No additional clock reads in a normal run.
 #[derive(Default)]
 struct Profile {
     books_ns: AtomicU64,
@@ -960,17 +960,17 @@ impl Buffers {
     pub(crate) fn new(space: Arc<Space>, constants: Box<dyn Fn(usize) + Send + Sync>, moved: Box<dyn Fn(u64, u64) + Send + Sync>) -> Buffers {
         Buffers {
             space,
-            books: Registry::new(says("LARP_PC_BUFFER_SHARDS")),
-            diff_uav: says("LARP_PC_DIFF_UAV"),
-            batch: says("LARP_PC_BUFFER_DIFF_BATCH"),
-            handed: says("LARP_PC_BUFFER_HANDED"),
-            pieces: says("LARP_PC_BUFFER_PIECES"),
-            in_place: says("LARP_PC_BUFFER_IN_PLACE"),
-            arena_parts: says("LARP_PC_BUFFER_ARENA_PARTS"),
-            lean_counts: says("LARP_PC_BUFFER_COUNTERS"),
+            books: Registry::new(says("BWCOMPAT_PC_BUFFER_SHARDS")),
+            diff_uav: says("BWCOMPAT_PC_DIFF_UAV"),
+            batch: says("BWCOMPAT_PC_BUFFER_DIFF_BATCH"),
+            handed: says("BWCOMPAT_PC_BUFFER_HANDED"),
+            pieces: says("BWCOMPAT_PC_BUFFER_PIECES"),
+            in_place: says("BWCOMPAT_PC_BUFFER_IN_PLACE"),
+            arena_parts: says("BWCOMPAT_PC_BUFFER_ARENA_PARTS"),
+            lean_counts: says("BWCOMPAT_PC_BUFFER_COUNTERS"),
             opt2: buffers_opt2(),
             streamed: Mutex::default(),
-            profile: super::screen::on("LARP_PC_BUFFER_PROFILE").then(Box::default),
+            profile: super::screen::on("BWCOMPAT_PC_BUFFER_PROFILE").then(Box::default),
             constants,
             moved,
             counts: Counts::default(),
@@ -1532,7 +1532,7 @@ mod tests {
     use windows::Win32::System::Memory::{MEM_COMMIT, MEM_DECOMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree};
 
     fn sparse_unit() -> usize {
-        if buffer_simd_opt() && (!std::is_x86_feature_detected!("avx2") || says("LARP_PC_BUFFER_DIFF_OPT2")) { 64 } else { CHUNK }
+        if buffer_simd_opt() && (!std::is_x86_feature_detected!("avx2") || says("BWCOMPAT_PC_BUFFER_DIFF_OPT2")) { 64 } else { CHUNK }
     }
 
     /// Memory at an address of the title's, for good.
@@ -2480,7 +2480,7 @@ mod tests {
         let space = Arc::new(Space::new(&gpu.device).unwrap());
         let mut buffers = Buffers::new(space.clone(), Box::new(|_| {}), Box::new(|_, _| {}));
         buffers.profile = Some(Box::default());
-        let enabled = says("LARP_PC_BUFFER_DIFF") && says("LARP_PC_DIFF_UAV");
+        let enabled = says("BWCOMPAT_PC_BUFFER_DIFF") && says("BWCOMPAT_PC_DIFF_UAV");
         let textures = Arc::new(Textures::new(&gpu.device).unwrap());
         let tables = Arc::new(Mapped::new(&gpu.device, WORDS + GRANULE).unwrap());
         let views = Views::new(&gpu.device, space.clone(), textures, tables, files::Files::new(&gpu.device).unwrap()).unwrap();
@@ -2617,7 +2617,7 @@ mod tests {
         views.copy(table + 1, NULL, 1);
         // Another writable view abuts the allocation on the same 4 KiB page.
         assert!(views.buffer(6, &view(at + len)));
-        let live = crate::render::screen::on("LARP_PC_GUARD_OPT");
+        let live = crate::render::screen::on("BWCOMPAT_PC_GUARD_OPT");
         let profile = buffers.profile.as_ref().unwrap();
         assert_eq!(profile.live_guarded.each_ref().map(|n| n.load(Relaxed)), [if live { 5 * len } else { 0 }; 2]);
         assert_eq!(space.shadow_backed(at, len), live);
@@ -2687,17 +2687,17 @@ mod tests {
     fn a_gpu_copy_without_a_cpu_stamp_invalidates_the_diff_and_restores_the_bytes() {
         let Some(gpu) = checked_gpu() else { return };
         let mut space = Space::new(&gpu.device).unwrap();
-        assert_eq!(space.shadows.is_some(), says("LARP_PC_BUFFER_DIFF"));
+        assert_eq!(space.shadows.is_some(), says("BWCOMPAT_PC_BUFFER_DIFF"));
         if let Some(shadows) = &space.shadows {
-            assert_eq!(shadows.limits.max, if crate::render::screen::on("LARP_PC_BUFFER_DIFF_WIDE") { SHADOW_MAX } else { 4 << 20 });
+            assert_eq!(shadows.limits.max, if crate::render::screen::on("BWCOMPAT_PC_BUFFER_DIFF_WIDE") { SHADOW_MAX } else { 4 << 20 });
         }
         space.shadows = Some(Shadows::new(Limits::WIDE));
         let space = Arc::new(space);
         let mut buffers = Buffers::new(space.clone(), Box::new(|_| {}), Box::new(|_, _| {}));
-        assert_eq!(buffers.diff_uav, says("LARP_PC_DIFF_UAV"));
+        assert_eq!(buffers.diff_uav, says("BWCOMPAT_PC_DIFF_UAV"));
         buffers.diff_uav = false;
         buffers.handed = true;
-        assert_eq!(buffers.batch, says("LARP_PC_BUFFER_DIFF_BATCH"));
+        assert_eq!(buffers.batch, says("BWCOMPAT_PC_BUFFER_DIFF_BATCH"));
         let shadows = space.shadows.as_ref().unwrap();
         // Unaligned first tile, more than a flush span, short final chunk.
         let from = memory(0x9_4b00_0000, 4 * GRANULE as usize) + GRANULE as usize - 16;
@@ -2805,7 +2805,7 @@ mod tests {
         assert!(shadows.index.read().unwrap().by_address.is_empty());
         // A different object's unordered descriptor can alias the same pages,
         // even after the descriptor table has been cached.
-        if says("LARP_PC_BUFFER_DIFF") {
+        if says("BWCOMPAT_PC_BUFFER_DIFF") {
             unsafe { buffers.created(object) };
             all();
             all();

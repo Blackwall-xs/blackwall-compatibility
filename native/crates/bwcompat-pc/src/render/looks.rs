@@ -1,4 +1,4 @@
-//! What every thread did while a long frame went on (`docs/PC_RENDER.md`, "Long frames"): only with `LARP_PC_RENDER_LOOKS=1`.
+//! What every thread did while a long frame went on (`docs/PC_RENDER.md`, "Long frames"): only with `BWCOMPAT_PC_RENDER_LOOKS=1`.
 //!
 //! What the engine itself is slow with no sum of ours shows. So a thread looks at each of the process's threads every few milliseconds: where it is, and who
 //! called. For that a thread is stopped for some microseconds, but only if it has worked since the last look: else it is where it was. Only when the
@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use larp_loader::Thread;
+use bwcompat_loader::Thread;
 use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL};
 
 use super::{frames, slow};
@@ -31,7 +31,7 @@ const STACKS: usize = 40_000;
 
 /// Starts it, if it is asked for.
 pub(super) fn start() -> std::io::Result<()> {
-    if !std::env::var("LARP_PC_RENDER_LOOKS").is_ok_and(|v| v.trim() == "1") {
+    if !std::env::var("BWCOMPAT_PC_RENDER_LOOKS").is_ok_and(|v| v.trim() == "1") {
         return Ok(());
     }
     let work = || {
@@ -154,7 +154,7 @@ impl Looks {
     fn told(&mut self, what: &str, looks: &[(Duration, Look)]) {
         let lines: Vec<_> = looks.iter().map(|(at, look)| line(what, *at, &look.iter().map(|(t, s)| (*t, self.number(s))).collect::<Vec<_>>())).collect();
         for (n, frames) in self.new.drain(..) {
-            let places: Vec<_> = frames.iter().map(|&pc| larp_loader::locate(pc as usize)).collect();
+            let places: Vec<_> = frames.iter().map(|&pc| bwcompat_loader::locate(pc as usize)).collect();
             tracing::info!("looks: stack {n}: {}", places.join(" < "));
         }
         lines.iter().for_each(|line| tracing::info!("looks: {line}"));

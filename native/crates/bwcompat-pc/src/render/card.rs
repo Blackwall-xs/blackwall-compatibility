@@ -113,7 +113,7 @@ static TRIM_EARLY: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn adaptive_trim() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_VRAM_ADAPTIVE"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_VRAM_ADAPTIVE"))
 }
 
 // Sample the active generator on the frame thread. The upload worker must not load a vendor
@@ -173,13 +173,13 @@ pub(super) fn invalidate_look_cache() {
 /// A frame ended: whether the card's memory is short is looked at anew.
 pub(super) fn look() {
     static CACHE: OnceLock<bool> = OnceLock::new();
-    let cache = *CACHE.get_or_init(|| super::dlss_inputs::says("LARP_PC_CARD_POLL_CACHE"));
+    let cache = *CACHE.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_CARD_POLL_CACHE"));
     // Apply changes to the player's limit and run the pressure and RR policies every frame, even on a cache hit.
     let memory = LOOK_CACHE.poll(Instant::now(), cache, || memory_of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL)).map(limited);
     let refused = REFUSED.lock().unwrap_or_else(PoisonError::into_inner).is_some_and(|until| Instant::now() < until);
     let short = refused || memory.is_some_and(|[used, room]| trim_short(false, used, room, false, false));
     static RAISE: OnceLock<bool> = OnceLock::new();
-    let fg = *RAISE.get_or_init(|| super::dlss_inputs::says("LARP_PC_FG_VRAM_RESERVE"))
+    let fg = *RAISE.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_FG_VRAM_RESERVE"))
         && super::generate::wanted().is_ok_and(|count| count != 0);
     FG_RESERVE.store(fg, Relaxed);
     let early = memory.is_some_and(|[used, room]| trim_short(TRIM_EARLY.load(Relaxed), used, room, fg, adaptive_trim()));
@@ -192,7 +192,7 @@ pub(super) fn look() {
 }
 
 /// Makes something that takes memory of the card's. If there is none to be had, `give` gives back what nobody uses, all others give back theirs in the
-/// next frames, and it is tried once more. From Blackwall Compatibility's `crates/larp-gpu/src/cardmem/commit.rs` (GPL-3.0-or-later); `LARP_COMMIT_GIVE_BACK=0`: once is
+/// next frames, and it is tried once more. From Blackwall Compatibility's `crates/bwcompat-gpu/src/cardmem/commit.rs` (GPL-3.0-or-later); `BWCOMPAT_COMMIT_GIVE_BACK=0`: once is
 /// enough.
 pub(super) fn again<T>(mut make: impl FnMut() -> windows::core::Result<T>, give: impl FnOnce()) -> windows::core::Result<T> {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -201,7 +201,7 @@ pub(super) fn again<T>(mut make: impl FnMut() -> windows::core::Result<T>, give:
     const NONE: [u32; 3] = [0x8007_000e, 0x8007_0008, 0x8007_05af];
     let first = make();
     let Err(why) = &first else { return first };
-    let on = || *ON.get_or_init(|| !std::env::var("LARP_COMMIT_GIVE_BACK").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")));
+    let on = || *ON.get_or_init(|| !std::env::var("BWCOMPAT_COMMIT_GIVE_BACK").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")));
     if !NONE.contains(&(why.code().0 as u32)) {
         return first;
     }
@@ -307,16 +307,16 @@ pub(super) fn names() -> Vec<String> {
     listed(&all).into_iter().map(|i| all[i].0.clone()).collect()
 }
 
-/// What is to watch over the device has to be there before it: the debug layer (`LARP_D3D12_DEBUG`) and the record of what the card was at when
-/// it stopped (`LARP_D3D12_DRED`, [`crash`]). Both cost speed.
+/// What is to watch over the device has to be there before it: the debug layer (`BWCOMPAT_D3D12_DEBUG`) and the record of what the card was at when
+/// it stopped (`BWCOMPAT_D3D12_DRED`, [`crash`]). Both cost speed.
 fn watched() {
     // SAFETY: plain calls, before there is a device.
     unsafe {
-        if std::env::var_os("LARP_D3D12_DEBUG").is_some() {
+        if std::env::var_os("BWCOMPAT_D3D12_DEBUG").is_some() {
             let mut layer: Option<ID3D12Debug> = None;
             match D3D12GetDebugInterface(&mut layer) {
                 Ok(()) => layer.iter().for_each(|l| l.EnableDebugLayer()),
-                Err(e) => tracing::warn!(error = %e, "PC renderer: there is no debug layer of Direct3D on this PC (LARP_D3D12_DEBUG)"),
+                Err(e) => tracing::warn!(error = %e, "PC renderer: there is no debug layer of Direct3D on this PC (BWCOMPAT_D3D12_DEBUG)"),
             }
         }
         if crash::watched() {
@@ -328,7 +328,7 @@ fn watched() {
                     }
                     r.SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                 }),
-                Err(e) => tracing::warn!(error = %e, "PC renderer: there is no record of what the card does (LARP_D3D12_DRED)"),
+                Err(e) => tracing::warn!(error = %e, "PC renderer: there is no record of what the card does (BWCOMPAT_D3D12_DRED)"),
             }
         }
     }
@@ -361,7 +361,7 @@ fn hear(device: &ID3D12Device) {
             let _ = std::panic::catch_unwind(|| tracing::warn!("PC renderer: Direct3D's debug layer ({}): {text}", id.0));
         }
     }
-    if std::env::var_os("LARP_D3D12_DEBUG").is_some()
+    if std::env::var_os("BWCOMPAT_D3D12_DEBUG").is_some()
         && let Ok(messages) = device.cast::<ID3D12InfoQueue1>()
     {
         let mut kept = 0;

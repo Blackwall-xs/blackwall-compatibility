@@ -1,12 +1,12 @@
-//! The card's time of our lists, by what they do (`LARP_PC_RENDER_TIMES`: 1 by programs of dispatches and by targets of draws, 2 by programs of
-//! draws too; without it there is no clock, and nothing of it is done). `LARP_PC_RENDER_TIMES_NAMED=<n>`: so many kinds are named.
+//! The card's time of our lists, by what they do (`BWCOMPAT_PC_RENDER_TIMES`: 1 by programs of dispatches and by targets of draws, 2 by programs of
+//! draws too; without it there is no clock, and nothing of it is done). `BWCOMPAT_PC_RENDER_TIMES_NAMED=<n>`: so many kinds are named.
 //!
 //! A list takes a timestamp of the card's wherever the kind of its work changes, and one at its end. When the card is through with it
 //! ([`super::submit`] knows), the time between two of them is added to what the work was. Nothing waits for a timestamp. Work of two kinds that
 //! overlaps on the card counts for the later one, and a queue's time holds whatever the other queue's work took from it.
 //!
 //! With work on more than one queue the report also says how long each of them worked and how long two did at once ([`beside`]), and with
-//! `LARP_PC_RENDER_TIMELINE=<folder>` the last lists before each report are written there, one a line: the queue, when it began and ended, and what
+//! `BWCOMPAT_PC_RENDER_TIMELINE=<folder>` the last lists before each report are written there, one a line: the queue, when it began and ended, and what
 //! was in it. (The timings across queues assume their timestamps can be compared directly; the clock does not calibrate individual queues.)
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -387,17 +387,17 @@ unsafe impl Sync for Clock {}
 
 static CLOCK: OnceLock<Option<Clock>> = OnceLock::new();
 
-/// 0: no clock is wanted. (`LARP_CARD_TIMES=1` is Blackwall Compatibility's name for the first report.)
+/// 0: no clock is wanted. (`BWCOMPAT_CARD_TIMES=1` is Blackwall Compatibility's name for the first report.)
 pub(crate) fn wanted() -> u32 {
     static WANTED: OnceLock<u32> = OnceLock::new();
     let says = |name| std::env::var(name).ok();
     let any = |v: String| u32::from(!matches!(v.trim(), "" | "0"));
-    *WANTED.get_or_init(|| says("LARP_PC_RENDER_TIMES").and_then(|v| v.trim().parse().ok()).or_else(|| says("LARP_CARD_TIMES").map(any)).unwrap_or(0))
+    *WANTED.get_or_init(|| says("BWCOMPAT_PC_RENDER_TIMES").and_then(|v| v.trim().parse().ok()).or_else(|| says("BWCOMPAT_CARD_TIMES").map(any)).unwrap_or(0))
 }
 
-/// `LARP_PC_RENDER_TIMELINE=<folder>`: see the module.
+/// `BWCOMPAT_PC_RENDER_TIMELINE=<folder>`: see the module.
 fn lined() -> Option<(PathBuf, Mutex<(u32, VecDeque<Lined>)>)> {
-    let folder = PathBuf::from(std::env::var_os("LARP_PC_RENDER_TIMELINE").filter(|f| !f.is_empty())?);
+    let folder = PathBuf::from(std::env::var_os("BWCOMPAT_PC_RENDER_TIMELINE").filter(|f| !f.is_empty())?);
     if let Err(e) = std::fs::create_dir_all(&folder) {
         tracing::warn!("PC renderer: no timelines in {}: {e}", folder.display());
         return None;
@@ -408,7 +408,7 @@ fn lined() -> Option<(PathBuf, Mutex<(u32, VecDeque<Lined>)>)> {
 /// Kinds a report names of a queue.
 fn named(queue: usize) -> usize {
     static ALL: OnceLock<Option<usize>> = OnceLock::new();
-    ALL.get_or_init(|| std::env::var("LARP_PC_RENDER_TIMES_NAMED").ok()?.trim().parse().ok()).unwrap_or(NAMED[queue])
+    ALL.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_TIMES_NAMED").ok()?.trim().parse().ok()).unwrap_or(NAMED[queue])
 }
 
 /// Starts the clock, if one is wanted.

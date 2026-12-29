@@ -38,14 +38,14 @@ fn nothing_is_missing_only_for_what_was_looked_at() {
     };
     let (pack, list, kept) = (file("render.pack", 100), file("render.pipelines", 50), file(compiled::LIST, 64 + 48));
     let from = |program: &str, head: &[u8]| Ready::new(&folder, Path::new(program), head, &[pack.clone(), list.clone(), folder.join("not there")]);
-    let ready = |head: &[u8]| from(r"D:\Games\VI\larp.exe", head);
+    let ready = |head: &[u8]| from(r"D:\Games\VI\bwcompat.exe", head);
     assert_eq!(ready(b"a card").check(), Missing, "nobody looked yet");
     ready(b"a card").say(None).unwrap();
     assert_eq!(ready(b"a card").check(), WithoutWindowsCache);
     assert_eq!(ready(b"another driver").check(), Missing);
     // Windows keeps its half for one path, however that is written.
-    assert_eq!(from(r"d:\games\vi\LARP.exe", b"a card").check(), WithoutWindowsCache);
-    assert_eq!(from(r"D:\Games\Other\larp.exe", b"a card").check(), Missing);
+    assert_eq!(from(r"d:\games\vi\BWCOMPAT.exe", b"a card").check(), WithoutWindowsCache);
+    assert_eq!(from(r"D:\Games\Other\bwcompat.exe", b"a card").check(), Missing);
     // More is kept than then: that is as good. Less: somebody deleted it.
     file(compiled::LIST, 64 + 2 * 48);
     assert_eq!(ready(b"a card").check(), WithoutWindowsCache);
@@ -209,7 +209,7 @@ fn compiler_and_game_share_the_sampler_probe_with_either_cache() {
     use windows::core::Interface;
     const CHILD: &str = "BWCOMPAT_TEST_CACHE_FOLDER";
     const WINDOWS: &str = "BWCOMPAT_TEST_WINDOWS_CACHE";
-    const PROBE: &str = "LARP_PC_PREPARE_PROBE_DEV";
+    const PROBE: &str = "BWCOMPAT_PC_PREPARE_PROBE_DEV";
     let Some(gpu) = Gpu::get() else { return };
     if let Some(folder) = std::env::var_os(CHILD).map(PathBuf::from) {
         // As in card setup, reserve the game's sampler slots before cache control.
@@ -253,11 +253,11 @@ fn compiler_and_game_share_the_sampler_probe_with_either_cache() {
                 .env(WINDOWS, mode)
                 .env(COMPILES, compile)
                 .env_remove(PROBE)
-                .env_remove("LARP_PC_DRIVER_CACHE");
+                .env_remove("BWCOMPAT_PC_DRIVER_CACHE");
             if mode == "rollback" {
                 command.env(PROBE, "0");
             } else if compile == "one" && mode != "auto" {
-                command.env("LARP_PC_DRIVER_CACHE", if mode == "disable" { "0" } else { "1" });
+                command.env("BWCOMPAT_PC_DRIVER_CACHE", if mode == "disable" { "0" } else { "1" });
             }
             let result = command.output().unwrap();
             assert!(result.status.success() && String::from_utf8_lossy(&result.stdout).contains("1 passed"), "{result:?}");
@@ -912,7 +912,7 @@ fn a_pipeline_the_driver_crashes_on_does_not_stop_the_others() {
         let (kept, pack, list, starts) = files(&folder);
         let before = std::fs::read(&starts).unwrap_or_default();
         std::fs::write(&starts, [&before[..], b"x"].concat()).unwrap();
-        larp_core::logging::init();
+        bwcompat_core::logging::init();
         crash_on_purpose(&"the start");
         let before = Memory::now().unwrap().own;
         filling::watch(move |now| now.own > before + 6 * TAKEN as u64);
@@ -1063,7 +1063,7 @@ fn what_a_pipeline_costs() {
 /// What is to be compiled anew goes, and what says what there is to compile stays.
 #[test]
 fn a_new_beginning_takes_away_only_what_can_be_compiled_again() {
-    let at = std::env::temp_dir().join(format!("larp-again-{}", std::process::id()));
+    let at = std::env::temp_dir().join(format!("bwcompat-again-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&at);
     std::fs::create_dir_all(&at).unwrap();
     let there = || {

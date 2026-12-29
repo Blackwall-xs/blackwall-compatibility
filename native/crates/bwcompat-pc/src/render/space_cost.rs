@@ -1,6 +1,6 @@
 //! Times for people: what the engine's buffers cost the card and the processor, by where they lie (a measurement, not a test of anything). Which of
-//! the ways is measured the environment says: nothing for memory both reach, and for a card without it `LARP_PC_RENDER_GPU_UPLOAD=0 LARP_CVV=0` with
-//! `LARP_PC_RENDER_SHARED=1` or `=bus`.
+//! the ways is measured the environment says: nothing for memory both reach, and for a card without it `BWCOMPAT_PC_RENDER_GPU_UPLOAD=0 BWCOMPAT_CVV=0` with
+//! `BWCOMPAT_PC_RENDER_SHARED=1` or `=bus`.
 use std::time::Instant;
 
 use windows::Win32::Graphics::Direct3D12::*;

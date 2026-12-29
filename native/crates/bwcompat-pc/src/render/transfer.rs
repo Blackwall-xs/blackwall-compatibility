@@ -29,7 +29,7 @@ const KEPT: usize = 8;
 
 fn optimized() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::super::dlss_inputs::says("LARP_PC_TRANSFER_OPT"))
+    *ON.get_or_init(|| super::super::dlss_inputs::says("BWCOMPAT_PC_TRANSFER_OPT"))
 }
 
 #[derive(Default)]

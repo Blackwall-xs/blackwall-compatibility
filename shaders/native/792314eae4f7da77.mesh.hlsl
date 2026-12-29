@@ -5,17 +5,17 @@
 #define RIGID_HELPERS_ONLY
 #include "b7a81f5b96f4ca93.mesh.hlsl"
 
-#ifndef LARP_PC_7923_DIRECT_TRIANGLES
-#define LARP_PC_7923_DIRECT_TRIANGLES 1
+#ifndef BWCOMPAT_PC_7923_DIRECT_TRIANGLES
+#define BWCOMPAT_PC_7923_DIRECT_TRIANGLES 1
 #endif
-#ifndef LARP_PC_7923_JOIN_TABLES
-#define LARP_PC_7923_JOIN_TABLES 1
+#ifndef BWCOMPAT_PC_7923_JOIN_TABLES
+#define BWCOMPAT_PC_7923_JOIN_TABLES 1
 #endif
-#ifndef LARP_PC_7923_SIGNED_UV
-#define LARP_PC_7923_SIGNED_UV 1
+#ifndef BWCOMPAT_PC_7923_SIGNED_UV
+#define BWCOMPAT_PC_7923_SIGNED_UV 1
 #endif
-#ifndef LARP_PC_7923_UNORM_ENDPOINTS
-#define LARP_PC_7923_UNORM_ENDPOINTS 1
+#ifndef BWCOMPAT_PC_7923_UNORM_ENDPOINTS
+#define BWCOMPAT_PC_7923_UNORM_ENDPOINTS 1
 #endif
 
 struct Vertex {
@@ -44,7 +44,7 @@ float2 readUV(uint stream, uint vertex, float scale) {
     [branch] if ((stream & 15) == 2) return vertices_.Load<float2>(at);
     const uint w = vertices_.Load(at);
     const int2 s = int2((int)(w << 16) >> 16, (int)w >> 16);
-#if LARP_PC_7923_SIGNED_UV
+#if BWCOMPAT_PC_7923_SIGNED_UV
     // Round-to-nearest is symmetric. The two products sum to exactly 1
     // at 32767, leaving just the negative endpoint to clamp.
     precise float2 f = float2(s);
@@ -57,7 +57,7 @@ float2 readUV(uint stream, uint vertex, float scale) {
 }
 
 float4 unpackColor(uint w) {
-#if LARP_PC_7923_UNORM_ENDPOINTS
+#if BWCOMPAT_PC_7923_UNORM_ENDPOINTS
     return rgba(w);
 #else
     return float4(unorm8(w & 255), unorm8(bits(w, 8, 8)), unorm8(bits(w, 16, 8)), unorm8(w >> 24));
@@ -65,7 +65,7 @@ float4 unpackColor(uint w) {
 }
 
 float4 unpackFrame(uint w) {
-#if LARP_PC_7923_UNORM_ENDPOINTS
+#if BWCOMPAT_PC_7923_UNORM_ENDPOINTS
     return secondFrame(w);
 #else
     uint4 raw = (w >> uint4(0, 10, 20, 30)) & 1023;
@@ -77,7 +77,7 @@ float4 unpackFrame(uint w) {
 }
 
 uint3 triangleOf(Piece p, uint w) {
-#if LARP_PC_7923_DIRECT_TRIANGLES
+#if BWCOMPAT_PC_7923_DIRECT_TRIANGLES
     // Seven bits per index and nv <= 128. One range test also handles
     // every invalid triangle that the translated export would zero.
     return p.indicesOf(w);
@@ -102,7 +102,7 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID,
     const uint index = pieceOf(draw.x, group.x, head.x);
     const Piece p = pieceAt(head, promoted.Load2(shift + 12 + (index << 4)), tid);
 
-#if LARP_PC_7923_DIRECT_TRIANGLES
+#if BWCOMPAT_PC_7923_DIRECT_TRIANGLES
     SetMeshOutputCounts(p.nv, p.np);
     if (tid < p.np) tris[tid] = triangleOf(p, promoted.Load(shift + p.triAt));
     if (tid >= p.nv) return;
@@ -116,7 +116,7 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID,
     const uint3 a = (c[2 + zero].xyz >> 5) << 2;
     const uint4 meta = tables.Load4(a.x + 344);
     const uint instance = tables.Load(a.y + 4);
-#if LARP_PC_7923_JOIN_TABLES
+#if BWCOMPAT_PC_7923_JOIN_TABLES
     const uint3 views = tables.Load3(a.y + 12);
 #else
     const uint3 views = uint3(tables.Load(a.y + 12), tables.Load2(a.y + 16));
@@ -166,7 +166,7 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID,
     v.bitangent1 = unit(crossed(v.tangent1, v.normal, t1.w));
     v.tangent2 = unit(m.rotate(t2.xyz));
     v.bitangent2 = unit(crossed(v.tangent2, v.normal, t2.w));
-#if !LARP_PC_7923_DIRECT_TRIANGLES
+#if !BWCOMPAT_PC_7923_DIRECT_TRIANGLES
     }
     SetMeshOutputCounts(p.nv, p.np);
     if (tid < p.np) tris[tid] = triangleOf(p, promoted.Load(shift + p.triAt));

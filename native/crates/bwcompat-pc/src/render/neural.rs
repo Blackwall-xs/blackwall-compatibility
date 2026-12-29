@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::*};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_game::settings::NrLevel;
+use bwcompat_game::settings::NrLevel;
 use windows::Win32::Graphics::Direct3D::*;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -74,7 +74,7 @@ pub(crate) fn ask_force(on: bool) {
     }
 }
 
-/// Whether "force on" or `LARP_NR_FORCE=1` keeps Neural Rendering active through
+/// Whether "force on" or `BWCOMPAT_NR_FORCE=1` keeps Neural Rendering active through
 /// VRAM pressure, over-budget pauses, guardrails, device-loss/crash auto-disable
 /// and direct/unlocked-FG pauses. Missing DLL/NGX/hardware checks still apply.
 pub(super) fn forced() -> bool {
@@ -119,7 +119,7 @@ pub(super) fn lost() {
 }
 
 /// The run crashed in the model's library: the next start is without the model, or it would crash again and again. (Blackwall Compatibility leaves it out after any
-/// run that ended without saying goodbye while it was on, the Task Manager's doing too: `nr-session.lock`.) `LARP_NR_GUARDRAILS=0` or force on: it stays on.
+/// run that ended without saying goodbye while it was on, the Task Manager's doing too: `nr-session.lock`.) `BWCOMPAT_NR_GUARDRAILS=0` or force on: it stays on.
 pub(super) fn crashed(place: &str) {
     if ASKED.load(Relaxed) && guarded() && !forced() && is_the_models(place) {
         crate::settings::off_after_loss("neural_rendering");
@@ -144,7 +144,7 @@ pub(crate) struct Options {
     pub(crate) ui: bool,
 }
 
-/// As Blackwall Compatibility gives them (`crates/larp-gpu/src/dlss/nr.rs`).
+/// As Blackwall Compatibility gives them (`crates/bwcompat-gpu/src/dlss/nr.rs`).
 pub(crate) const DEFAULTS: Options = Options { preset: 0, style: 0, intensity: 1.0, tone: 0.0, structure: 1.0, skin: -1.0, mask: true, ui: true };
 impl Options {
     /// The model wants them when it is made and for every picture.
@@ -639,7 +639,7 @@ fn darner_s(file: &Path) -> bool {
 fn darners() -> Option<PathBuf> {
     let program = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from));
     // (`darner.exe`, which the player starts, lies in the game's folder; this program in one of its own there.)
-    let game = std::env::var_os("LARP_GAME_DIR").map(PathBuf::from);
+    let game = std::env::var_os("BWCOMPAT_GAME_DIR").map(PathBuf::from);
     folders().into_iter().map(|folder| folder.join(LIBRARY)).find(|f| darner_s(f)).or_else(|| [game, program].into_iter().flatten().find_map(|at| beside(&at)))
 }
 
@@ -720,28 +720,28 @@ impl Settles {
 
 // ---- Where the card's memory is short ----------------------------------------------------------------------------------------------------------
 
-/// `LARP_NR_GUARDRAILS`: the model gives its memory back while the card has too little. (All of this from Blackwall Compatibility's `nr.rs`; the pressure of
+/// `BWCOMPAT_NR_GUARDRAILS`: the model gives its memory back while the card has too little. (All of this from Blackwall Compatibility's `nr.rs`; the pressure of
 /// its pool of textures has no like here.)
 fn guarded() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_NR_GUARDRAILS"))
+    *ON.get_or_init(|| says("BWCOMPAT_NR_GUARDRAILS"))
 }
 
-/// LARP_PC_NR_PRESSURE=0 keeps the original over-budget guardrails.
+/// BWCOMPAT_PC_NR_PRESSURE=0 keeps the original over-budget guardrails.
 fn pressure_guard() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_PC_NR_PRESSURE"))
+    *ON.get_or_init(|| says("BWCOMPAT_PC_NR_PRESSURE"))
 }
 
 /// The library is called past NGX.
 static PAST: AtomicBool = AtomicBool::new(false);
 
-/// `LARP_NR_DIRECT_LEGACY=0`: whether it has to rest because DLSS makes more pictures than the driver offers for the card ([`super::unlock`]). Both at
+/// `BWCOMPAT_NR_DIRECT_LEGACY=0`: whether it has to rest because DLSS makes more pictures than the driver offers for the card ([`super::unlock`]). Both at
 /// once, with this library past NGX, hung some cards; RTX 40 mostly bear it, so nobody is asked to rest otherwise. (From Blackwall Compatibility's `nr/runtime.rs`, and
 /// there from VODKA v0.8.0; GPL-3.0-or-later.)
 fn beside_unlocked() -> bool {
     static RESTS: OnceLock<bool> = OnceLock::new();
-    !forced() && *RESTS.get_or_init(|| guarded() && std::env::var("LARP_NR_DIRECT_LEGACY").is_ok_and(|v| v.trim() == "0")) && PAST.load(Relaxed) && super::generate::unlocked()
+    !forced() && *RESTS.get_or_init(|| guarded() && std::env::var("BWCOMPAT_NR_DIRECT_LEGACY").is_ok_and(|v| v.trim() == "0")) && PAST.load(Relaxed) && super::generate::unlocked()
 }
 
 /// Over its room by so much for so many frames in a row, or by much more once, and the model goes. (To open the phone takes some for a moment.)
@@ -876,7 +876,7 @@ struct Session {
 
 /// Making it takes a third of a second, for which the first frame of the world would wait. So while there is nothing to work on (a menu, a load)
 /// but the engine has begun with its upscaler, a thread makes it for the picture that was shown for so many frames, if the card has room to spare.
-/// `LARP_NR_AHEAD=0` leaves it to that frame.
+/// `BWCOMPAT_NR_AHEAD=0` leaves it to that frame.
 const AHEAD_AFTER: u32 = 60;
 const AHEAD_ROOM: u64 = 2 << 30;
 
@@ -1131,7 +1131,7 @@ pub(super) unsafe fn over(
         }
         s.say("waits for a frame with depth and movements (they come with DLSS or FSR as the upscaler)", false);
         static AHEAD: OnceLock<bool> = OnceLock::new();
-        if s.made.is_none() && *AHEAD.get_or_init(|| says("LARP_NR_AHEAD")) && super::dlss::has_context() && s.ahead.due(key) {
+        if s.made.is_none() && *AHEAD.get_or_init(|| says("BWCOMPAT_NR_AHEAD")) && super::dlss::has_context() && s.ahead.due(key) {
             let free = super::card::memory_used().is_some_and(|[used, room]| used + AHEAD_ROOM <= room);
             let device = device.clone();
             s.ahead.busy = free && std::thread::Builder::new().name("neural ahead".into()).spawn(move || make_ahead(&device, key, seen)).is_ok();
@@ -1154,7 +1154,7 @@ pub(super) unsafe fn over(
     if beside_unlocked() {
         made.into_iter().for_each(|made| keeps.push(Box::new(made)));
         (s.made, s.last) = (None, None);
-        s.say("paused while DLSS makes more pictures than the driver offers for this card (LARP_NR_DIRECT_LEGACY=0)", true);
+        s.say("paused while DLSS makes more pictures than the driver offers for this card (BWCOMPAT_NR_DIRECT_LEGACY=0)", true);
         return None;
     }
     if let Some(copies) = copies {
@@ -1236,10 +1236,10 @@ unsafe fn passes<'a>(features: &[Feature], outputs: &mut Outputs<'a>, picture: &
     Ok(())
 }
 
-/// At the picture's own size each pixel the model sees is one of the picture's. `LARP_NR_ENCODE_ONE_TAP=0`: it is the mean of four times that one.
+/// At the picture's own size each pixel the model sees is one of the picture's. `BWCOMPAT_NR_ENCODE_ONE_TAP=0`: it is the mean of four times that one.
 fn one_tap() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| says("LARP_NR_ENCODE_ONE_TAP"))
+    *ON.get_or_init(|| says("BWCOMPAT_NR_ENCODE_ONE_TAP"))
 }
 
 fn constants(key: Key, white: Option<f32>, resolve: bool, colour: f32) -> Constants {
@@ -1346,7 +1346,7 @@ mod pressure_tests {
         assert!(state.pause.is_none() && state.strained == 0 && state.frame == 0 && state.back.is_none());
         assert!(!check_memory(&mut state, true, true, false, false, over, 512 << 20, false));
 
-        assert!(!super::super::dlss_inputs::nr_force_env(), "test expects LARP_NR_FORCE unset");
+        assert!(!super::super::dlss_inputs::nr_force_env(), "test expects BWCOMPAT_NR_FORCE unset");
         let before_epoch = EPOCH.load(Relaxed);
         NO_USE.store(true, Relaxed);
         ask_force(true);

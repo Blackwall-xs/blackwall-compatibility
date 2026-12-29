@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Adapted from larp-more-better v0.6.3 (apps/larp/src/vehlock.rs).
+// Adapted from upstream v0.6.3 (apps/bwcompat/src/vehlock.rs).
 //! Serialize vehicle pool detours while allowing same-thread reentry.
 //! The free-list hooks call held() even if install() was omitted at startup.
 use std::cell::Cell;
@@ -18,10 +18,10 @@ fn lock_on(value: Option<&str>) -> bool {
 fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = lock_on(std::env::var("LARP_VEH_LOCK").ok().as_deref());
+        let on = lock_on(std::env::var("BWCOMPAT_VEH_LOCK").ok().as_deref());
         tracing::info!(
             on,
-            "veh pool: serialize allocation and free detours (LARP_VEH_LOCK)"
+            "veh pool: serialize allocation and free detours (BWCOMPAT_VEH_LOCK)"
         );
         on
     })

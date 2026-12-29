@@ -6,7 +6,7 @@
 //! the present's shader. From Darner's `hdr.rs` (GPL-3.0-or-later).
 //!
 //! Windows or the screen may refuse those buffers all the same. Then the window is an ordinary one, what the engine makes for a bright screen is brought
-//! to it by the same shader, and [`status`] says why, as in Blackwall Compatibility (`crates/larp-gpu/src/hdr.rs`, from which the refusal and the title's own white are;
+//! to it by the same shader, and [`status`] says why, as in Blackwall Compatibility (`crates/bwcompat-gpu/src/hdr.rs`, from which the refusal and the title's own white are;
 //! the interface laid as light is from its `planes.rs`).
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering::Relaxed};
@@ -90,7 +90,7 @@ pub(crate) fn asked() -> Option<[f32; 3]> {
     title_range(range, WINDOW.load(Relaxed))
 }
 
-// As in larp-gpu's hdr::title_display_info, the title and the presentation path must agree.
+// As in bwcompat-gpu's hdr::title_display_info, the title and the presentation path must agree.
 fn title_range(range: Option<[f32; 3]>, window: u8) -> Option<[f32; 3]> {
     range.filter(|_| window != REFUSED)
 }
@@ -130,7 +130,7 @@ pub(super) fn buffers(format: DXGI_FORMAT) -> DXGI_FORMAT {
     if on() { DXGI_FORMAT_R10G10B10A2_UNORM } else { format }
 }
 
-/// A refusal survives SDR buffers. A new ten-bit chain can try again, as in larp-gpu's hdr::apply_swap_chain.
+/// A refusal survives SDR buffers. A new ten-bit chain can try again, as in bwcompat-gpu's hdr::apply_swap_chain.
 pub(super) fn dress(swap: &IDXGISwapChain3, format: DXGI_FORMAT) -> bool {
     let Some(range) = told().filter(|_| format == DXGI_FORMAT_R10G10B10A2_UNORM) else { return false };
     // SAFETY: plain calls on the window's buffers; the description lives for the call.
@@ -174,7 +174,7 @@ fn metadata([least, most, whole]: [f32; 3]) -> DXGI_HDR_METADATA_HDR10 {
 /// How many nits of a picture made for a screen in HDR an ordinary one shows as white (BT.2408's reference white).
 pub(super) const ORDINARY: f32 = 203.0;
 
-/// How bright the interface's white is (the setting `hdr_paper_white` or `LARP_HDR_PAPER_WHITE`), 80 to 500 nits, as bits; nought: nobody has said.
+/// How bright the interface's white is (the setting `hdr_paper_white` or `BWCOMPAT_HDR_PAPER_WHITE`), 80 to 500 nits, as bits; nought: nobody has said.
 /// Read for each present: the player may change it while the game runs.
 static WHITE: AtomicU32 = AtomicU32::new(0);
 
@@ -196,10 +196,10 @@ pub(super) fn first_white() -> f32 {
     *FIRST.get_or_init(white)
 }
 
-/// What the light of the engine's picture is multiplied by on a screen in HDR (the setting `hdr_brightness_multiplier` or `LARP_HDR_BRIGHTNESS`), 0.25 to
+/// What the light of the engine's picture is multiplied by on a screen in HDR (the setting `hdr_brightness_multiplier` or `BWCOMPAT_HDR_BRIGHTNESS`), 0.25 to
 /// 4, as bits. Counts at once.
 static BRIGHTNESS: AtomicU32 = AtomicU32::new(1f32.to_bits());
-/// The brightest the picture gets, whatever the screen can do (`hdr_peak_nits` or `LARP_HDR_PEAK_NITS`), as bits; 0: what that can. For the start.
+/// The brightest the picture gets, whatever the screen can do (`hdr_peak_nits` or `BWCOMPAT_HDR_PEAK_NITS`), as bits; 0: what that can. For the start.
 static PEAK: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) fn set_brightness(times: f32) {
@@ -215,7 +215,7 @@ pub(super) fn brightness() -> f32 {
 }
 
 /// Where the engine keeps how bright white in its interface is on a screen in HDR, in nits: it works that out from the brightest, the brightness and the
-/// black level in its settings, within 70 to 1200 (Blackwall Compatibility's `apps/larp/src/hooks.rs`, INTERFACE_WHITE; only this build of the program is started).
+/// black level in its settings, within 70 to 1200 (Blackwall Compatibility's `apps/bwcompat/src/hooks.rs`, INTERFACE_WHITE; only this build of the program is started).
 const TITLE_WHITE: usize = 0x916_2C5C;
 
 fn title_white() -> Option<f32> {
@@ -225,12 +225,12 @@ fn title_white() -> Option<f32> {
     (70..=1200).contains(&nits).then_some(nits as f32)
 }
 
-/// `LARP_HDR_UI_LIGHT` (by itself for a picture of 3840x2160; 1: for all; 0: for none): the interface is laid over the picture as light, which is how the
+/// `BWCOMPAT_HDR_UI_LIGHT` (by itself for a picture of 3840x2160; 1: for all; 0: for none): the interface is laid over the picture as light, which is how the
 /// engine does it where the interface has no picture of its own. How bright its white is then: as asked for, else as the engine has it, else 150 nits.
 /// None: its colours are mixed as the numbers the screen gets, as they are at the other sizes.
 pub(super) fn laid_as_light(shows: bool, size: [u32; 2]) -> Option<f32> {
     static ASKED: OnceLock<Option<bool>> = OnceLock::new();
-    let asked = *ASKED.get_or_init(|| yes_or_no(&std::env::var("LARP_HDR_UI_LIGHT").ok()?));
+    let asked = *ASKED.get_or_init(|| yes_or_no(&std::env::var("BWCOMPAT_HDR_UI_LIGHT").ok()?));
     if !shows || !asked.unwrap_or(size == [3840, 2160]) {
         return None;
     }
@@ -260,7 +260,7 @@ fn range(screen: &DXGI_OUTPUT_DESC1) -> Result<[f32; 3], String> {
     if screen.ColorSpace != DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020 {
         return Err(format!("HDR is not on in Windows for the screen the window is on (its colours are of kind {})", screen.ColorSpace.0));
     }
-    let most = nits(std::env::var("LARP_HDR_MAX_NITS").ok().as_deref(), 200.0, 10_000.0);
+    let most = nits(std::env::var("BWCOMPAT_HDR_MAX_NITS").ok().as_deref(), 200.0, 10_000.0);
     let peak = Some(f32::from_bits(PEAK.load(Relaxed))).filter(|&n| n > 0.0).map(|n| n.max(100.0));
     Ok(usable([screen.MinLuminance, screen.MaxLuminance, screen.MaxFullFrameLuminance], peak.or(most)))
 }

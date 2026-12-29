@@ -3,7 +3,7 @@
 //! When the program that lays its reflections over those of the frames before ([`RESOLVE`]) runs, one of the textures it reads has that distance in
 //! red, already smoothed by the engine's own filter; later in the frame other textures lie in the same memory. So it is copied right behind that
 //! dispatch. At half the size, only the corner at the top left is in use: the program's constants say how large the reflections are. From Blackwall Compatibility's
-//! `crates/larp-gpu/src/rrhit.rs`, after larp-more-better v0.6.3 and rickestrickster's larp (GPL-3.0-or-later).
+//! `crates/bwcompat-gpu/src/rrhit.rs`, after upstream v0.6.3 and rickestrickster's bwcompat (GPL-3.0-or-later).
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
@@ -44,7 +44,7 @@ pub(super) fn poll(retire: bool, pressure: bool, through: impl Fn(Instant) -> bo
 
 fn wanted() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| says("LARP_RR_HIT_DISTANCE"))
+    *ON.get_or_init(|| says("BWCOMPAT_RR_HIT_DISTANCE"))
 }
 
 /// The part of a texture so large that is in use. Without the engine's word only one that is smaller than the picture is known to be all in use.

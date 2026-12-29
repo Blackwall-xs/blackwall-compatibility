@@ -381,11 +381,11 @@ unsafe fn jump(at: usize, target: usize) {
 }
 
 fn shipped_image() -> usize {
-    let path = std::env::var("LARP_TEST_TITLE_EXE")
-        .expect("LARP_TEST_TITLE_EXE names the shipped executable");
+    let path = std::env::var("BWCOMPAT_TEST_TITLE_EXE")
+        .expect("BWCOMPAT_TEST_TITLE_EXE names the shipped executable");
     let bytes = std::fs::read(path).unwrap();
     assert_eq!(blake3::hash(&bytes).to_hex().as_str(), crate::title::BUILD);
-    let info = larp_pe::ImageInfo::parse(&bytes).unwrap();
+    let info = bwcompat_pe::ImageInfo::parse(&bytes).unwrap();
     let base = reserve(info.size_of_image as usize);
     for section in &info.sections {
         let from = section.file_offset as usize;
@@ -1611,11 +1611,11 @@ fn the_ring_is_on_unless_it_is_turned_off() {
 fn the_banner_and_counters_name_every_field_the_bench_reads() {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     assert!(
-        banner(true, true).starts_with("LARP_AUDIO_RING_8=1 audio_cmd_ring: enabled=true slots=8 ")
+        banner(true, true).starts_with("BWCOMPAT_AUDIO_RING_8=1 audio_cmd_ring: enabled=true slots=8 ")
     );
     assert!(
         banner(false, false)
-            .starts_with("LARP_AUDIO_RING_8=0 audio_cmd_ring: enabled=false slots=2 ")
+            .starts_with("BWCOMPAT_AUDIO_RING_8=0 audio_cmd_ring: enabled=false slots=2 ")
     );
     let line = summary("exit");
     for field in [
@@ -1637,7 +1637,7 @@ fn the_banner_and_counters_name_every_field_the_bench_reads() {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_code_matches_every_site() {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let base = shipped_image();
@@ -1653,57 +1653,57 @@ fn shipped_title_code_matches_every_site() {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_never_stalls() {
     eight_slots_never_stall(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_lets_a_zero_stamp_pass() {
     immediate_passes_an_unready_slot(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_runs_a_zero_stamp_once_three_mixes_have_completed() {
     a_zero_stamp_waits_for_the_third_mix(Title::Shipped, Slots::Two);
     a_zero_stamp_waits_for_the_third_mix(Title::Shipped, Slots::Eight);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_runs_due_slots_in_order() {
     due_slots_run_in_submit_order(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_waits_on_a_full_ring() {
     full_ring_waits(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_crosses_the_sequence_wrap() {
     sequence_wraps(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_frees_every_slot_and_restarts() {
     teardown_and_restart(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_keeps_two_slots_when_it_cannot_grow() {
     any_refused_slot_keeps_two_slots(Title::Shipped);
     a_refused_ring_grows_next_time(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_constructors_would_trap_on_a_refused_slot() {
     let _rig = Rig::new(Title::Shipped, Slots::Eight);
     let headers = [const { Header::new() }; 2];
@@ -1722,19 +1722,19 @@ fn shipped_title_constructors_would_trap_on_a_refused_slot() {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_runs_a_ready_slot_when_the_counter_lags() {
     ready_slot_runs_with_a_lagging_counter(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_its_own_two_slots_takes_a_slot_published_while_an_older_one_runs() {
     slot_published_while_an_older_one_runs(Title::Shipped, Slots::Two);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_takes_a_slot_published_while_an_older_one_runs() {
     slot_published_while_an_older_one_runs(Title::Shipped, Slots::Eight);
 }
@@ -1751,7 +1751,7 @@ unsafe fn bytes_of<const BYTES: usize, T>(of: &T) -> [u8; BYTES] {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_constructors_and_ours_lay_out_the_same_bytes() {
     const SEMAPHORE: std::ops::Range<usize> = 0..8;
     const DATA: std::ops::Range<usize> = 8..16;
@@ -1829,13 +1829,13 @@ fn shipped_title_constructors_and_ours_lay_out_the_same_bytes() {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_on_eight_slots_survives_a_racing_mixer() {
     producer_and_mixer_race(Title::Shipped);
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_stalls_on_its_own_two_slots() {
     two_slots_do_stall(Title::Shipped);
 }
@@ -1893,7 +1893,7 @@ unsafe fn has_room_on_two_slots(client: &Client) -> bool {
 }
 
 #[test]
-#[ignore = "requires LARP_TEST_TITLE_EXE, the shipped title executable"]
+#[ignore = "requires BWCOMPAT_TEST_TITLE_EXE, the shipped title executable"]
 fn shipped_title_and_ring_run_the_same_commands_at_the_same_mix() {
     let (title_ran, title_state) = scripted_run(Title::Shipped, Slots::Two);
     let (ring_ran, ring_state) = scripted_run(Title::Shipped, Slots::Eight);

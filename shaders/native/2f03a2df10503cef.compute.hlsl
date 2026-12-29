@@ -5,20 +5,20 @@
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -I shaders/replace -Fo 2f03a2df10503cef.compute.dxil shaders/native/2f03a2df10503cef.compute.hlsl
 #include "view_heap_layout.hlsli"
 
-#ifndef LARP_PC_2F03_WAVE_IDS
-#define LARP_PC_2F03_WAVE_IDS 1
+#ifndef BWCOMPAT_PC_2F03_WAVE_IDS
+#define BWCOMPAT_PC_2F03_WAVE_IDS 1
 #endif
-#ifndef LARP_PC_2F03_WAVE_DEPTH
-#define LARP_PC_2F03_WAVE_DEPTH 1
+#ifndef BWCOMPAT_PC_2F03_WAVE_DEPTH
+#define BWCOMPAT_PC_2F03_WAVE_DEPTH 1
 #endif
-#ifndef LARP_PC_2F03_HALF_TILE
-#define LARP_PC_2F03_HALF_TILE 1
+#ifndef BWCOMPAT_PC_2F03_HALF_TILE
+#define BWCOMPAT_PC_2F03_HALF_TILE 1
 #endif
-#ifndef LARP_PC_2F03_VOXEL_INDEX
-#define LARP_PC_2F03_VOXEL_INDEX 1
+#ifndef BWCOMPAT_PC_2F03_VOXEL_INDEX
+#define BWCOMPAT_PC_2F03_VOXEL_INDEX 1
 #endif
-#ifndef LARP_PC_2F03_TABLE_LOADS
-#define LARP_PC_2F03_TABLE_LOADS 1
+#ifndef BWCOMPAT_PC_2F03_TABLE_LOADS
+#define BWCOMPAT_PC_2F03_TABLE_LOADS 1
 #endif
 
 cbuffer User : register(b0) { uint4 ud[2]; }
@@ -92,7 +92,7 @@ void markVoxels(ByteAddressBuffer scene, uint base, float3 p, float3 ray)
         // The reference traverses two X slices with four fixed YZ taps per slice.
         [loop] for (int slice = 0; slice < 2; ++slice)
         {
-#if LARP_PC_2F03_VOXEL_INDEX
+#if BWCOMPAT_PC_2F03_VOXEL_INDEX
             // Y and Z differ by at most one within a slice. Compute its
             // linear origin just once, with the same uint wrap as each tap.
             uint x = level * size.x + uint(cell.x + slice);
@@ -105,7 +105,7 @@ void markVoxels(ByteAddressBuffer scene, uint base, float3 p, float3 ray)
                 float facing = mad(dir.z, view.z, mad(view.x, dir.x, view.y * dir.y));
                 if (and(and(all(c >= 0), all(uint3(c) < size.xxy)), saturate(facing) > 0))
                 {
-#if LARP_PC_2F03_VOXEL_INDEX
+#if BWCOMPAT_PC_2F03_VOXEL_INDEX
                     uint index = first + (i >> 1) * size.y + (i & 1);
 #else
                     uint index = ((level * size.x + c.x) * size.x + c.y) * size.y + c.z;
@@ -137,7 +137,7 @@ uint classify(ByteAddressBuffer scene, uint base, Texture2D<float4> surface, uin
         float2 scale = f16tof32(uint2(params.x >> 16, params.x));
         float2 bias = f16tof32(uint2(params.y >> 16, params.y));
         uint originBase;
-#if !LARP_PC_2F03_TABLE_LOADS
+#if !BWCOMPAT_PC_2F03_TABLE_LOADS
         originWord = tables.Load(table1 + 44);
 #endif
         ByteAddressBuffer origin = bufferView(originWord, false, originBase);
@@ -178,15 +178,15 @@ struct Tile
     float3 range;
     uint nearest, farthest, flagsPacked;
 };
-#if LARP_PC_2F03_HALF_TILE
+#if BWCOMPAT_PC_2F03_HALF_TILE
 groupshared Tile secondHalf;
 #else
 groupshared Tile halves[2];
 #endif
-#if !LARP_PC_2F03_WAVE_DEPTH
+#if !BWCOMPAT_PC_2F03_WAVE_DEPTH
 groupshared uint coarseDepth[16];
 #endif
-#if !LARP_PC_2F03_WAVE_IDS
+#if !BWCOMPAT_PC_2F03_WAVE_IDS
 groupshared uint nextLane;
 #endif
 
@@ -197,7 +197,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
     // Exactly one of the two full waves contains group thread zero.
     // This labels both halves without assuming a mapping of threads to lanes.
     uint lane = WaveGetLaneIndex();
-#if LARP_PC_2F03_WAVE_IDS
+#if BWCOMPAT_PC_2F03_WAVE_IDS
     uint id = (WaveActiveAnyTrue(index == 0) ? 0u : 32u) | lane;
 #else
     if (index == 0) nextLane = 0;
@@ -210,7 +210,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
     uint2 xy = group.xy * 8 + local;
     uint2 pixel = xy * 2;
     uint projectionBase;
-#if LARP_PC_2F03_TABLE_LOADS
+#if BWCOMPAT_PC_2F03_TABLE_LOADS
     // Adjacent table 1 entries 9..12 are distance, signed depth, origin
     // and projection. Origin is only used on the overlay path.
     uint4 views = tables.Load4(table1 + 36);
@@ -266,7 +266,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
     }
     float lo = min(distanceZ.x, min(min(distanceZ.y, distanceZ.z), distanceZ.w));
     float hi = reduceMax(distanceZ);
-#if LARP_PC_2F03_TABLE_LOADS
+#if BWCOMPAT_PC_2F03_TABLE_LOADS
     uint4 outputs = tables.Load4(table1 + 8);
     RWTexture2D<float4> minDepth2 = ResourceDescriptorHeap[slot(outputs.y)];
 #else
@@ -277,7 +277,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
 
     // Four adjacent gathers share a 4x4 output. The LDS atomic used unsigned bits.
     bool owner = ((local.x | local.y) & 1) == 0;
-#if LARP_PC_2F03_WAVE_DEPTH
+#if BWCOMPAT_PC_2F03_WAVE_DEPTH
     uint bits = min(asuint(m), WaveReadLaneAt(asuint(m), lane ^ 1));
     bits = min(bits, WaveReadLaneAt(bits, lane ^ 8));
 #else
@@ -290,7 +290,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
 #endif
     if (owner)
     {
-#if LARP_PC_2F03_TABLE_LOADS
+#if BWCOMPAT_PC_2F03_TABLE_LOADS
         RWTexture2D<float4> minDepth4 = ResourceDescriptorHeap[slot(outputs.w)];
 #else
         RWTexture2D<float4> minDepth4 = ResourceDescriptorHeap[slot(tables.Load(table1 + 20))];
@@ -334,7 +334,7 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
     t.range = range;
     // Transfer the upper half once. The owner of the outputs already
     // holds the lower half. Both waves reach the same unconditional sync.
-#if LARP_PC_2F03_HALF_TILE
+#if BWCOMPAT_PC_2F03_HALF_TILE
     if (id == 32) secondHalf = t;
 #else
     if (lane == 0) halves[id >> 5] = t;
@@ -342,12 +342,12 @@ void main(uint3 group : SV_GroupID, uint index : SV_GroupIndex)
     GroupMemoryBarrierWithGroupSync();
     if (id == 0)
     {
-#if LARP_PC_2F03_HALF_TILE
+#if BWCOMPAT_PC_2F03_HALF_TILE
         Tile a = t, b = secondHalf;
 #else
         Tile a = halves[0], b = halves[1];
 #endif
-#if LARP_PC_2F03_TABLE_LOADS
+#if BWCOMPAT_PC_2F03_TABLE_LOADS
         uint3 extra = tables.Load3(table1 + 24);
 #else
         uint3 outputs = uint3(tables.Load(table1 + 8), 0, tables.Load(table1 + 16));

@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-use larp_game::settings::MIP_STABLE;
+use bwcompat_game::settings::MIP_STABLE;
 use windows::Win32::Graphics::Direct3D12::*;
 
 use super::mip_bias::added;
@@ -55,7 +55,7 @@ impl Samplers {
     }
 }
 
-/// `LARP_ANISO`: 16 texels unless it says otherwise (0: as the engine wants it, which is one; so does Blackwall Compatibility's `LARP_ANISO_16=0`). `LARP_ANISO_ALL=0`:
+/// `BWCOMPAT_ANISO`: 16 texels unless it says otherwise (0: as the engine wants it, which is one; so does Blackwall Compatibility's `BWCOMPAT_ANISO_16=0`). `BWCOMPAT_ANISO_ALL=0`:
 /// only samplers already asking for anisotropy. Darner 261a761 (GPL-3.0-or-later).
 fn finer() -> (u32, bool) {
     static SAID: OnceLock<(u32, bool)> = OnceLock::new();
@@ -63,18 +63,18 @@ fn finer() -> (u32, bool) {
 }
 
 fn filtering(var: impl Fn(&str) -> Option<String>) -> (u32, bool) {
-    let own = var("LARP_ANISO_16").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
-    let texels = var("LARP_ANISO").and_then(|v| v.trim().parse::<u32>().ok()).map_or(if own { 0 } else { 16 }, |n| n.min(16));
-    (texels, var("LARP_ANISO_ALL").is_none_or(|v| v.trim() != "0"))
+    let own = var("BWCOMPAT_ANISO_16").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
+    let texels = var("BWCOMPAT_ANISO").and_then(|v| v.trim().parse::<u32>().ok()).map_or(if own { 0 } else { 16 }, |n| n.min(16));
+    (texels, var("BWCOMPAT_ANISO_ALL").is_none_or(|v| v.trim() != "0"))
 }
 
 /// Whether the anisotropic samplers programs have of their own take 16 texels too ([`super::sampler_places::texels`]): where [`finer`] says 16, as only
-/// such ones have a place that lasts. Rollback: `LARP_PC_STATIC_ANISO=0`.
+/// such ones have a place that lasts. Rollback: `BWCOMPAT_PC_STATIC_ANISO=0`.
 pub(super) fn programs_finer() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = in_programs(finer().0, super::dlss_inputs::says("LARP_PC_STATIC_ANISO"));
-        tracing::info!(on, "PC renderer: 16 texels for the anisotropic samplers in programs (LARP_PC_STATIC_ANISO)");
+        let on = in_programs(finer().0, super::dlss_inputs::says("BWCOMPAT_PC_STATIC_ANISO"));
+        tracing::info!(on, "PC renderer: 16 texels for the anisotropic samplers in programs (BWCOMPAT_PC_STATIC_ANISO)");
         on
     })
 }
@@ -83,7 +83,7 @@ fn in_programs(texels: u32, wanted: bool) -> bool {
     wanted && texels == 16
 }
 
-/// What the player wants added to the level of every sampler of surfaces, the bits of it ([`larp_game::settings::Target::MipBias`]).
+/// What the player wants added to the level of every sampler of surfaces, the bits of it ([`bwcompat_game::settings::Target::MipBias`]).
 static BIAS: AtomicU32 = AtomicU32::new((MIP_STABLE as f32).to_bits());
 
 /// Counts from the next frame on ([`goes_by`]).
@@ -103,7 +103,7 @@ fn bias(own: f32, second: f32) -> f32 {
     static OPT: OnceLock<bool> = OnceLock::new();
     let most = added(wanted, part, 0.0, 0.0);
     let bits = most.to_bits();
-    if (!*OPT.get_or_init(|| super::dlss_inputs::says("LARP_PC_SAMPLERS_OPT")) || SAID.load(Relaxed) != bits) && SAID.swap(bits, Relaxed) != bits {
+    if (!*OPT.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_SAMPLERS_OPT")) || SAID.load(Relaxed) != bits) && SAID.swap(bits, Relaxed) != bits {
         tracing::info!("PC renderer: {most:+.3} is added to the level of most textures (part of the output that is drawn: {part:?})");
     }
     added(wanted, part, own, second)
@@ -204,9 +204,9 @@ mod tests {
         };
         let defaults = filtering(|_| None);
         assert_eq!(of([1, 1, 2], 0, 0, defaults), (D3D12_FILTER_ANISOTROPIC, 16));
-        assert_eq!(filtering(|k| (k == "LARP_ANISO_ALL").then(|| "0".into())), (16, false));
-        assert_eq!(filtering(|k| (k == "LARP_ANISO_16").then(|| "off".into())), (0, true));
-        assert_eq!(filtering(|k| (k == "LARP_ANISO").then(|| "0".into())), (0, true));
+        assert_eq!(filtering(|k| (k == "BWCOMPAT_ANISO_ALL").then(|| "0".into())), (16, false));
+        assert_eq!(filtering(|k| (k == "BWCOMPAT_ANISO_16").then(|| "off".into())), (0, true));
+        assert_eq!(filtering(|k| (k == "BWCOMPAT_ANISO").then(|| "0".into())), (0, true));
         assert_eq!(of([3, 3, 2], 0, 0, (16, false)), (D3D12_FILTER_ANISOTROPIC, 16));
         assert!(in_programs(defaults.0, true) && !in_programs(defaults.0, false));
         assert!([0, 8].iter().all(|&texels| !in_programs(texels, true)), "the engine's own, or no lasting place");

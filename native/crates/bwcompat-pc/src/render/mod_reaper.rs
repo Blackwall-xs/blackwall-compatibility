@@ -91,7 +91,7 @@ pub(super) struct Reaper {
 impl Reaper {
     pub(super) fn enabled() -> bool {
         static ON: OnceLock<bool> = OnceLock::new();
-        *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_DEFER_DROP"))
+        *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_DEFER_DROP"))
     }
 
     pub(super) fn shared() -> Option<Arc<Self>> {

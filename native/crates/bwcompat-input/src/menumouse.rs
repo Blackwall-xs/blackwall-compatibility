@@ -117,7 +117,7 @@ pub fn take_drag() -> Option<DragStep> {
 }
 
 /// The touchpad moved the map by `pan` (normalized, the way the finger went)
-/// and zoomed it by `zoom` (wheel units). `LARP_DS_TOUCH_INVERT=1`: the finger
+/// and zoomed it by `zoom` (wheel units). `BWCOMPAT_DS_TOUCH_INVERT=1`: the finger
 /// pulls the map along instead of moving across it.
 pub(super) fn touch_map(pan: [f32; 2], zoom: i32) {
     if (pan == [0.0; 2] && zoom == 0) || !pan.iter().all(|v| v.is_finite()) {
@@ -125,7 +125,7 @@ pub(super) fn touch_map(pan: [f32; 2], zoom: i32) {
     }
     on_pad_activity();
     static PULLS: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
-        std::env::var("LARP_DS_TOUCH_INVERT").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true" | "yes"))
+        std::env::var("BWCOMPAT_DS_TOUCH_INVERT").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true" | "yes"))
     });
     let way = if *PULLS { 1.0 } else { -1.0 };
     let mut touch = lock(&TOUCH);

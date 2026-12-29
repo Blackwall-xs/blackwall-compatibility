@@ -135,12 +135,12 @@ pub(crate) fn load(path: PathBuf) {
     crate::trainer::rows::pad_hotkeys(look::has_pad_hotkey);
     base::begin::rows(&path);
     // The console it is counts from the start on.
-    let outside = std::env::var_os("LARP_CONSOLE").is_some_and(|which| !which.is_empty()) && !by_menu("LARP_CONSOLE");
+    let outside = std::env::var_os("BWCOMPAT_CONSOLE").is_some_and(|which| !which.is_empty()) && !by_menu("BWCOMPAT_CONSOLE");
     CONSOLE_FROM_COMMAND_LINE.store(outside, Ordering::Relaxed);
     if let (false, Some(console)) = (outside, menu_value(&path, "console")) {
         // SAFETY: Windows has a lock of its own for these.
-        unsafe { std::env::set_var("LARP_CONSOLE", console) };
-        set_by_menu("LARP_CONSOLE");
+        unsafe { std::env::set_var("BWCOMPAT_CONSOLE", console) };
+        set_by_menu("BWCOMPAT_CONSOLE");
     }
     let text = read_text(&path).unwrap_or_default();
     let opts = SETTINGS.iter().map(|def| Opt { def, wanted: None, running: None, title: None, env: None, ready: false }).collect();
@@ -177,7 +177,7 @@ fn renew(s: &mut State) {
 }
 
 /// The choice of `to` that `pick` is of `from`, by its text: the places in the two lists need not be the same.
-fn same_choice(from: &larp_game::settings::Setting, pick: Pick, to: &Setting) -> Pick {
+fn same_choice(from: &bwcompat_game::settings::Setting, pick: Pick, to: &Setting) -> Pick {
     let text = from.choices.get(pick?)?.text;
     to.choices.iter().position(|c| c.text.eq_ignore_ascii_case(text))
 }

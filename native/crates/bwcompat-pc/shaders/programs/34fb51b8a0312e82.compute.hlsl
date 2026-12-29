@@ -24,7 +24,7 @@
 // The group is the title's, 8x4: the native version dispatches it as the title does.
 //
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.dxil
-// Short-history variant for LARP_PC_RENDER_SWAP, without the steady floor, search or hold:
+// Short-history variant for BWCOMPAT_PC_RENDER_SWAP, without the steady floor, search or hold:
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.compute.dxil
 
 #ifndef SHORT_HISTORY

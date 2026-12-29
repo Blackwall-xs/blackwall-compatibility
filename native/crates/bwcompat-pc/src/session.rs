@@ -9,7 +9,7 @@ use windows_sys::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryp
 use crate::system::Game;
 
 /// Under this name it looks for figures.
-const NAME: &str = "larp_gpu::host";
+const NAME: &str = "bwcompat_gpu::host";
 /// By these words it knows that the card was lost.
 pub(crate) const LOST: &str = "host GPU device removed";
 

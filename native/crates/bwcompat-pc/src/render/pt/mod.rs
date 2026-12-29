@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Native path tracing. The title publishes scene identities only. Recording, descriptor
 //! allocation, synchronization and lifetime are owned by the Native renderer.
 #[cfg(retail_pt_hooks)]

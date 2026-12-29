@@ -118,19 +118,19 @@ pub(super) struct DrawnOver<'a> {
     pub(super) cover: Option<&'a ID3D12Resource>,
 }
 
-/// `LARP_FG_HUDLESS`, `LARP_FG_UI_ALPHA`: whether the model is told of either.
+/// `BWCOMPAT_FG_HUDLESS`, `BWCOMPAT_FG_UI_ALPHA`: whether the model is told of either.
 fn tells() -> [bool; 2] {
     static ON: std::sync::OnceLock<[bool; 2]> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| ["LARP_FG_HUDLESS", "LARP_FG_UI_ALPHA"].map(super::dlss_inputs::says))
+    *ON.get_or_init(|| ["BWCOMPAT_FG_HUDLESS", "BWCOMPAT_FG_UI_ALPHA"].map(super::dlss_inputs::says))
 }
 
-/// Opt-in `LARP_FG_CAMERA=projection`: identity prev/curr clip matrices and
+/// Opt-in `BWCOMPAT_FG_CAMERA=projection`: identity prev/curr clip matrices and
 /// origin/unit axes (looking down -Z, right-handed); default stays `real`.
 pub(super) fn projection_camera() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
         matches!(
-            std::env::var("LARP_FG_CAMERA").ok().as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+            std::env::var("BWCOMPAT_FG_CAMERA").ok().as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref(),
             Some("projection" | "proj")
         )
     })

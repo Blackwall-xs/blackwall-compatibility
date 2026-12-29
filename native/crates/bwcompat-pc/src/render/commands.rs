@@ -23,13 +23,13 @@ impl Options {
     pub(super) fn new() -> Self {
         let on = super::super::dlss_inputs::says;
         Self {
-            reuse: on("LARP_PC_SUBMIT_REUSE"),
-            fences: on("LARP_PC_SUBMIT_FENCES"),
-            idle_fences: on("LARP_PC_SUBMIT_IDLE_FENCES"),
-            retire: on("LARP_PC_SUBMIT_RETIRE"),
-            prepare: on("LARP_PC_SUBMIT_PREPARE"),
-            direct: on("LARP_PC_SUBMIT_UPCAST"),
-            coalesce: on("LARP_PC_SUBMIT_COALESCE"),
+            reuse: on("BWCOMPAT_PC_SUBMIT_REUSE"),
+            fences: on("BWCOMPAT_PC_SUBMIT_FENCES"),
+            idle_fences: on("BWCOMPAT_PC_SUBMIT_IDLE_FENCES"),
+            retire: on("BWCOMPAT_PC_SUBMIT_RETIRE"),
+            prepare: on("BWCOMPAT_PC_SUBMIT_PREPARE"),
+            direct: on("BWCOMPAT_PC_SUBMIT_UPCAST"),
+            coalesce: on("BWCOMPAT_PC_SUBMIT_COALESCE"),
             compare_once: decode::optimized(),
         }
     }
@@ -227,7 +227,7 @@ fn known(t: &overlap::Touch) -> bool {
     t.is_all(false) && t.reads.is_empty() && !t.heaps && !t.wrote_own && !t.copied_own && !t.bytes_written.is_empty()
 }
 
-/// [`independent`] with every range held against every other (`LARP_PC_COMMANDS_OPT=0`).
+/// [`independent`] with every range held against every other (`BWCOMPAT_PC_COMMANDS_OPT=0`).
 fn independent_each(a: &overlap::Touch, b: &overlap::Touch) -> bool {
     let conflicts = |x: &overlap::Touch, y: &overlap::Touch| {
         x.bytes_written.iter().any(|w| y.bytes_read.iter().chain(&y.bytes_written).any(|r| w[0] < r[1] && r[0] < w[1]))

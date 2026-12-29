@@ -58,7 +58,7 @@
 // - thread 0's clears and sums: each occupied slot has one clearing thread, the first 22 waves each scan
 //   one class, and threads 0..21 load the group's first elements.
 // - thread 0's liveness test in front of the clears and the sums (the console skips both when thread 0's own
-//   tile is not live): they run for every group, as larp-more-better v0.6.3's native fix (GPL-3.0-or-later,
+//   tile is not live): they run for every group, as upstream v0.6.3's native fix (GPL-3.0-or-later,
 //   by_hash CODE, "thread 0 chosen from every lane") makes them. Under a padded tile-row pitch thread 0 can
 //   lie in the right-margin padding while later threads wrap onto live rows; the console's counts of the live
 //   waves then stay raw, the dead waves' dwords and dwords 800-824 hold whatever group-shared memory held,

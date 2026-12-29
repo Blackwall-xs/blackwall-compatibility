@@ -23,7 +23,7 @@ state_path() {
     [[ $path != / ]] || die 'Use a dedicated directory, not /.'
     parent=$path
     while [[ -n $parent ]]; do
-        [[ ! -f $parent/.larp-root ]] || die "Keep saves, prefix and caches outside the checkout: $path"
+        [[ ! -f $parent/.bwcompat-root ]] || die "Keep saves, prefix and caches outside the checkout: $path"
         parent=${parent%/*}
     done
     printf '%s\n' "$path"
@@ -114,8 +114,8 @@ runner_paths() {
     local share caches
     share=${XDG_DATA_HOME:-$HOME/.local/share}
     caches=${XDG_CACHE_HOME:-$HOME/.cache}
-    data=$(state_path "${LARP_LINUX_DATA:-${LARP_DATA_DIR:-$share/bwcompat/data}}")
-    cache=$(state_path "${LARP_LINUX_CACHE:-${LARP_CACHE_DIR:-$caches/bwcompat}}")
+    data=$(state_path "${BWCOMPAT_LINUX_DATA:-${BWCOMPAT_DATA_DIR:-$share/bwcompat/data}}")
+    cache=$(state_path "${BWCOMPAT_LINUX_CACHE:-${BWCOMPAT_CACHE_DIR:-$caches/bwcompat}}")
     runner=${BWCOMPAT_RUNNER:-proton}
     WINEPREFIX=$(state_path "${WINEPREFIX:-$share/bwcompat/$runner}")
     export WINEPREFIX

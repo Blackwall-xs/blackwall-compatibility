@@ -1,16 +1,16 @@
-//! What is added to the level at which surfaces are read (`LARP_MIP_BIAS`): the scene has fewer pixels than the screen under an upscaler, and textures
-//! would be read a level too coarse for it. From Blackwall Compatibility's `mip_bias.rs` and `sampler.rs`, in part after larp-more-better v0.7.0 (GPL-3.0-or-later).
+//! What is added to the level at which surfaces are read (`BWCOMPAT_MIP_BIAS`): the scene has fewer pixels than the screen under an upscaler, and textures
+//! would be read a level too coarse for it. From Blackwall Compatibility's `mip_bias.rs` and `sampler.rs`, in part after upstream v0.7.0 (GPL-3.0-or-later).
 //!
 //! The engine has marked some of its samplers for its own upscaler with a second number below nought. That is made softer, whatever the mode, and
 //! nothing comes on top of it but a number the player chose.
 use std::sync::OnceLock;
 
-use larp_game::settings::{MIP_AUTO, MIP_AUTO_SOFT, MIP_STABLE};
+use bwcompat_game::settings::{MIP_AUTO, MIP_AUTO_SOFT, MIP_STABLE};
 
-/// `LARP_TEXTURE_BIAS=nvidia`: the marked ones go by the numbers of NVIDIA's guide.
+/// `BWCOMPAT_TEXTURE_BIAS=nvidia`: the marked ones go by the numbers of NVIDIA's guide.
 fn nvidia() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_TEXTURE_BIAS").is_ok_and(|v| v.trim().eq_ignore_ascii_case("nvidia")))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_TEXTURE_BIAS").is_ok_and(|v| v.trim().eq_ignore_ascii_case("nvidia")))
 }
 
 /// `wanted`: the player's levels or mode, nought for the engine's own; `part`: how much of the output's width is drawn for an upscaler of ours; `own` and
@@ -27,7 +27,7 @@ pub(super) fn added(wanted: f32, part: Option<f32>, own: f32, second: f32) -> f3
         MIP_AUTO_SOFT => part.map_or(0.0, f32::log2),
         // (Only where the engine has not asked for finer ones already.)
         MIP_STABLE => part.filter(|&p| p < 1.0 && own >= 0.0).map_or(0.0, f32::log2),
-        larp_game::settings::MIP_ZERO => 0.0,
+        bwcompat_game::settings::MIP_ZERO => 0.0,
         _ => wanted,
     };
     let mode = [MIP_AUTO, MIP_AUTO_SOFT, MIP_STABLE].contains(&f64::from(wanted));
@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn zero_offset_keeps_the_secondary_bias_and_off_skips_it() {
-        assert_eq!(added(larp_game::settings::MIP_ZERO as f32, None, 0.0, 0.5), 0.5);
+        assert_eq!(added(bwcompat_game::settings::MIP_ZERO as f32, None, 0.0, 0.5), 0.5);
         assert_eq!(added(0.0, None, 0.0, 0.5), 0.0);
     }
 

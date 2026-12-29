@@ -97,8 +97,8 @@ fn page(says: Says) -> Page {
     page
 }
 
-/// Whether the player wants to see it, and the bar of the start ([`super::bwcompat`]). (`LARP_HIDE_PIPELINE_BANNER=1`, the launcher's Hide Pipeline
-/// Banner, or `LARP_PIPELINE_BANNER`: off or 0 for both, startup for the bar alone. The names are Blackwall Compatibility's, for the bar it draws over the picture.)
+/// Whether the player wants to see it, and the bar of the start ([`super::bwcompat`]). (`BWCOMPAT_HIDE_PIPELINE_BANNER=1`, the launcher's Hide Pipeline
+/// Banner, or `BWCOMPAT_PIPELINE_BANNER`: off or 0 for both, startup for the bar alone. The names are Blackwall Compatibility's, for the bar it draws over the picture.)
 fn wanted(hidden: Option<&str>, banner: Option<&str>) -> [bool; 2] {
     let is = |value: Option<&str>, names: &[&str]| value.is_some_and(|v| names.iter().any(|n| v.trim().eq_ignore_ascii_case(n)));
     let any = !is(hidden, &["1", "on", "true", "yes"]) && !is(banner, &["off", "0"]);
@@ -109,7 +109,7 @@ fn asked() -> [bool; 2] {
     static ASKED: std::sync::OnceLock<[bool; 2]> = std::sync::OnceLock::new();
     *ASKED.get_or_init(|| {
         let of = |name| std::env::var(name).ok();
-        wanted(of("LARP_HIDE_PIPELINE_BANNER").as_deref(), of("LARP_PIPELINE_BANNER").as_deref())
+        wanted(of("BWCOMPAT_HIDE_PIPELINE_BANNER").as_deref(), of("BWCOMPAT_PIPELINE_BANNER").as_deref())
     })
 }
 
@@ -121,7 +121,7 @@ pub(super) fn at_start() -> bool {
 /// Looks for ever, and shows and hides the window. `each` is asked at every look.
 pub(crate) fn turns(each: &mut dyn FnMut() -> Counts) -> ! {
     let [wanted, _] = asked();
-    let progress = !std::env::var("LARP_PC_PIPELINE_BANNER_PROGRESS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
+    let progress = !std::env::var("BWCOMPAT_PC_PIPELINE_BANNER_PROGRESS").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
     let mut looks = Looks::default();
     let mut window: Option<HWND> = None;
     let mut painted = None;

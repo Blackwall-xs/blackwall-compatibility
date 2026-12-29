@@ -5,7 +5,7 @@
 //! type is made around a character's hair (+0x3b14b9) when bit 28 of the hair's draw flags is
 //! set. The bit is put together at +0x3b10a5 from three bytes that +0x5b28110 sets once, at
 //! the start, and only where `rt_local_shadows` is above Low. At Low (the title's own, and
-//! where the layer holds it: `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL`) no box is made, the hair's
+//! where the layer holds it: `BWCOMPAT_RT_LOCAL_SHADOWS_ABOVE_RETAIL`) no box is made, the hair's
 //! tiles go through `CS_ShadowRenderTiledMiscAlpha`, and hair lit by the sun from behind or
 //! from the side glows through its whole volume.
 //!
@@ -13,9 +13,9 @@
 //! the ray-traced shadows of the local lights, which the same bytes turn on, are as they were.
 //! The list of boxes is bounded (+0x516e2d0 drops a box when it is full), so more boxes cannot
 //! run past its end. The title's bytes are compared first; another build is left alone.
-//! `LARP_HAIR_TILE_SHADOWS=0` leaves the title as it is.
+//! `BWCOMPAT_HAIR_TILE_SHADOWS=0` leaves the title as it is.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hair.rs`), after larp-more-better v0.8.1 (GPL-3.0-or-later).
+//! From Blackwall Compatibility (`apps/bwcompat/src/hair.rs`), after upstream v0.8.1 (GPL-3.0-or-later).
 
 /// `cmp byte [rip+...], 0 ; je ; mov cl, [..c29] ; or cl, [..c28] ; mov eax, [rbp-10h] ;
 /// movzx ecx, cl ; and ecx, 1 ; shl ecx, 1Ch ; jmp +5`: bit 28 of the hair's draw flags from
@@ -44,16 +44,16 @@ fn matches(base: usize, size: usize, at: usize, bytes: &[u8]) -> bool {
 }
 
 /// Applies the patch to the title image of `size` bytes at `base`, unless
-/// `LARP_HAIR_TILE_SHADOWS=off`. Call before the title runs.
+/// `BWCOMPAT_HAIR_TILE_SHADOWS=off`. Call before the title runs.
 pub(super) fn install(base: usize, size: usize) {
-    let mode = std::env::var("LARP_HAIR_TILE_SHADOWS").unwrap_or_default();
+    let mode = std::env::var("BWCOMPAT_HAIR_TILE_SHADOWS").unwrap_or_default();
     let mode = mode.trim().to_ascii_lowercase();
     if matches!(mode.as_str(), "off" | "0") {
-        tracing::info!("title patch: hair tile shadows left as the title has them (LARP_HAIR_TILE_SHADOWS=off)");
+        tracing::info!("title patch: hair tile shadows left as the title has them (BWCOMPAT_HAIR_TILE_SHADOWS=off)");
         return;
     }
     if !matches!(mode.as_str(), "" | "on" | "1") {
-        tracing::warn!("title patch: LARP_HAIR_TILE_SHADOWS={mode} is not known (on, off); on");
+        tracing::warn!("title patch: BWCOMPAT_HAIR_TILE_SHADOWS={mode} is not known (on, off); on");
     }
     // (Not in the line itself: what a line says is not worked out where no log is kept.)
     let what = hair_tile_shadows(base, size);
@@ -70,11 +70,11 @@ fn hair_tile_shadows(base: usize, size: usize) -> String {
     // written are whole instructions ending in a jump to where the block ends (and a `nop` never
     // reached); no title code runs yet.
     if let Err(e) =
-        unsafe { larp_loader::patch(base + BIT28_AT, &BIT28[..SET_BIT28.len()], &SET_BIT28) }
+        unsafe { bwcompat_loader::patch(base + BIT28_AT, &BIT28[..SET_BIT28.len()], &SET_BIT28) }
     {
         return format!("hair tile shadows: title+{BIT28_AT:#x} not patched: {e}");
     }
-    "hair in the hair tile shadows whatever rt_local_shadows is (LARP_HAIR_TILE_SHADOWS=off leaves it out)".into()
+    "hair in the hair tile shadows whatever rt_local_shadows is (BWCOMPAT_HAIR_TILE_SHADOWS=off leaves it out)".into()
 }
 
 #[cfg(test)]

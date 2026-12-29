@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Temporal reservoirs, world-space light cells and radiance cache, per viewport.
 use super::{
     camera::{Frame, Lens},

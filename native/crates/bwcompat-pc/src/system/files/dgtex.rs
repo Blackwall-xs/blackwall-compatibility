@@ -139,14 +139,14 @@ pub(super) fn for_file(name: &str) -> Option<&'static Pool> {
     }
     let path = name.replace('\\', "/");
     let path = &path[path.find("data/ttdb/")?..];
-    if POOLS.get().is_none() && (larp_modman::env_off() || !crate::mods::module_loaded("vise-textures.asi")) {
+    if POOLS.get().is_none() && (bwcompat_modman::env_off() || !crate::mods::module_loaded("vise-textures.asi")) {
         return None;
     }
     let pools = POOLS.get_or_init(|| {
         let Ok(exe) = std::env::current_exe() else { return BTreeMap::new() };
         let Some(dir) = exe.parent() else { return BTreeMap::new() };
         let mods = dir.join("mods");
-        if larp_modman::is_all_off(&mods) {
+        if bwcompat_modman::is_all_off(&mods) {
             return BTreeMap::new();
         }
         scan(&mods.join("textures"))

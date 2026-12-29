@@ -1,6 +1,6 @@
 //! Values Blackwall Compatibility holds back, whatever the file says: levels of the engine's own settings that break the picture on this build, and what of the
-//! engine's own does not fit an upscaler of ours. The same rules, switches and words as in Blackwall Compatibility's `larp-hle` `settings.rs` (there partly adapted
-//! from larp-more-better v0.6.3, GPL-3.0-or-later), so that one file gives one picture in both ways to run the game.
+//! engine's own does not fit an upscaler of ours. The same rules, switches and words as in Blackwall Compatibility's `bwcompat-hle` `settings.rs` (there partly adapted
+//! from upstream v0.6.3, GPL-3.0-or-later), so that one file gives one picture in both ways to run the game.
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::*};
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -26,21 +26,21 @@ enum Held {
 }
 
 const RULES: &[Rule] = &[
-    Rule { key: "rt_directional_shadows", free: "LARP_RT_SUN_ABOVE_LOW", held: Held::AtMost(0.0), why: "above it hair glows in sunlight" },
-    Rule { key: "global_illumination_quality", free: "LARP_RT_GI_ULTRA", held: Held::AtMost(2.0), why: "above it outdoor white fog appears" },
-    Rule { key: "directional_screen_space_shadow_quality", free: "LARP_SSS_ABOVE_OFF", held: Held::AtMost(0.0), why: "above it shadows clip on cars, peds and edges" },
-    Rule { key: "vrs_enabled", free: "LARP_VRS_ALLOW", held: Held::AtMost(0.0), why: "coarse 2x2 shading destabilizes shadow edges and reflections" },
-    Rule { key: "tree_tessellation_enabled", free: "LARP_TREE_TESSELLATION_ALLOW", held: Held::Always(0.0), why: "it can cause flickering trees" },
+    Rule { key: "rt_directional_shadows", free: "BWCOMPAT_RT_SUN_ABOVE_LOW", held: Held::AtMost(0.0), why: "above it hair glows in sunlight" },
+    Rule { key: "global_illumination_quality", free: "BWCOMPAT_RT_GI_ULTRA", held: Held::AtMost(2.0), why: "above it outdoor white fog appears" },
+    Rule { key: "directional_screen_space_shadow_quality", free: "BWCOMPAT_SSS_ABOVE_OFF", held: Held::AtMost(0.0), why: "above it shadows clip on cars, peds and edges" },
+    Rule { key: "vrs_enabled", free: "BWCOMPAT_VRS_ALLOW", held: Held::AtMost(0.0), why: "coarse 2x2 shading destabilizes shadow edges and reflections" },
+    Rule { key: "tree_tessellation_enabled", free: "BWCOMPAT_TREE_TESSELLATION_ALLOW", held: Held::Always(0.0), why: "it can cause flickering trees" },
     Rule {
         key: "volumetrics_raymarch_resolution_unclamped",
-        free: "LARP_VOLUMETRICS_UNCLAMPED_ALLOW",
+        free: "BWCOMPAT_VOLUMETRICS_UNCLAMPED_ALLOW",
         held: Held::AtMost(0.0),
         why: "that keeps volumetric occlusion aligned under DLSS",
     },
-    Rule { key: "tree_quality", free: "LARP_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
-    Rule { key: "imposter_quality", free: "LARP_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
-    Rule { key: "alpha_transmission", free: "LARP_THIN_LIGHT_ABOVE_RETAIL", held: Held::AtItsOwn, why: "faces fill with coloured noise above it" },
-    Rule { key: "rt_local_shadows", free: "LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL", held: Held::AtItsOwn, why: "local lights cast blocky tiles above it" },
+    Rule { key: "tree_quality", free: "BWCOMPAT_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
+    Rule { key: "imposter_quality", free: "BWCOMPAT_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
+    Rule { key: "alpha_transmission", free: "BWCOMPAT_THIN_LIGHT_ABOVE_RETAIL", held: Held::AtItsOwn, why: "faces fill with coloured noise above it" },
+    Rule { key: "rt_local_shadows", free: "BWCOMPAT_RT_LOCAL_SHADOWS_ABOVE_RETAIL", held: Held::AtItsOwn, why: "local lights cast blocky tiles above it" },
 ];
 
 /// Trees above the engine's own level are safe: whoever mends the engine's code for that says so ([`trees_mended`]).
@@ -56,11 +56,11 @@ fn yes(name: &str) -> bool {
     std::env::var(name).is_ok_and(|v| opted_in(name, &v))
 }
 
-// larp-hle's settings::floor only accepts a literal 1 for these overrides.
+// bwcompat-hle's settings::floor only accepts a literal 1 for these overrides.
 fn opted_in(name: &str, value: &str) -> bool {
     match name {
-        "LARP_RT_SUN_ABOVE_LOW" | "LARP_RT_GI_ULTRA" | "LARP_TREES_ABOVE_RETAIL"
-        | "LARP_THIN_LIGHT_ABOVE_RETAIL" | "LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL" => value.trim() == "1",
+        "BWCOMPAT_RT_SUN_ABOVE_LOW" | "BWCOMPAT_RT_GI_ULTRA" | "BWCOMPAT_TREES_ABOVE_RETAIL"
+        | "BWCOMPAT_THIN_LIGHT_ABOVE_RETAIL" | "BWCOMPAT_RT_LOCAL_SHADOWS_ABOVE_RETAIL" => value.trim() == "1",
         _ => ["1", "true", "on", "yes"].contains(&value.trim().to_ascii_lowercase().as_str()),
     }
 }
@@ -90,14 +90,14 @@ pub(super) fn held(key: &'static str, chosen: Option<f64>, own: Option<f64>) -> 
         return Some(step);
     }
     // (The engine without its own anti-aliasing does not shake its camera, and an upscaler of ours needs that.)
-    if key == "taa" && chosen == Some(0.0) && ours_makes_it_large() && !switch("LARP_ALLOW_TAA_OFF", |n| std::env::var(n).is_ok_and(|v| v.trim() == "1")) {
+    if key == "taa" && chosen == Some(0.0) && ours_makes_it_large() && !switch("BWCOMPAT_ALLOW_TAA_OFF", |n| std::env::var(n).is_ok_and(|v| v.trim() == "1")) {
         return Some(1.0);
     }
     let trees = TREES.load(Acquire) && matches!(key, "tree_quality" | "imposter_quality");
     let now = by_rules(key, chosen, own, |free| trees || switch(free, yes));
     match key {
-        "directional_shadow_quality" if switch("LARP_SUN_SHADOWS_MEDIUM", yes) || switch("LARP_SUN_SHADOWS_ABOVE_MEDIUM", no) => at_most(now, own, 1.0),
-        "shadow_soft_shadows" if switch("LARP_SOFT_SHADOWS_LOW", yes) || switch("LARP_SOFT_SHADOWS_ABOVE_LOW", no) => at_most(now, own, 0.0),
+        "directional_shadow_quality" if switch("BWCOMPAT_SUN_SHADOWS_MEDIUM", yes) || switch("BWCOMPAT_SUN_SHADOWS_ABOVE_MEDIUM", no) => at_most(now, own, 1.0),
+        "shadow_soft_shadows" if switch("BWCOMPAT_SOFT_SHADOWS_LOW", yes) || switch("BWCOMPAT_SOFT_SHADOWS_ABOVE_LOW", no) => at_most(now, own, 0.0),
         _ => now,
     }
 }
@@ -112,10 +112,10 @@ pub(super) fn tex_upgrades_turn() -> bool {
 /// ([`ours`]). It takes the title's own five recording threads, so this also settles how many there are: [`begins_async`].
 const ASYNC_BY_ITSELF: bool = true;
 
-/// `LARP_PC_ASYNC_POLICY=0` restores the settings-only startup prediction and the old RR preference during play.
+/// `BWCOMPAT_PC_ASYNC_POLICY=0` restores the settings-only startup prediction and the old RR preference during play.
 fn checked_policy() -> bool {
     static CHECKED: OnceLock<bool> = OnceLock::new();
-    *CHECKED.get_or_init(|| !no("LARP_PC_ASYNC_POLICY"))
+    *CHECKED.get_or_init(|| !no("BWCOMPAT_PC_ASYNC_POLICY"))
 }
 
 fn preferred() -> bool {
@@ -158,13 +158,13 @@ fn turned(told: u8, now: bool) -> bool {
     told != 2 && told != u8::from(now)
 }
 
-/// `LARP_ASYNC_COMPUTE=0` leaves graphics queues for all: there is nothing beside them.
+/// `BWCOMPAT_ASYNC_COMPUTE=0` leaves graphics queues for all: there is nothing beside them.
 fn has_queues() -> bool {
     static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *HAS.get_or_init(crate::render::submit::computes_beside)
 }
 
-// As in larp-hle's effective_block_value_with: the engine has only twelve
+// As in bwcompat-hle's effective_block_value_with: the engine has only twelve
 // context slots. Keep its settings in step with the switch in engine/threads.
 fn async_compute(chosen: Option<f64>, expanded: bool, queues: bool, by_itself: Option<f64>) -> Option<f64> {
     if expanded || !queues { Some(0.0) } else { chosen.or(by_itself) }
@@ -187,7 +187,7 @@ pub(super) fn async_waits() -> Option<&'static str> {
 
 fn waits(expanded: bool, counted: bool, queues: bool) -> Option<&'static str> {
     match (expanded, counted, queues) {
-        (.., false) => Some("and only without LARP_ASYNC_COMPUTE=0"),
+        (.., false) => Some("and only without BWCOMPAT_ASYNC_COMPUTE=0"),
         (true, true, _) => Some("and only if no more than five recording threads are asked for"),
         (true, false, _) => Some("with the title's own five recording threads instead of eight"),
         (false, ..) => None,
@@ -229,12 +229,12 @@ fn ours_makes_it_large() -> bool {
 
 fn leaves_bias_out() -> bool {
     static KEPT: OnceLock<bool> = OnceLock::new();
-    !*KEPT.get_or_init(|| std::env::var("LARP_TITLE_MIP_BIAS").is_ok_and(|v| v.trim() == "1")) && ours_makes_it_large()
+    !*KEPT.get_or_init(|| std::env::var("BWCOMPAT_TITLE_MIP_BIAS").is_ok_and(|v| v.trim() == "1")) && ours_makes_it_large()
 }
 
 /// Dynamic floor (`2..=3`) for `lens_flares_screen_res_div_exponent` so BrightPass stays `<= 270px` tall
 /// at >1080p or with external upscalers (prevents oversized night starbursts without crushing flares to 135px
-/// at 1080p/4K with DLSS; Issue #129 by wbkepler, adapted from larp-more-better ce391be/fb6174f/9fc9098
+/// at 1080p/4K with DLSS; Issue #129 by wbkepler, adapted from upstream ce391be/fb6174f/9fc9098
 /// and neon-flamingo 534a9de/55dab14).
 pub(super) fn lens_flares_min_div((out_w, out_h): (u32, u32), external_upscaler: bool) -> u32 {
     let (pw, ph) = if external_upscaler { (out_w, out_h) } else { (out_w * 2 / 3, out_h * 2 / 3) };
@@ -269,7 +269,7 @@ fn lens_flares_held_with(
 }
 
 pub(super) fn lens_flares_held(chosen: Option<f64>, own: f64, output: Option<(u32, u32)>) -> Option<f64> {
-    let allow = switch("LARP_LENS_FLARES_ABOVE_RETAIL", |n| std::env::var(n).is_ok_and(|v| v.trim() == "1"));
+    let allow = switch("BWCOMPAT_LENS_FLARES_ABOVE_RETAIL", |n| std::env::var(n).is_ok_and(|v| v.trim() == "1"));
     let external = ours_makes_it_large();
     let res = lens_flares_held_with(chosen, own, output, external, allow);
     if res != chosen && let Some(size) = output {
@@ -278,7 +278,7 @@ pub(super) fn lens_flares_held(chosen: Option<f64>, own: f64, output: Option<(u3
             let floor = res.unwrap_or_default();
             let want = chosen.unwrap_or(own);
             tracing::info!(
-                "settings: lens_flares_screen_res_div_exponent is held at {floor} (from {want}) for {}x{}: keeps night lens flares retail-sized (LARP_LENS_FLARES_ABOVE_RETAIL=1 lets it run)",
+                "settings: lens_flares_screen_res_div_exponent is held at {floor} (from {want}) for {}x{}: keeps night lens flares retail-sized (BWCOMPAT_LENS_FLARES_ABOVE_RETAIL=1 lets it run)",
                 size.0,
                 size.1
             );
@@ -299,7 +299,7 @@ mod tests {
         for rule in RULES {
             assert!(opted_in(rule.free, " 1 "));
             assert!(!opted_in(rule.free, "0"));
-            let words = matches!(rule.free, "LARP_SSS_ABOVE_OFF" | "LARP_VRS_ALLOW" | "LARP_TREE_TESSELLATION_ALLOW" | "LARP_VOLUMETRICS_UNCLAMPED_ALLOW");
+            let words = matches!(rule.free, "BWCOMPAT_SSS_ABOVE_OFF" | "BWCOMPAT_VRS_ALLOW" | "BWCOMPAT_TREE_TESSELLATION_ALLOW" | "BWCOMPAT_VOLUMETRICS_UNCLAMPED_ALLOW");
             for value in ["yes", " ON ", "true"] {
                 assert_eq!(opted_in(rule.free, value), words, "{}", rule.free);
             }
@@ -340,7 +340,7 @@ mod tests {
     fn the_menu_says_when_async_compute_waits_for_the_next_start() {
         assert_eq!([waits(false, false, true), waits(false, true, true)], [None; 2]);
         let whys = [waits(true, false, true), waits(true, true, true), waits(false, false, false)].map(|w| w.expect("it is held at off"));
-        assert!(whys[0].contains("instead of eight") && whys[1].contains("asked for") && whys[2].contains("LARP_ASYNC_COMPUTE"));
+        assert!(whys[0].contains("instead of eight") && whys[1].contains("asked for") && whys[2].contains("BWCOMPAT_ASYNC_COMPUTE"));
     }
 
     #[test]
@@ -362,9 +362,9 @@ mod tests {
         assert_eq!(of("water_quality", Some(3.0), Some(1.0)), Some(3.0));
         for rule in RULES {
             assert_eq!(by_rules(rule.key, Some(3.0), Some(1.0), |free| free == rule.free), Some(3.0), "{}", rule.key);
-            assert!(larp_game::settings::SETTINGS.iter().any(|s| s.key == rule.key), "{}", rule.key);
+            assert!(bwcompat_game::settings::SETTINGS.iter().any(|s| s.key == rule.key), "{}", rule.key);
         }
-        assert!(BY_UPSCALER.iter().all(|key| larp_game::settings::SETTINGS.iter().any(|s| s.key == *key)));
+        assert!(BY_UPSCALER.iter().all(|key| bwcompat_game::settings::SETTINGS.iter().any(|s| s.key == *key)));
     }
 
     #[test]

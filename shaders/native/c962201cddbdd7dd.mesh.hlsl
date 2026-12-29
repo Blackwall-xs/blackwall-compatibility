@@ -1,4 +1,4 @@
-// LARP_PC_C962201C. One meshlet per group, paired with e5e9af2bbd2c006a.
+// BWCOMPAT_PC_C962201C. One meshlet per group, paired with e5e9af2bbd2c006a.
 // Emit each triangle once, directly from its three 7-bit indices. The index
 // work is independent of the vertex and the two UV rows share a lookup.
 // Build: dxc -T ms_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Fo c962201cddbdd7dd.mesh.dxil shaders/native/c962201cddbdd7dd.mesh.hlsl

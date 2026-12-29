@@ -2,7 +2,7 @@
 // BINDS: 624a5db4e8059470
 //
 // It stands in for the translated program and binds just what that binds (the native version's table words: a view's number and shift, or a
-// short address), so it goes in its place as it is: `<hash>.mesh.dxil` in the folder of LARP_PC_RENDER_SWAP. Not one of `shaders/replace`,
+// short address), so it goes in its place as it is: `<hash>.mesh.dxil` in the folder of BWCOMPAT_PC_RENDER_SWAP. Not one of `shaders/replace`,
 // whose table words are others. Made with: dxc -T ms_6_6 -E main -HV 2021 -O3 -Qstrip_reflect
 //
 // Same counts, triangles and calculation, in the translated program's order; what is hashed is `precise` to the bit. What is quicker, as

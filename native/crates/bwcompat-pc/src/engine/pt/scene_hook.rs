@@ -1,6 +1,6 @@
 //! Sample the same ring as the consumer at +0x16f0430. Do not replace the
 //! consumer or bind title VAs as host GPU addresses.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 use super::{PinnedHitScene, Scene, global, read, runtime, sites::*};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};

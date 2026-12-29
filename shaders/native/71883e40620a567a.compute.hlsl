@@ -1,20 +1,20 @@
 // Temporal reflection resolve. Four groups cover a 16x16 tile from the input list.
 // Group lanes are consecutive 2x2 quads. Only lane zero can append a tile.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Fo 71883e40620a567a.compute.dxil shaders/native/71883e40620a567a.compute.hlsl
-#ifndef LARP_PC_7188_STAGING
-#define LARP_PC_7188_STAGING 1
+#ifndef BWCOMPAT_PC_7188_STAGING
+#define BWCOMPAT_PC_7188_STAGING 1
 #endif
-#ifndef LARP_PC_7188_RADIANCE
-#define LARP_PC_7188_RADIANCE 1
+#ifndef BWCOMPAT_PC_7188_RADIANCE
+#define BWCOMPAT_PC_7188_RADIANCE 1
 #endif
-#ifndef LARP_PC_7188_OCT_NORMAL
-#define LARP_PC_7188_OCT_NORMAL 1
+#ifndef BWCOMPAT_PC_7188_OCT_NORMAL
+#define BWCOMPAT_PC_7188_OCT_NORMAL 1
 #endif
-#ifndef LARP_PC_7188_HISTORY_DEPTH
-#define LARP_PC_7188_HISTORY_DEPTH 1
+#ifndef BWCOMPAT_PC_7188_HISTORY_DEPTH
+#define BWCOMPAT_PC_7188_HISTORY_DEPTH 1
 #endif
-#ifndef LARP_PC_7188_REPROJECTION
-#define LARP_PC_7188_REPROJECTION 1
+#ifndef BWCOMPAT_PC_7188_REPROJECTION
+#define BWCOMPAT_PC_7188_REPROJECTION 1
 #endif
 
 cbuffer UserData : register(b0) { uint4 ud[3]; };
@@ -138,7 +138,7 @@ void stageSample(uint i, int2 origin, uint stepSize, float gain, float tone)
     uint code = asuint(sampleMap[samplePos].x);
     uint2 source = uint2(samplePos) * stepSize;
     float3 rgb = 0;
-#if LARP_PC_7188_RADIANCE
+#if BWCOMPAT_PC_7188_RADIANCE
     // Reconverge before reading radiance so a wave containing both kinds
     // of samples issues one texture instruction. Empty sky still reads none.
     bool fetch = true;
@@ -241,7 +241,7 @@ float3 decodeNormal(float3 packed, out float signedZ)
     float fold = saturate(-z);
     n += select(n >= 0.0f, -fold.xx, fold.xx);
     float inv = rsqrt(lengthSquared(float3(n.yx, z)));
-#if LARP_PC_7188_OCT_NORMAL
+#if BWCOMPAT_PC_7188_OCT_NORMAL
     // The two 12-bit fields decode to a folded octahedron. Its L1
     // norm is one (up to rounding), so inv is finite and strictly
     // positive. A zero component already multiplies to zero.
@@ -345,7 +345,7 @@ float reprojectionError(int2 p, float3 target, out float signedDepth)
 // still gets the normal and roughness test.
 void alternate(int2 p, float3 target, inout int2 best, inout float error, inout float signedDepth)
 {
-#if LARP_PC_7188_REPROJECTION
+#if BWCOMPAT_PC_7188_REPROJECTION
     // A tie cannot replace the incumbent (strict <). Recover its actual
     // pixel from the alternate marker. The (-1,-1) sentinel is not (1,1).
     if (and(inBounds(p), any(p != int2(best.x, abs(best.y)))))
@@ -442,7 +442,7 @@ ResolveResult resolvePixel(uint2 pixel, float2 uv, int2 low, int center,
     float3 history = prevColor[p].rgb;
     if (best.x != -1 && hasColor(history) && asuint(cfg[39].y) != 0u)
     {
-#if !LARP_PC_7188_HISTORY_DEPTH
+#if !BWCOMPAT_PC_7188_HISTORY_DEPTH
         signedDepth = prevDepth[p].x;
 #endif
         uint meta = prevMeta[p].x;
@@ -511,7 +511,7 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     uint stepSize = uint(round(product(screen.x, widthReciprocal(sampleSize.x))));
     int2 origin = int2((pixel & ~7u) / stepSize) - 2;
     float tone = WaveReadLaneFirst(product(cfg[9].x, meterValue));
-#if LARP_PC_7188_STAGING
+#if BWCOMPAT_PC_7188_STAGING
     // Project the last pixel with exactly the same two multiplies as low.
     // For aligned groups, both axes are monotone and the origin is common.
     // The inclusive last tap is low + 2. Keep the original 16x12 layout

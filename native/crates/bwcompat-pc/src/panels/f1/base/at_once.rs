@@ -98,7 +98,7 @@ mod tests {
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let key = "fog_filter";
         let index = extra::start(key).unwrap();
-        assert_eq!(STARTS[index].first, Some("LARP_FOG_FILTER"));
+        assert_eq!(STARTS[index].first, Some("BWCOMPAT_FOG_FILTER"));
         assert!(extra::live_row(key) && super::super::ready::start(key));
         assert_eq!(now(key), Some("0"));
         assert!(!set(key, "2"));

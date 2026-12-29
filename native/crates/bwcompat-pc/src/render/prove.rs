@@ -1,7 +1,7 @@
 //! Whether a program of ours does what the title's own does, asked in the game (`docs/PC_RENDER.md`, "Proving our programs").
 //!
 //! The reference for a swap or a Native override is the pack's unmodified form 0. Otherwise it is the title's translation ([`pack::TITLES`]). With
-//! `LARP_PC_RENDER_PROVE=1` (or hashes with `+` between them) some of the calls that run such a program are made three times, on the same inputs and
+//! `BWCOMPAT_PC_RENDER_PROVE=1` (or hashes with `+` between them) some of the calls that run such a program are made three times, on the same inputs and
 //! into the same memory: what they may write is put aside; the reference runs, its results are copied out and what was there is put back;
 //! the same once more, to learn what of it is an accident of the order threads run in; then ours runs as it always does, and the game goes on with
 //! that. Some frames later a thread compares the three ([`super::super::compared`]) and writes a line for each thing the call wrote to `proofs.txt`.
@@ -102,10 +102,10 @@ fn selection(what: &str) -> Option<Vec<u64>> {
 /// Reads the switches. Returned: the compute programs whose other form is wanted, to be made with the pipelines.
 pub(crate) fn asked(pack: &Pack) -> Vec<(u64, u8)> {
     let said = |name: &str| std::env::var(name).unwrap_or_default();
-    let Some(named) = selection(&said("LARP_PC_RENDER_PROVE")) else { return Vec::new() };
-    let folder = std::env::var_os("LARP_PC_RENDER_PROVE_TO").map_or_else(|| std::env::temp_dir().join("bwcompat-proofs"), Into::into);
-    let most = said("LARP_PC_RENDER_PROVE_MOST").trim().parse().unwrap_or(48);
-    begin(pack, named, folder, most, hashes(&said("LARP_PC_RENDER_PROVE_WHOLE")), device::described)
+    let Some(named) = selection(&said("BWCOMPAT_PC_RENDER_PROVE")) else { return Vec::new() };
+    let folder = std::env::var_os("BWCOMPAT_PC_RENDER_PROVE_TO").map_or_else(|| std::env::temp_dir().join("bwcompat-proofs"), Into::into);
+    let most = said("BWCOMPAT_PC_RENDER_PROVE_MOST").trim().parse().unwrap_or(48);
+    begin(pack, named, folder, most, hashes(&said("BWCOMPAT_PC_RENDER_PROVE_WHOLE")), device::described)
 }
 
 /// Only called after the proof switch. Ask the same pack as the workers so all

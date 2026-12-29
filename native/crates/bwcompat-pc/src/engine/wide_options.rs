@@ -1,9 +1,9 @@
-//! `ultrawide\uw-options.ini` beside `bwcompat.exe`, or beside this program: the classic version's file (`crates/larp-ultrawide/src/options.rs`, after VI-Ultrawide by outcome), made
+//! `ultrawide\uw-options.ini` beside `bwcompat.exe`, or beside this program: the classic version's file (`crates/bwcompat-ultrawide/src/options.rs`, after VI-Ultrawide by outcome), made
 //! once and never written over. What is empty or missing changes nothing. The window (`display_mode`, `aspect_ratio`) and the upscaler have settings of
 //! their own here, so those lines are not looked at.
 use std::path::Path;
 
-const TEXT: &str = "// GTA VI ultrawide options (LARP_ULTRAWIDE=1). Edit, save, then start the game again.
+const TEXT: &str = "// GTA VI ultrawide options (BWCOMPAT_ULTRAWIDE=1). Edit, save, then start the game again.
 // Anything left empty (or missing) is ignored: its effect is simply not applied.
 
 // true = while res_x and res_y below are empty, use the monitor's own resolution. false or empty = off.

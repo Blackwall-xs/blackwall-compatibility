@@ -37,27 +37,91 @@ dependencies = [
 ]
 
 [[package]]
+name = "bwcompat-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "thiserror",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "bwcompat-deflate"
+version = "0.1.0"
+dependencies = [
+ "cc",
+]
+
+[[package]]
+name = "bwcompat-formats"
+version = "0.1.0"
+dependencies = [
+ "fast-bcpack",
+]
+
+[[package]]
 name = "bwcompat-game"
 version = "0.1.0"
 dependencies = [
- "blake3",
- "bwcompat-pc",
- "larp-core",
- "mimalloc",
+ "bwcompat-core",
+ "bwcompat-formats",
+ "bwcompat-loader",
+ "memchr",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+ "zlib-rs",
 ]
 
 [[package]]
 name = "bwcompat-input"
 version = "0.1.0"
 dependencies = [
- "larp-core",
- "larp-game",
- "larp-loader",
- "larp-opus",
- "larp-pe",
+ "bwcompat-core",
+ "bwcompat-game",
+ "bwcompat-loader",
+ "bwcompat-opus",
+ "bwcompat-pe",
  "tracing",
  "windows",
  "windows-sys",
+]
+
+[[package]]
+name = "bwcompat-loader"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "bwcompat-core",
+ "bwcompat-pe",
+ "bwcompat-tracy",
+ "iced-x86",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "bwcompat-modman"
+version = "0.8.2"
+
+[[package]]
+name = "bwcompat-native-app"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "bwcompat-core",
+ "bwcompat-pc",
+ "mimalloc",
+]
+
+[[package]]
+name = "bwcompat-opus"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -75,17 +139,17 @@ name = "bwcompat-pc"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "bwcompat-core",
+ "bwcompat-deflate",
+ "bwcompat-formats",
+ "bwcompat-game",
  "bwcompat-input",
+ "bwcompat-loader",
+ "bwcompat-modman",
  "bwcompat-overlay",
+ "bwcompat-pe",
  "bwcompat-sound",
  "cc",
- "larp-core",
- "larp-deflate",
- "larp-formats",
- "larp-game",
- "larp-loader",
- "larp-modman",
- "larp-pe",
  "memchr",
  "tracing",
  "windows",
@@ -94,16 +158,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "bwcompat-pe"
+version = "0.1.0"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
 name = "bwcompat-sound"
 version = "0.1.0"
 dependencies = [
- "larp-formats",
- "larp-loader",
- "larp-opus",
- "larp-pe",
+ "bwcompat-formats",
+ "bwcompat-loader",
+ "bwcompat-opus",
+ "bwcompat-pe",
  "tracing",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "bwcompat-tracy"
+version = "0.1.0"
+dependencies = [
+ "tracy-client",
+ "tracy-client-sys",
+ "windows-sys",
 ]
 
 [[package]]
@@ -171,87 +252,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c23ad4d19dca41180e835ef6fbd2c1ee655777eca086ad80dd517e0513322879"
 dependencies = [
  "lazy_static",
-]
-
-[[package]]
-name = "larp-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "thiserror",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "larp-deflate"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "larp-formats"
-version = "0.1.0"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
-name = "larp-game"
-version = "0.1.0"
-dependencies = [
- "larp-core",
- "larp-formats",
- "larp-loader",
- "memchr",
- "thiserror",
- "tracing",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "larp-loader"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "larp-core",
- "larp-pe",
- "larp-tracy",
- "thiserror",
- "tracing",
- "windows-sys",
-]
-
-[[package]]
-name = "larp-modman"
-version = "0.8.2"
-
-[[package]]
-name = "larp-opus"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "larp-pe"
-version = "0.1.0"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "larp-tracy"
-version = "0.1.0"
-dependencies = [
- "tracy-client",
- "tracy-client-sys",
- "windows-sys",
 ]
 
 [[package]]

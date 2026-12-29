@@ -39,7 +39,7 @@ static BACKOFF: Backoff = Backoff::new(30);
 
 pub(super) fn recover() -> bool {
     static RECOVER: OnceLock<bool> = OnceLock::new();
-    *RECOVER.get_or_init(|| dlss_inputs::says("LARP_PC_RAW_RECOVER"))
+    *RECOVER.get_or_init(|| dlss_inputs::says("BWCOMPAT_PC_RAW_RECOVER"))
 }
 
 pub(super) fn now_ms() -> u64 {
@@ -246,11 +246,11 @@ const RETRIP_MS: u64 = 30_000;
 const STABLE_MS: u64 = 60_000;
 const COOLDOWN_MS: [u64; 4] = [RECOVER_MS, 15_000, 60_000, 300_000];
 
-/// `LARP_PC_RR_CAR_OPT=0`: on a card with less than [`NEEDS_CARD`] it steps aside whenever pictures are generated or less than 768 MiB are free, as before.
+/// `BWCOMPAT_PC_RR_CAR_OPT=0`: on a card with less than [`NEEDS_CARD`] it steps aside whenever pictures are generated or less than 768 MiB are free, as before.
 /// (Super Resolution, which then takes its place without a word in the picture, leaves the grain of mirrored light on the paint of cars.)
 fn car_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| dlss_inputs::says("LARP_PC_RR_CAR_OPT"))
+    *ON.get_or_init(|| dlss_inputs::says("BWCOMPAT_PC_RR_CAR_OPT"))
 }
 
 /// What [`need`] says of the picture that is made now (0: none was asked for yet).
@@ -310,7 +310,7 @@ pub(super) fn hold_force() {
     FORCE_HELD.store(true, Relaxed);
 }
 
-/// It never steps aside: chosen, or by `LARP_RR_FORCE=1` or `LARP_FORCE_RT=1`.
+/// It never steps aside: chosen, or by `BWCOMPAT_RR_FORCE=1` or `BWCOMPAT_FORCE_RT=1`.
 pub(super) fn force_enabled() -> bool {
     FORCE.load(Relaxed) || FORCE_HELD.load(Relaxed) || forced_by_environment()
 }
@@ -318,8 +318,8 @@ pub(super) fn force_enabled() -> bool {
 fn forced_by_environment() -> bool {
     static FORCED: OnceLock<bool> = OnceLock::new();
     *FORCED.get_or_init(|| {
-        let rr = std::env::var("LARP_RR_FORCE").ok();
-        let rt = std::env::var("LARP_FORCE_RT").ok();
+        let rr = std::env::var("BWCOMPAT_RR_FORCE").ok();
+        let rt = std::env::var("BWCOMPAT_FORCE_RT").ok();
         forced_from(rr.as_deref(), rt.as_deref())
     })
 }
@@ -345,7 +345,7 @@ struct Pressure {
     need: Option<u64>,
 }
 
-static PRESSURE: LazyLock<Mutex<Pressure>> = LazyLock::new(|| Mutex::new(Pressure::new(dlss_inputs::says("LARP_PC_RR_THRASH_GUARD"))));
+static PRESSURE: LazyLock<Mutex<Pressure>> = LazyLock::new(|| Mutex::new(Pressure::new(dlss_inputs::says("BWCOMPAT_PC_RR_THRASH_GUARD"))));
 
 impl Pressure {
     fn new(guard: bool) -> Self {
@@ -447,7 +447,7 @@ pub(super) fn has_room(room: u64, short: bool) {
     }
 }
 
-/// Which of the engine's own filters `LARP_TITLE_DENOISERS` leaves out: none unless it is said. Without them the model has rawer light to see, but
+/// Which of the engine's own filters `BWCOMPAT_TITLE_DENOISERS` leaves out: none unless it is said. Without them the model has rawer light to see, but
 /// windows of cars take on red reflections, and pictures full of reflections take the card up to a third longer (Blackwall Compatibility's `run.rs`). What Ray
 /// Reconstruction is told of the distance of mirrored light is their work too. So it can be switched at any time, and the engine stays as it is.
 fn left_out(value: &str) -> [bool; 2] {
@@ -460,13 +460,13 @@ fn left_out(value: &str) -> [bool; 2] {
 /// # Safety
 /// The program of this build is mapped at `base` and nothing of it runs yet.
 pub(super) unsafe fn filters_off(base: usize) {
-    let Some(build) = larp_game::identify(crate::title::BUILD) else { return };
-    let which = left_out(&std::env::var("LARP_TITLE_DENOISERS").unwrap_or_default());
+    let Some(build) = bwcompat_game::identify(crate::title::BUILD) else { return };
+    let which = left_out(&std::env::var("BWCOMPAT_TITLE_DENOISERS").unwrap_or_default());
     for p in [build.denoiser_filters, build.denoiser_histories].into_iter().zip(which).filter(|(_, off)| *off).flat_map(|(all, _)| all) {
         // SAFETY: by contract; the bytes are compared.
-        match unsafe { larp_loader::patch(base + p.rva, p.expect, p.write) } {
-            Ok(()) => tracing::info!("LARP_TITLE_DENOISERS: the engine's {}", p.name),
-            Err(e) => tracing::warn!("LARP_TITLE_DENOISERS: the engine's filter stays ({} at +{:#x}): {e}", p.name, p.rva),
+        match unsafe { bwcompat_loader::patch(base + p.rva, p.expect, p.write) } {
+            Ok(()) => tracing::info!("BWCOMPAT_TITLE_DENOISERS: the engine's {}", p.name),
+            Err(e) => tracing::warn!("BWCOMPAT_TITLE_DENOISERS: the engine's filter stays ({} at +{:#x}): {e}", p.name, p.rva),
         }
     }
 }
@@ -963,7 +963,7 @@ fn poll(short: bool) {
         dlss_inputs::prune();
     }
     let Some(lists) = LISTS.get() else { return };
-    let retire = *RETIRE.get_or_init(|| dlss_inputs::says("LARP_PC_RR_GUIDE_RETIRE"));
+    let retire = *RETIRE.get_or_init(|| dlss_inputs::says("BWCOMPAT_PC_RR_GUIDE_RETIRE"));
     let pressure = detach_guides(super::dlss::has_dlss(), on(), short, dlss_inputs::vram_trim());
     // Submission::through covers open, delayed and submitted pairs on every queue.
     // Device removal can signal all fence values without completing any work.
@@ -998,7 +998,7 @@ const HAS_THROUGH: u32 = 1 << 5;
 const SKIP_HIT: u32 = 1 << 6;
 const ROUGH_IN_NORMAL: u32 = 1 << 7;
 /// Attenuate luminance-only bias on rough surfaces. Explicit fallback
-/// diagnostics keep the original curve, as does LARP_RR_FIREFLY_BIAS_FIX=0.
+/// diagnostics keep the original curve, as does BWCOMPAT_RR_FIREFLY_BIAS_FIX=0.
 const FIREFLY_BIAS_FIX: u32 = 1 << 8;
 /// Distances count for surfaces as rough as the engine traces: at High its program of material masks (`f0c91b4d2578f5bf`) traces every pixel up to
 /// 0.5 and none from 0.75, so what it measured on satin and matte paint was given away between 0.36 and 0.48.
@@ -1012,14 +1012,14 @@ const HALF: u32 = 1 << 10;
 
 pub(super) fn firefly_fix() -> bool {
     static FIX: OnceLock<bool> = OnceLock::new();
-    *FIX.get_or_init(|| dlss_inputs::says("LARP_RR_FIREFLY_BIAS_FIX"))
+    *FIX.get_or_init(|| dlss_inputs::says("BWCOMPAT_RR_FIREFLY_BIAS_FIX"))
 }
 
-/// `LARP_PC_GUIDE_OPT=0`: distances end at a roughness of 0.48 and a bright spark on smooth surfaces forgets the frames before it under Max Ray Tracing
+/// `BWCOMPAT_PC_GUIDE_OPT=0`: distances end at a roughness of 0.48 and a bright spark on smooth surfaces forgets the frames before it under Max Ray Tracing
 /// too; both as before.
 pub(super) fn guide_opt() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| dlss_inputs::says("LARP_PC_GUIDE_OPT"))
+    *ON.get_or_init(|| dlss_inputs::says("BWCOMPAT_PC_GUIDE_OPT"))
 }
 
 /// The two distances the engine gives in either order, the nearer one first, if depth can be made a distance by them.

@@ -1,14 +1,14 @@
-//! What a player has to make NVIDIA's libraries do more on a card than they offer for it, as Blackwall Compatibility loads it (`crates/larp-gpu/src/streamline.rs`,
+//! What a player has to make NVIDIA's libraries do more on a card than they offer for it, as Blackwall Compatibility loads it (`crates/bwcompat-gpu/src/streamline.rs`,
 //! GPL-3.0-or-later). None of it comes with this program.
 //!
-//! - `LARP_MFG_UNLOCKER`, the path of a library (the launcher's option): loaded before anything of NVIDIA's. DLSS then makes up to three pictures to a
-//!   frame whatever it says of the card, unless `LARP_MFG_STREAMLINE_MOST=1`. So it does with the package below, where that makes the pictures.
-//! - `LARP_XEMFG=1`: that library makes its pictures with Intel's XeSS ("XeMFG standalone"), which it does on cards of any maker.
-//! - `LARP_DLSS_INT8`, `LARP_DLSS_INT8_DIR`, `LARP_DLSS_INT8_FG`: the package with models in whole numbers for an RTX 20 or 30.
-//!   `LARP_DLSS_INT8_FG_ENGINE=xess`: it makes the pictures between two with Intel's model, not with DLSS's.
+//! - `BWCOMPAT_MFG_UNLOCKER`, the path of a library (the launcher's option): loaded before anything of NVIDIA's. DLSS then makes up to three pictures to a
+//!   frame whatever it says of the card, unless `BWCOMPAT_MFG_STREAMLINE_MOST=1`. So it does with the package below, where that makes the pictures.
+//! - `BWCOMPAT_XEMFG=1`: that library makes its pictures with Intel's XeSS ("XeMFG standalone"), which it does on cards of any maker.
+//! - `BWCOMPAT_DLSS_INT8`, `BWCOMPAT_DLSS_INT8_DIR`, `BWCOMPAT_DLSS_INT8_FG`: the package with models in whole numbers for an RTX 20 or 30.
+//!   `BWCOMPAT_DLSS_INT8_FG_ENGINE=xess`: it makes the pictures between two with Intel's model, not with DLSS's.
 //! - Either may be here by the player's own hand too: the package as it comes is a `version.dll` for the folder of the game's program, and an unlocker
 //!   goes into `mods` or by such a name as well. Two that make pictures do not bear each other in one process, so what is here already goes before what
-//!   the launcher names ([`Theirs`]). `LARP_FG_THEIRS=0`: nobody looks.
+//!   the launcher names ([`Theirs`]). `BWCOMPAT_FG_THEIRS=0`: nobody looks.
 //!
 //! Blackwall Compatibility also passes over a check in the loaded `nvngx_dlssg.dll` on an RTX 40 by itself (`framewarp/mfg.rs`), after which Streamline still offers
 //! such a card one picture to a frame. Tried here on an RTX 4080, the library then makes the same picture, the one half way, three times: that is left out.
@@ -31,14 +31,14 @@ fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-/// The library `LARP_MFG_UNLOCKER` names. (A switch's word is none: there is nothing of ours to switch.)
+/// The library `BWCOMPAT_MFG_UNLOCKER` names. (A switch's word is none: there is nothing of ours to switch.)
 fn unlocker(value: Option<String>) -> Option<PathBuf> {
     value.filter(|v| !["auto", "0", "1", "false", "true", "off", "on"].contains(&v.to_ascii_lowercase().as_str())).map(PathBuf::from)
 }
 
 /// Whether the library is wanted on a card that is not NVIDIA's too.
 pub(super) fn xemfg_wanted() -> bool {
-    var("LARP_XEMFG").as_deref() == Some("1")
+    var("BWCOMPAT_XEMFG").as_deref() == Some("1")
 }
 
 /// The two modes of the package (DLSS's and Ray Reconstruction's) for one of the option's.
@@ -56,13 +56,13 @@ fn int8_modes(value: &str) -> Option<[&'static str; 2]> {
 
 /// Whether the package is asked for: it brings an RTX 20 or 30 what model M needs.
 pub(super) fn int8_wanted() -> bool {
-    var("LARP_DLSS_INT8").is_some_and(|v| int8_modes(&v).is_some())
+    var("BWCOMPAT_DLSS_INT8").is_some_and(|v| int8_modes(&v).is_some())
 }
 
 /// Whether the package makes the pictures between two as well. It and an unlocker do not bear each other, so it does where both are asked for, and
-/// where its engine of Intel's is; `LARP_DLSS_INT8_FG` says otherwise.
+/// where its engine of Intel's is; `BWCOMPAT_DLSS_INT8_FG` says otherwise.
 fn int8_makes() -> bool {
-    makes(var("LARP_DLSS_INT8_FG").as_deref(), unlocker(var("LARP_MFG_UNLOCKER")).is_some() || int8_xess(var("LARP_DLSS_INT8_FG_ENGINE").as_deref()))
+    makes(var("BWCOMPAT_DLSS_INT8_FG").as_deref(), unlocker(var("BWCOMPAT_MFG_UNLOCKER")).is_some() || int8_xess(var("BWCOMPAT_DLSS_INT8_FG_ENGINE").as_deref()))
 }
 
 fn makes(said: Option<&str>, otherwise: bool) -> bool {
@@ -82,7 +82,7 @@ fn int8_xess(engine: Option<&str>) -> bool {
 fn int8_ini([dlss, rays]: [&str; 2], makes: bool, xess: bool) -> String {
     let engine = if makes && xess { "[FrameGeneration]\nEngine=XeSS\nMaxGeneratedFrames=3\n\n" } else { "" };
     format!(
-        "; Written by BLACKWALL COMPATIBILITY from LARP_DLSS_INT8\n[General]\nEnabled={}\n\n{engine}[SuperResolution]\nMode={dlss}\n\n[RayReconstruction]\nMode={rays}\n\n\
+        "; Written by BLACKWALL COMPATIBILITY from BWCOMPAT_DLSS_INT8\n[General]\nEnabled={}\n\n{engine}[SuperResolution]\nMode={dlss}\n\n[RayReconstruction]\nMode={rays}\n\n\
          [Logging]\nLevel=2\nDirectory=dlssg_sm86\\logs\n",
         u8::from(makes)
     )
@@ -100,14 +100,14 @@ fn load(path: &Path) -> Result<PathBuf, String> {
 
 fn load_int8(modes: [&str; 2]) -> Result<PathBuf, String> {
     let beside = || crate::mods::beside("dlss-int8").ok_or("the program's folder is not known".to_owned());
-    let folder = var("LARP_DLSS_INT8_DIR").map_or_else(beside, |f| Ok(f.into()))?;
+    let folder = var("BWCOMPAT_DLSS_INT8_DIR").map_or_else(beside, |f| Ok(f.into()))?;
     let library = folder.join("dlssg_sm86.dll");
     if let Some(missing) = [library.clone(), folder.join(r"dlssg_sm86\backend\sm86_backend.dll")].iter().find(|f| !f.is_file()) {
-        return Err(format!("there is no {} (LARP_DLSS_INT8_DIR names the package's folder)", missing.display()));
+        return Err(format!("there is no {} (BWCOMPAT_DLSS_INT8_DIR names the package's folder)", missing.display()));
     }
     // Without its kernels that engine refuses every picture.
     let kernels = folder.join(r"dlssg_sm86\xefg\xefg_kernels.dll");
-    let asked = int8_xess(var("LARP_DLSS_INT8_FG_ENGINE").as_deref());
+    let asked = int8_xess(var("BWCOMPAT_DLSS_INT8_FG_ENGINE").as_deref());
     let xess = asked && kernels.is_file();
     if asked {
         tracing::info!("DLSS INT8: frame generation by {}", if xess { "XeSS" } else { "DLSS: install the package again for its XeSS engine" });
@@ -303,23 +303,23 @@ pub(super) fn held_back(times: u32) {
 
 /// Loads what the player asks for. To be called before there is a device on a card of NVIDIA's, once.
 pub(super) fn before_the_device() {
-    let int8 = var("LARP_DLSS_INT8").filter(|v| !v.eq_ignore_ascii_case("off"));
+    let int8 = var("BWCOMPAT_DLSS_INT8").filter(|v| !v.eq_ignore_ascii_case("off"));
     let modes = int8.as_deref().and_then(int8_modes);
     if let (Some(value), None) = (&int8, modes) {
-        tracing::warn!("DLSS INT8: LARP_DLSS_INT8 has no mode {value:?}");
+        tracing::warn!("DLSS INT8: BWCOMPAT_DLSS_INT8 has no mode {value:?}");
     }
     let program = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.to_owned()));
-    let theirs = if var("LARP_FG_THEIRS").as_deref() == Some("0") { Theirs::default() } else { Theirs::look(program.as_deref()) };
+    let theirs = if var("BWCOMPAT_FG_THEIRS").as_deref() == Some("0") { Theirs::default() } else { Theirs::look(program.as_deref()) };
     let [free, room] = theirs.leave(int8_makes());
     if theirs.unlocker && theirs.package == Some(true) {
         tracing::warn!("MFG Unlocker and DLSS INT8 are both here by the player's own hand: they do not bear each other. Remove one of them");
     }
     UNLOCKER.store(theirs.unlocker, Relaxed);
     INT8_MAKES.store(theirs.package == Some(true), Relaxed);
-    let named = unlocker(var("LARP_MFG_UNLOCKER"));
+    let named = unlocker(var("BWCOMPAT_MFG_UNLOCKER"));
     let kept_out = [named.is_some() && !free, modes.is_some() && !room];
     if kept_out.contains(&true) {
-        tracing::info!("the launcher's {} not loaded beside it (LARP_FG_THEIRS=0: all the same)", match kept_out {
+        tracing::info!("the launcher's {} not loaded beside it (BWCOMPAT_FG_THEIRS=0: all the same)", match kept_out {
             [true, true] => "MFG Unlocker and DLSS INT8 are",
             [true, _] => "MFG Unlocker is",
             _ => "DLSS INT8 is",
@@ -328,7 +328,7 @@ pub(super) fn before_the_device() {
     if let Some(path) = named.filter(|_| free) {
         // (Where the player's own package is there and makes none, the launcher's is not loaded and keeps nobody out.)
         if modes.is_some() && room && int8_makes() {
-            tracing::info!("MFG Unlocker: not loaded: the DLSS INT8 package makes the pictures (LARP_DLSS_INT8_FG)");
+            tracing::info!("MFG Unlocker: not loaded: the DLSS INT8 package makes the pictures (BWCOMPAT_DLSS_INT8_FG)");
         } else {
             match load(&path) {
                 Ok(path) => {
@@ -354,10 +354,10 @@ pub(super) fn before_the_device() {
 }
 
 /// How many pictures there are to a frame at the most, where the library says `most`. The player's library and the package both make as many as we ask
-/// for: an RTX 30 by itself says one, and NVIDIA's libraries are asked again only once a picture was shown. (`LARP_MFG_STREAMLINE_MOST=1`: no more than
+/// for: an RTX 30 by itself says one, and NVIDIA's libraries are asked again only once a picture was shown. (`BWCOMPAT_MFG_STREAMLINE_MOST=1`: no more than
 /// the card is offered.)
 pub(super) fn most(most: u32) -> u32 {
-    most_with(UNLOCKER.load(Relaxed) || INT8_MAKES.load(Relaxed), var("LARP_MFG_STREAMLINE_MOST").as_deref(), most)
+    most_with(UNLOCKER.load(Relaxed) || INT8_MAKES.load(Relaxed), var("BWCOMPAT_MFG_STREAMLINE_MOST").as_deref(), most)
 }
 
 fn most_with(helped: bool, said: Option<&str>, most: u32) -> u32 {
@@ -373,7 +373,7 @@ pub(super) fn at_work(each: u32, offered: u32) -> bool {
 mod tests {
     use super::*;
 
-    /// Alone in its process, with `LARP_STREAMLINE_DIR` for the folder with NVIDIA's file, and any of the options above.
+    /// Alone in its process, with `BWCOMPAT_STREAMLINE_DIR` for the folder with NVIDIA's file, and any of the options above.
     #[test]
     #[ignore = "needs a card and a driver that have it, and NVIDIA's files"]
     fn as_many_pictures_as_are_offered_come_at_even_steps() {
@@ -436,7 +436,7 @@ mod tests {
         // The whole file, as it was before there was an engine to choose.
         assert_eq!(
             int8_ini(["M-INT8", "Mixed"], true, false),
-            "; Written by BLACKWALL COMPATIBILITY from LARP_DLSS_INT8\n[General]\nEnabled=1\n\n[SuperResolution]\nMode=M-INT8\n\n[RayReconstruction]\nMode=Mixed\n\n\
+            "; Written by BLACKWALL COMPATIBILITY from BWCOMPAT_DLSS_INT8\n[General]\nEnabled=1\n\n[SuperResolution]\nMode=M-INT8\n\n[RayReconstruction]\nMode=Mixed\n\n\
              [Logging]\nLevel=2\nDirectory=dlssg_sm86\\logs\n"
         );
     }

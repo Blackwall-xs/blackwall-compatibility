@@ -10,7 +10,7 @@
 //! The lists run on queues that do not wait for each other, and two of those may never write one buffer at a time, wherever in it ("simultaneous access"
 //! in D3D12's words). So each list has a buffer of its own for its two answers ([`Room`]), made by whoever asks and never by a thread that records.
 //!
-//! What other programs draw is not in it. `LARP_CARD_BUSY=driver`: the driver is asked too, once a second, whether anybody sees the figure or not.
+//! What other programs draw is not in it. `BWCOMPAT_CARD_BUSY=driver`: the driver is asked too, once a second, whether anybody sees the figure or not.
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering::*};
@@ -354,7 +354,7 @@ fn share_in(once: &OnceLock<Option<Work>>, device: &ID3D12Device, usual: Duratio
 /// Whether NVIDIA's driver is asked as well, all the time.
 pub(super) fn by_driver() -> bool {
     static DRIVER: OnceLock<bool> = OnceLock::new();
-    *DRIVER.get_or_init(|| std::env::var("LARP_CARD_BUSY").is_ok_and(|v| v.trim() == "driver"))
+    *DRIVER.get_or_init(|| std::env::var("BWCOMPAT_CARD_BUSY").is_ok_and(|v| v.trim() == "driver"))
 }
 
 /// Whether there can be no clock of our own on this card. (Nobody knows before the first question.)

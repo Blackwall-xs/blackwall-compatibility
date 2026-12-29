@@ -29,13 +29,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
-use larp_game::hooks::Function;
+use bwcompat_game::hooks::Function;
 
 use crate::render::handles::{self as layer, Kind, Range};
 
 /// The table of the build and where the image is.
 struct At {
-    m: &'static larp_game::mips::Mips,
+    m: &'static bwcompat_game::mips::Mips,
     base: usize,
 }
 
@@ -2030,7 +2030,7 @@ pub unsafe fn plain_layout(block: usize) -> usize {
 /// teardown cleared a view adds one).
 static VIEW_IMAGES: Mutex<Vec<Box<[u8]>>> = Mutex::new(Vec::new());
 
-/// The fill of view `index` (`larp_game::mips::Mips::fills`), the
+/// The fill of view `index` (`bwcompat_game::mips::Mips::fills`), the
 /// title's lines: once (the view's address 0 until then), the texture
 /// found as the fill finds it, then the layout (+24), the size (+16) and the
 /// texels' address (+8, last). A texture whose address is a loaded handle
@@ -2038,7 +2038,7 @@ static VIEW_IMAGES: Mutex<Vec<Box<[u8]>>> = Mutex::new(Vec::new());
 /// object of the layer's for it; another (the title's fallback textures)
 /// the title's layout and its memory's address.
 fn fill(index: usize) {
-    use larp_game::mips::{ViewLayout, ViewTexture};
+    use bwcompat_game::mips::{ViewLayout, ViewTexture};
     let t = at();
     let f = &t.m.fills[index];
     let view = t.g(f.view);
@@ -2584,13 +2584,13 @@ extern "system" fn wind_levels(entry: u64) -> u64 {
 }
 
 /// Replaces streamed textures' functions that name memory (mip streaming's
-/// and loaded textures') in the image at `base` (`larp_game::mips`). All
+/// and loaded textures') in the image at `base` (`bwcompat_game::mips`). All
 /// or none: every entry is compared before the first is written. The layer
 /// serves mip levels and loaded textures only under handles, so a build
 /// with no table, or an image whose entries are not the code the table
 /// names, is an error that stops the run. Call before the title runs.
 pub(super) fn install(base: usize) -> Result<(), String> {
-    let Some(m) = larp_game::mips::mips(crate::title::BUILD) else {
+    let Some(m) = bwcompat_game::mips::mips(crate::title::BUILD) else {
         return Err("no table of mip streaming's functions for this build (mips): the layer serves mip levels only \
                     under handles, through their replacements"
             .into());
@@ -2644,7 +2644,7 @@ pub(super) fn install(base: usize) -> Result<(), String> {
     for (name, site, hook) in sites {
         // SAFETY: a direct call of this exact image, compared above; the
         // hook has the called function's signature; no title code runs yet.
-        match unsafe { larp_loader::call_site(base + site.rva, &site.bytes, hook) } {
+        match unsafe { bwcompat_loader::call_site(base + site.rva, &site.bytes, hook) } {
             Ok(()) => tracing::debug!("hook: the colour ramp's call of {name} at title+{:#x} calls the layer (mips)", site.rva),
             Err(e) => panic!("the colour ramp's call of {name} at title+{:#x} not changed after it was compared: {e}", site.rva),
         }
@@ -2652,7 +2652,7 @@ pub(super) fn install(base: usize) -> Result<(), String> {
     for (name, f, hook) in replacements {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, its entries compared above, and no title code runs yet.
-        match unsafe { larp_loader::replace(base + f.rva, f.entry, hook) } {
+        match unsafe { bwcompat_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (mips)", f.rva),
             // With some replaced and not all, a handle would reach title
             // code that takes it for an address.

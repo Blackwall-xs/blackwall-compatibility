@@ -8,10 +8,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-larp-core.workspace = true
-larp-game.workspace = true
-larp-loader.workspace = true
-larp-opus.workspace = true
+bwcompat-core.workspace = true
+bwcompat-game.workspace = true
+bwcompat-loader.workspace = true
+bwcompat-opus.workspace = true
 tracing.workspace = true
 # The sound device of a DualSense (`haptics.rs`), and the motors in an Xbox pad's triggers (`impulse`).
 windows = { workspace = true, features = [
@@ -45,7 +45,7 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
-larp-pe.workspace = true
+bwcompat-pe.workspace = true
 windows-sys = { workspace = true, features = ["Win32_System_Memory"] }
 
 [lints]

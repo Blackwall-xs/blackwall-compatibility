@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 //! Optional live DXIL replacement. Keep old programs alive through their submission fences.
 use super::{gpu, reuse};
 use std::{

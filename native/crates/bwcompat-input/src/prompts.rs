@@ -1,11 +1,11 @@
 //! Which symbols the game's button prompts show: the caps of the keys, a PlayStation pad's, or the game's own.
 //!
-//! `LARP_PROMPTS` says it (`auto`, `keys`, `playstation`, `xbox`), else `Prompts` in `bindings.ini`. With `auto` they follow the device the
+//! `BWCOMPAT_PROMPTS` says it (`auto`, `keys`, `playstation`, `xbox`), else `Prompts` in `bindings.ini`. With `auto` they follow the device the
 //! player used last, from one load of the pictures to the next.
 
-use larp_game::prompts::Style;
-use larp_game::prompts::hook::{self, Pick};
-use larp_loader::LoadedImage;
+use bwcompat_game::prompts::Style;
+use bwcompat_game::prompts::hook::{self, Pick};
+use bwcompat_loader::LoadedImage;
 
 use crate::mnk::{self, PromptMode};
 use crate::pad::{LastInput, last_input};
@@ -54,9 +54,9 @@ fn style(last: Option<LastInput>, playstation_pad: bool, other_pad: bool, bindin
 /// `image` is the game's program, mapped and bound, and nothing of it runs yet.
 pub(crate) unsafe fn install(image: &LoadedImage) {
     if mnk::enabled() {
-        larp_game::prompts::use_bound_keys(mnk::bound_keys());
+        bwcompat_game::prompts::use_bound_keys(mnk::bound_keys());
     }
-    let asked = std::env::var("LARP_PROMPTS").ok();
+    let asked = std::env::var("BWCOMPAT_PROMPTS").ok();
     let (styles, pick): (_, Pick) = match choice(asked.as_deref(), mnk::prompt_mode) {
         Choice::Own => return,
         Choice::Always(style) => (vec![style], Box::new(move || Some(style))),
@@ -69,7 +69,7 @@ pub(crate) unsafe fn install(image: &LoadedImage) {
             }),
         ),
     };
-    let Some(build) = larp_game::identify(BUILD) else {
+    let Some(build) = bwcompat_game::identify(BUILD) else {
         tracing::warn!("prompts: this build's pictures are not known; the game shows its own");
         return;
     };

@@ -1,17 +1,17 @@
-//! The engine's workers sleep at a word in memory and not at an event of the system's (`LARP_JOB_FUTEX`, on; `0`: the engine's events).
+//! The engine's workers sleep at a word in memory and not at an event of the system's (`BWCOMPAT_JOB_FUTEX`, on; `0`: the engine's events).
 //!
 //! Waking a thread at an event is a call into the system each time, even for one that is not asleep yet, and it is often the thread a frame waits
 //! for that has to make it. Here a worker claims its own word, and whoever wakes it changes the word and calls the system for that word alone. As many
-//! are woken as there is work for (`LARP_SYSDEP_EXACT_WAKE`), and before one sleeps it looks into the pool beside its own (`LARP_SYSDEP_LINKED_RECHECK`):
+//! are woken as there is work for (`BWCOMPAT_SYSDEP_EXACT_WAKE`), and before one sleeps it looks into the pool beside its own (`BWCOMPAT_SYSDEP_LINKED_RECHECK`):
 //! a job there that nobody was woken for would wait for the next one.
 //!
-//! `LARP_PC_FUTEX_OPT` (on) leaves out what a wake need not do. The system is called only for a worker that is at the system's or about
+//! `BWCOMPAT_PC_FUTEX_OPT` (on) leaves out what a wake need not do. The system is called only for a worker that is at the system's or about
 //! to be ([`parked_at`]), and nobody looks at more workers than it takes to see that enough are awake. A worker glances at its word a moment before it
 //! sleeps, and one that got up by itself after [`SYSDEP_WAIT_TIMEOUT_MS`] says that it is awake: else a waker
 //! that counts would take it for a sleeper while it works.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hooks.rs`, `sysdep_futex`, and `thread_policy.rs`), after larp-more-better v0.6.3 (GPL-3.0-or-later). Its
-//! `LARP_PHASE_AWARE_SPIN` and `LARP_SYSDEP_RENDER_PARK` say how long a worker spins before it sleeps; that is `LARP_PC_JOB_LOOK` here (`jobs.rs`).
+//! From Blackwall Compatibility (`apps/bwcompat/src/hooks.rs`, `sysdep_futex`, and `thread_policy.rs`), after upstream v0.6.3 (GPL-3.0-or-later). Its
+//! `BWCOMPAT_PHASE_AWARE_SPIN` and `BWCOMPAT_SYSDEP_RENDER_PARK` say how long a worker spins before it sleeps; that is `BWCOMPAT_PC_JOB_LOOK` here (`jobs.rs`).
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering, fence};
 
@@ -49,12 +49,12 @@ fn parse_default_on(raw: Option<&str>) -> bool {
 
 fn exact_wake_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| parse_default_on(std::env::var("LARP_SYSDEP_EXACT_WAKE").ok().as_deref()))
+    *ENABLED.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_SYSDEP_EXACT_WAKE").ok().as_deref()))
 }
 
 fn linked_recheck_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| parse_default_on(std::env::var("LARP_SYSDEP_LINKED_RECHECK").ok().as_deref()))
+    *ENABLED.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_SYSDEP_LINKED_RECHECK").ok().as_deref()))
 }
 
 /// The position a consumer can take, as distinct from a producer's reservation.
@@ -89,10 +89,10 @@ unsafe fn linked_job_waiting(slot: usize) -> bool {
     unsafe { pool_has_published_job(linked) }
 }
 
-/// `LARP_PC_FUTEX_OPT` (default on; `0`: always call the system to wake a claimed worker).
+/// `BWCOMPAT_PC_FUTEX_OPT` (default on; `0`: always call the system to wake a claimed worker).
 fn futex_opt_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| parse_default_on(std::env::var("LARP_PC_FUTEX_OPT").ok().as_deref()))
+    *ENABLED.get_or_init(|| parse_default_on(std::env::var("BWCOMPAT_PC_FUTEX_OPT").ok().as_deref()))
 }
 
 /// On lines of its own (two: the processor fetches them in pairs).
@@ -270,7 +270,7 @@ unsafe extern "system" {
     fn WakeByAddressSingle(address: *const std::ffi::c_void);
 }
 
-/// `LARP_JOB_FUTEX` (default on; `0`/`off`/`false`/`no` keeps the title's
+/// `BWCOMPAT_JOB_FUTEX` (default on; `0`/`off`/`false`/`no` keeps the title's
 /// kernel events).
 fn job_futex_requested(raw: Option<&str>) -> bool {
     !raw.map(str::trim).is_some_and(|v| ["0", "off", "false", "no"].iter().any(|o| v.eq_ignore_ascii_case(o)))
@@ -278,7 +278,7 @@ fn job_futex_requested(raw: Option<&str>) -> bool {
 
 fn job_futex_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| job_futex_requested(std::env::var("LARP_JOB_FUTEX").ok().as_deref()))
+    *ON.get_or_init(|| job_futex_requested(std::env::var("BWCOMPAT_JOB_FUTEX").ok().as_deref()))
 }
 
 /// The awake word of worker `i` of the slots at `slots`.
@@ -305,7 +305,7 @@ fn wake_one(awake: &AtomicU32, opt: bool) {
 
 /// In place of `Job_PoolWakeWorkers(pool, count)`: `WakeByAddressSingle` on
 /// the awake word of each sleeper claimed (0 -> 1) instead of `SetEvent` on
-/// its kernel event. With `LARP_SYSDEP_EXACT_WAKE` exactly `count` minus
+/// its kernel event. With `BWCOMPAT_SYSDEP_EXACT_WAKE` exactly `count` minus
 /// those awake are claimed (`wake_exact`).
 extern "system" fn sysdep_wake_workers(pool: usize, count: i32) {
     if !SYSDEP_FUTEX_READY.load(Ordering::Acquire) || pool == 0 {
@@ -478,7 +478,7 @@ fn sysdep_wait_stub(wait: usize) -> Vec<u8> {
 }
 
 /// Replaces the title's SysDependency worker events with a user-space futex
-/// (`LARP_JOB_FUTEX`, default on) in the retail image at `base`: the wake
+/// (`BWCOMPAT_JOB_FUTEX`, default on) in the retail image at `base`: the wake
 /// at `0x4DA4240` and the wait at `0x221C3B9`, both or neither (the wake
 /// falls back to the title's `SetEvent` while the wait is not placed).
 /// Whether both are in. Call after `joinwake::install` (it checks the wake's
@@ -489,14 +489,14 @@ pub(super) fn install(blake3_hex: &str, base: usize) -> bool {
         return false;
     }
     if !job_futex_enabled() {
-        tracing::info!("SysDependency futex: off (LARP_JOB_FUTEX=0)");
+        tracing::info!("SysDependency futex: off (BWCOMPAT_JOB_FUTEX=0)");
         return false;
     }
     let stub = sysdep_wait_stub(sysdep_worker_wait as *const () as usize);
     // SAFETY: the retail image (its hash) mapped at `base`, before any title
     // thread runs; both the detour and the stub compare their bytes first.
     unsafe {
-        if let Err(e) = larp_loader::detour(
+        if let Err(e) = bwcompat_loader::detour(
             base + SYSDEP_WAKE,
             &SYSDEP_WAKE_ENTRY,
             &[],
@@ -506,7 +506,7 @@ pub(super) fn install(blake3_hex: &str, base: usize) -> bool {
             tracing::warn!("SysDependency futex: wake detour not placed: {e}");
             return false;
         }
-        if let Err(e) = larp_loader::call_stub(base + SYSDEP_WAIT, &SYSDEP_WAIT_OLD, &stub) {
+        if let Err(e) = bwcompat_loader::call_stub(base + SYSDEP_WAIT, &SYSDEP_WAIT_OLD, &stub) {
             tracing::warn!("SysDependency futex: wait stub not placed ({e}); wakes stay on the title's events");
             return false;
         }
@@ -516,7 +516,7 @@ pub(super) fn install(blake3_hex: &str, base: usize) -> bool {
         exact_wake = exact_wake_enabled(),
         linked_recheck = linked_recheck_enabled(),
         opt = futex_opt_enabled(),
-        "SysDependency futex: installed (LARP_JOB_FUTEX=1)"
+        "SysDependency futex: installed (BWCOMPAT_JOB_FUTEX=1)"
     );
     true
 }
@@ -915,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn sysdep_sites_are_the_ones_larp_more_better_verified() {
+    fn sysdep_sites_are_the_ones_bwcompat_more_better_verified() {
         // The wait's call is to the title's WaitForSingleObject thunk.
         assert_eq!(SYSDEP_WAIT_OLD[..4], [0x48, 0x8B, 0x4E, 0x18], "mov rcx, [rsi+18h]");
         assert_eq!(SYSDEP_WAIT_OLD[4], 0xE8);

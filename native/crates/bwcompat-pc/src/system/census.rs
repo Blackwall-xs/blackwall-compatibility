@@ -1,5 +1,5 @@
 //! What the game asks of the system, and how often: which of the console's functions are still called, by whom, and when ("The census" in
-//! docs/PC_SYSTEM.md). `LARP_PC_CENSUS=<file>`; nothing without it.
+//! docs/PC_SYSTEM.md). `BWCOMPAT_PC_CENSUS=<file>`; nothing without it.
 //!
 //! Every place of an import table leads to a few bytes of ours that count and jump on, so the function finds its caller, the stack and all
 //! registers as they were. The console's services are not imported: one helper of the game's hands them out, a call at a time, and its calls are
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use larp_loader::LoadedImage;
+use bwcompat_loader::LoadedImage;
 use windows::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_PROTECTION_FLAGS, PAGE_READWRITE, VirtualAlloc, VirtualProtect};
 use windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace;
 
@@ -51,7 +51,7 @@ static SERVICE_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 
 /// `images`: the game's program first, then the libraries that come with it, each with its name. Before any of their code runs.
 pub fn install(images: &[(&str, &LoadedImage)]) -> Result<(), String> {
-    let Some(file) = std::env::var_os("LARP_PC_CENSUS").filter(|file| !file.is_empty()) else { return Ok(()) };
+    let Some(file) = std::env::var_os("BWCOMPAT_PC_CENSUS").filter(|file| !file.is_empty()) else { return Ok(()) };
     let base = images.first().ok_or("no program")?.1.base();
     let mut places = Vec::new();
     for (whose, image) in images {
@@ -92,7 +92,7 @@ pub fn install(images: &[(&str, &LoadedImage)]) -> Result<(), String> {
     // (Ours need no counting, and say themselves what they do not know.)
     if !super::services::installed() {
         // SAFETY: the function's first instructions, compared before anything is written; nothing of the image runs yet.
-        unsafe { larp_loader::detour(base + SERVICE, &SERVICE_ENTRY, &[], service as *const () as usize, &SERVICE_ORIGINAL) }
+        unsafe { bwcompat_loader::detour(base + SERVICE, &SERVICE_ENTRY, &[], service as *const () as usize, &SERVICE_ORIGINAL) }
             .map_err(|e| e.to_string())?;
     }
     let path = std::path::PathBuf::from(file);

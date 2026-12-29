@@ -32,7 +32,7 @@ extern "system" fn begin() -> usize {
         mi_option_set_default(ONLY_WHEN_USED, 1);
     }
     // SAFETY: that library's function, before anything else is asked of it.
-    let large = unsafe { larp_core::large_pages::init(mi_manage_os_memory) };
+    let large = unsafe { bwcompat_core::large_pages::init(mi_manage_os_memory) };
     bwcompat_pc::start::begin(large)
 }
 

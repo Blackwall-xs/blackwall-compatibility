@@ -18,7 +18,7 @@ use super::desc::{Graphics, Input, Pipeline, Stage};
 /// The list of this PC (another one: `BWCOMPAT_TEST_LIST=<file>`).
 #[cfg(test)]
 pub(crate) fn real() -> std::path::PathBuf {
-    std::env::var_os("BWCOMPAT_TEST_LIST").map_or_else(|| r"WORK\Larp\cache-native\pipelines\created-pipelines.bin".into(), Into::into)
+    std::env::var_os("BWCOMPAT_TEST_LIST").map_or_else(|| r"WORK\BwCompat\cache-native\pipelines\created-pipelines.bin".into(), Into::into)
 }
 
 pub(super) const TAG: &[u8; 8] = b"VICPSOS1";

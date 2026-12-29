@@ -78,7 +78,7 @@ const REST_START: u64 = 600;
 const REST_IDLE: u64 = 300;
 const REST_LOOK: u64 = 30;
 
-/// `LARP_PC_RENDER_IDLE_TARGETS=1`: opt-in release of idle 4K targets (off by default because persistent-descriptor sampling is not tracked on the CPU).
+/// `BWCOMPAT_PC_RENDER_IDLE_TARGETS=1`: opt-in release of idle 4K targets (off by default because persistent-descriptor sampling is not tracked on the CPU).
 fn asked_to_rest(said: Option<&str>) -> bool {
     said.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
 }
@@ -229,10 +229,10 @@ const UNASKED: u32 = 64;
 /// Of so many textures the log hears how the title came by their address.
 const TOLD: u32 = 300;
 
-/// For people: `LARP_PC_RENDER_ROWS_SAID=1` says each copy of those that is made.
+/// For people: `BWCOMPAT_PC_RENDER_ROWS_SAID=1` says each copy of those that is made.
 pub(super) fn rows_watched() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_PC_RENDER_ROWS_SAID").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("BWCOMPAT_PC_RENDER_ROWS_SAID").is_ok_and(|v| v.trim() == "1"))
 }
 
 /// Rows of a texture in the title's memory.
@@ -481,7 +481,7 @@ impl Tex {
             let title_fmt = pc_format(self.title.format);
             f = if asked == 0 && self.flags & UNORDERED != 0
                 && let Some(&(_, plain)) = SRGB.iter().find(|&&(srgb, _)| srgb == title_fmt)
-                && *SRGB_DEFAULT.get_or_init(|| super::dlss_inputs::says("LARP_PC_SRGB_DEFAULT_VIEW"))
+                && *SRGB_DEFAULT.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_SRGB_DEFAULT_VIEW"))
             {
                 // The fallback allocation can be typeless. Both defaults must be typed.
                 if unordered { plain } else { title_fmt }
@@ -1068,7 +1068,7 @@ impl TextureDrops {
 /// that, and nothing was done; so many lists were not sent, and so many the card had.
 type Room = dyn Fn(&HashSet<u32>) -> Result<(), [usize; 2]> + Send + Sync;
 
-/// `LARP_PC_LAZY_DEPTH_TWINS=0`: every depth texture the title says shaders write gets its twins with it. `LARP_PC_IDLE_TEX_EVICT=0`: they stay as long
+/// `BWCOMPAT_PC_LAZY_DEPTH_TWINS=0`: every depth texture the title says shaders write gets its twins with it. `BWCOMPAT_PC_IDLE_TEX_EVICT=0`: they stay as long
 /// as it does, and a texture that was given up stays as long as a view shows it.
 #[derive(Clone, Copy)]
 struct Thrift {
@@ -1184,12 +1184,12 @@ impl Textures {
     /// Zero uses the fallback clear without accessing the engine.
     pub(super) unsafe fn with_trackers(device: &ID3D12Device, trackers: usize) -> Result<Textures, String> {
         let mut textures = Self::new(device)?;
-        textures.trackers = super::dlss_inputs::says("LARP_PC_TEX_CLEAR_VALUE").then_some(trackers);
+        textures.trackers = super::dlss_inputs::says("BWCOMPAT_PC_TEX_CLEAR_VALUE").then_some(trackers);
         Ok(textures)
     }
 
     pub(crate) fn new(device: &ID3D12Device) -> Result<Textures, String> {
-        Self::with_async_drop(device, super::dlss_inputs::says("LARP_PC_TEX_ASYNC_DROP"))
+        Self::with_async_drop(device, super::dlss_inputs::says("BWCOMPAT_PC_TEX_ASYNC_DROP"))
     }
 
     fn with_async_drop(device: &ID3D12Device, async_drop: bool) -> Result<Textures, String> {
@@ -1202,13 +1202,13 @@ impl Textures {
         });
         let on = super::dlss_inputs::says;
         let device: ID3D12Device10 = device.cast().map_err(err("the device is no ID3D12Device10"))?;
-        let share_casts = on("LARP_PC_TEXTURES_CASTS");
-        let copies = if on("LARP_PC_TEX_HITCH_OPT") { Copies::new(device.clone(), share_casts) } else { None };
+        let share_casts = on("BWCOMPAT_PC_TEXTURES_CASTS");
+        let copies = if on("BWCOMPAT_PC_TEX_HITCH_OPT") { Copies::new(device.clone(), share_casts) } else { None };
         Ok(Textures {
             cards: Cards { stand_in, device, share_casts, sizes: AllocationSizes::default(), copies },
-            opt2: on("LARP_PC_TEXTURES_OPT2"),
+            opt2: on("BWCOMPAT_PC_TEXTURES_OPT2"),
             trackers: None,
-            live: RwLock::new(Live { by_object: Map::default(), index: on("LARP_PC_TEXTURES_INDEX").then(Index::default) }),
+            live: RwLock::new(Live { by_object: Map::default(), index: on("BWCOMPAT_PC_TEXTURES_INDEX").then(Index::default) }),
             targets: RwLock::default(),
             copied: RwLock::default(),
             next: AtomicU32::new(1),
@@ -1219,18 +1219,18 @@ impl Textures {
             failed: Mutex::new(Vec::new()),
             gone: Mutex::new(VecDeque::new()),
             drops: if async_drop { TextureDrops::new() } else { None },
-            retired_bytes: on("LARP_PC_TEXTURES_RETIRE").then(AtomicU64::default),
+            retired_bytes: on("BWCOMPAT_PC_TEXTURES_RETIRE").then(AtomicU64::default),
             waiting: AtomicU64::new(0),
             enough: AtomicU64::new(waiting_bytes(super::dlss_inputs::vram_trim())),
             room: OnceLock::new(),
             in_vain: Mutex::default(),
             frame: AtomicU64::new(0),
-            rest_targets: asked_to_rest(std::env::var("LARP_PC_RENDER_IDLE_TARGETS").ok().as_deref()),
+            rest_targets: asked_to_rest(std::env::var("BWCOMPAT_PC_RENDER_IDLE_TARGETS").ok().as_deref()),
             resting: Mutex::default(),
             rested: OnceLock::new(),
             born: OnceLock::new(),
             left: OnceLock::new(),
-            thrift: Thrift { lazy: on("LARP_PC_LAZY_DEPTH_TWINS"), evict: on("LARP_PC_IDLE_TEX_EVICT") },
+            thrift: Thrift { lazy: on("BWCOMPAT_PC_LAZY_DEPTH_TWINS"), evict: on("BWCOMPAT_PC_IDLE_TEX_EVICT") },
             turned: OnceLock::new(),
             idle: Mutex::default(),
             held: Mutex::default(),
@@ -2420,7 +2420,7 @@ mod tests {
         }
         // SAFETY: no engine pointers. Exercise the production constructor and zero fallback.
         let all = unsafe { Textures::with_trackers(&gpu.device, 0) }.unwrap();
-        let enabled = super::super::dlss_inputs::says("LARP_PC_TEX_CLEAR_VALUE");
+        let enabled = super::super::dlss_inputs::says("BWCOMPAT_PC_TEX_CLEAR_VALUE");
         for flags in [0, UNORDERED, TARGET, TARGET | UNORDERED, DEPTH, DEPTH | UNORDERED] {
             let value = all.initial_clear(1, flags);
             assert_eq!(value.is_some(), enabled && flags & (TARGET | DEPTH) != 0);
@@ -2525,10 +2525,10 @@ mod tests {
     fn copies_use_fresh_exact_resources_without_waiting_or_reusing_live_pixels() {
         let Some(gpu) = Gpu::get() else { return };
         let mut all = Textures::new(&gpu.device).unwrap();
-        assert_eq!(all.opt2, super::super::dlss_inputs::says("LARP_PC_TEXTURES_OPT2"));
+        assert_eq!(all.opt2, super::super::dlss_inputs::says("BWCOMPAT_PC_TEXTURES_OPT2"));
         let shape = words(3, 256, 256, 1, 9, 78, 1, 0);
         let first = all.of(1, &shape).unwrap();
-        assert_eq!(all.cards.copies.is_some(), super::super::dlss_inputs::says("LARP_PC_TEX_HITCH_OPT"));
+        assert_eq!(all.cards.copies.is_some(), super::super::dlss_inputs::says("BWCOMPAT_PC_TEX_HITCH_OPT"));
         if let Some(copies) = &mut all.cards.copies {
             // Finish the queued work, then test the consumer without a race against refills.
             drop(copies.requests.take());
@@ -2596,7 +2596,7 @@ mod tests {
     fn retired_resources_and_twins_drop_on_the_configured_thread() {
         let Some(gpu) = Gpu::get() else { return };
         let all = Textures::new(&gpu.device).unwrap();
-        let enabled = super::super::dlss_inputs::says("LARP_PC_TEX_ASYNC_DROP");
+        let enabled = super::super::dlss_inputs::says("BWCOMPAT_PC_TEX_ASYNC_DROP");
         assert_eq!(all.drops.is_some(), enabled);
         check_release(&gpu, all);
     }
@@ -2934,7 +2934,7 @@ mod tests {
     fn writable_srgb_defaults_to_srgb_for_reading_and_rendering_and_plain_for_uavs() {
         let Some(gpu) = Gpu::get() else { return };
         let all = Textures::new(&gpu.device).unwrap();
-        let enabled = super::super::dlss_inputs::says("LARP_PC_SRGB_DEFAULT_VIEW");
+        let enabled = super::super::dlss_inputs::says("BWCOMPAT_PC_SRGB_DEFAULT_VIEW");
         for (srgb, plain) in [(29, 28), (91, 87)] {
             let mut t = all.make(Shape::of(&words(3, 32, 32, 1, 1, srgb, 1, TARGET | UNORDERED))).unwrap();
             let default = if enabled { srgb } else { plain };
@@ -2957,7 +2957,7 @@ mod tests {
     fn unordered_only_srgb_keeps_a_typed_read_view_without_render_target_flags() {
         let Some(gpu) = Gpu::get() else { return };
         let mut all = Textures::new(&gpu.device).unwrap();
-        let enabled = super::super::dlss_inputs::says("LARP_PC_SRGB_DEFAULT_VIEW");
+        let enabled = super::super::dlss_inputs::says("BWCOMPAT_PC_SRGB_DEFAULT_VIEW");
         // SAFETY: the heap owns the slot until both descriptor writes finish.
         let heap: ID3D12DescriptorHeap = unsafe {
             gpu.device.CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
@@ -3136,7 +3136,7 @@ mod tests {
         let Some(gpu) = Gpu::get() else { return };
         let all = Textures::new(&gpu.device).unwrap();
         let says = super::super::dlss_inputs::says;
-        assert_eq!((all.thrift.lazy, all.thrift.evict), (says("LARP_PC_LAZY_DEPTH_TWINS"), says("LARP_PC_IDLE_TEX_EVICT")));
+        assert_eq!((all.thrift.lazy, all.thrift.evict), (says("BWCOMPAT_PC_LAZY_DEPTH_TWINS"), says("BWCOMPAT_PC_IDLE_TEX_EVICT")));
     }
 
     /// A depth texture the title says shaders write takes no more than itself until they are to write it. Then its twins are there, once, and every
@@ -3178,7 +3178,7 @@ mod tests {
         assert_eq!(gpu.complaints(), Vec::<String>::new());
     }
 
-    /// `LARP_PC_LAZY_DEPTH_TWINS=0`: as it was before.
+    /// `BWCOMPAT_PC_LAZY_DEPTH_TWINS=0`: as it was before.
     #[test]
     fn without_the_first_switch_twins_come_with_their_texture() {
         let Some(gpu) = Gpu::get() else { return };

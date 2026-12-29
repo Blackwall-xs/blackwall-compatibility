@@ -1,4 +1,4 @@
-// Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+// Adapted from upstream v0.9.0, GPL-3.0-or-later
 use super::reservoir::{StorageError, Switch, feature};
 use windows::Win32::Graphics::Direct3D12::*;
 
@@ -41,7 +41,7 @@ const _: () = {
     assert!(CACHE_BYTES == 160 * 1024 * 1024);
 };
 
-static CACHE: Switch = Switch::new("LARP_PT_RADIANCE_CACHE");
+static CACHE: Switch = Switch::new("BWCOMPAT_PT_RADIANCE_CACHE");
 
 pub fn set_pt_radiance_cache_enabled(enabled: bool) {
     CACHE.set(enabled);

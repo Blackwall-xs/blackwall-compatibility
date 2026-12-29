@@ -6,7 +6,7 @@
 //!
 //! Where neither can be told (a file that cannot be read or that unpacks itself, a host that loads further plugins, a client of ViceHook's that loads only
 //! once ours are in) the answer is yes, as it was for every mod before. It is a heuristic: a mod that makes up an address as it runs is not seen.
-//! `LARP_MODS_KEEP_JOB_HOOKS=0` is for that one.
+//! `BWCOMPAT_MODS_KEEP_JOB_HOOKS=0` is for that one.
 
 use std::path::Path;
 
@@ -275,7 +275,7 @@ mod tests {
             std::fs::write(&path, dll(CODE, 0x200, text)).unwrap();
             before.clash(&path)
         };
-        let wide: Vec<u8> = "LARP_MODS_DISABLE".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let wide: Vec<u8> = "BWCOMPAT_MODS_DISABLE".encode_utf16().flat_map(u16::to_le_bytes).collect();
         let scanner = [&wide[..], b"\0FindFirstFileW\0LoadLibraryW\0"].concat();
         let (scans, renamed) = (clash("xinput1_4.dll", &scanner), clash("other.dll", &scanner));
         let (pad, controls) = (clash("XInput1_4.dll", b"XInputGetState"), clash("PC Controls.asi", b"GetRawInputData\0LoadLibraryW\0"));
@@ -310,7 +310,7 @@ mod tests {
         ];
         let mut hooked: Vec<&str> = Vec::new();
         for source in sources {
-            for call in ["larp_loader::detour(", "larp_loader::replace(", "larp_loader::call_site(", "larp_loader::call_stub(", "callhook::hook_entry("] {
+            for call in ["bwcompat_loader::detour(", "bwcompat_loader::replace(", "bwcompat_loader::call_site(", "bwcompat_loader::call_stub(", "callhook::hook_entry("] {
                 for (at, _) in source.match_indices(call) {
                     let place = source[at + call.len()..].trim_start().strip_prefix("base + ").unwrap();
                     hooked.push(&place[..place.find(',').unwrap()]);
@@ -336,7 +336,7 @@ mod tests {
             let digits = &digits[..digits.find(|c: char| !c.is_ascii_hexdigit()).unwrap()];
             assert!(watched(usize::from_str_radix(digits, 16).unwrap()), "{name} +{digits}");
         }
-        let fixes = larp_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
+        let fixes = bwcompat_game::hooks::hooks(crate::title::BUILD).unwrap().spin_fixes.unwrap();
         for function in [fixes.critical_lock, fixes.mpmc_pop] {
             assert!(watched(function.rva), "+{:x}", function.rva);
         }

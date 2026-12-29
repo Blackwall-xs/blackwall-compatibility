@@ -4,9 +4,9 @@
 //! has it begin anew every frame, three take the half grid from the qualities low, medium and high, and one leaves the picture itself out as a source.
 //!
 //! **Nothing calls [`arm`] yet.** The engine's own programs would smooth such a picture badly: it belongs to a renderer that has the raw programs and
-//! guides of `crates/larp-gpu/src/rrraw.rs`, holds the engine's upscaling off and its reflections at Ultra, and says before the engine runs that it does.
+//! guides of `crates/bwcompat-gpu/src/rrraw.rs`, holds the engine's upscaling off and its reflections at Ultra, and says before the engine runs that it does.
 //!
-//! From Blackwall Compatibility (`crates/larp-hle/src/rrtitle.rs`), after larp-more-better v0.8.1 (GPL-3.0-or-later). Its look at which upscaler the engine takes is not
+//! From Blackwall Compatibility (`crates/bwcompat-hle/src/rrtitle.rs`), after upstream v0.8.1 (GPL-3.0-or-later). Its look at which upscaler the engine takes is not
 //! here: the renderer answers that itself (`render::upscaler`).
 use std::sync::atomic::{AtomicBool, Ordering::*};
 
@@ -57,9 +57,9 @@ pub(crate) unsafe fn arm(base: usize) -> Result<(), String> {
     }
     for (n, site) in to_do.iter().enumerate() {
         // SAFETY: just compared; nothing of it runs.
-        if let Err(e) = unsafe { larp_loader::patch(base + site.rva, site.old, site.new) } {
+        if let Err(e) = unsafe { bwcompat_loader::patch(base + site.rva, site.old, site.new) } {
             // SAFETY: what was written a moment ago.
-            let back = to_do[..n].iter().filter(|s| unsafe { larp_loader::patch(base + s.rva, s.new, s.old) }.is_ok()).count();
+            let back = to_do[..n].iter().filter(|s| unsafe { bwcompat_loader::patch(base + s.rva, s.new, s.old) }.is_ok()).count();
             return Err(format!("raw reflections: +{:#x} ({}): {e}; {back} of {n} put back", site.rva, site.name));
         }
     }

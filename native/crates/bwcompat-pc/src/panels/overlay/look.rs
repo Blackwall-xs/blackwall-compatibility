@@ -6,16 +6,16 @@ use super::super::page::Colour;
 
 /// The parts of the whole panel that can be left out, by their variables and the menu's names; whether they are there if nothing is said.
 const PARTS: [(&str, &str, bool); 10] = [
-    ("LARP_PANEL_FPS", "stats_fps", true),
-    ("LARP_PANEL_GAME", "stats_game", true),
-    ("LARP_PANEL_PICTURE", "stats_picture", true),
-    ("LARP_PANEL_GPU", "stats_gpu", true),
-    ("LARP_PANEL_MEMORY", "stats_memory", true),
-    ("LARP_PANEL_CPU", "stats_cpu", true),
-    ("LARP_PANEL_SPECS", "stats_specs", true),
-    ("LARP_PANEL_GRAPHS", "stats_graphs", true),
-    ("LARP_PANEL_COST", "stats_cost", false),
-    ("LARP_PANEL_GPU_TEMP", "stats_gpu_temp", false),
+    ("BWCOMPAT_PANEL_FPS", "stats_fps", true),
+    ("BWCOMPAT_PANEL_GAME", "stats_game", true),
+    ("BWCOMPAT_PANEL_PICTURE", "stats_picture", true),
+    ("BWCOMPAT_PANEL_GPU", "stats_gpu", true),
+    ("BWCOMPAT_PANEL_MEMORY", "stats_memory", true),
+    ("BWCOMPAT_PANEL_CPU", "stats_cpu", true),
+    ("BWCOMPAT_PANEL_SPECS", "stats_specs", true),
+    ("BWCOMPAT_PANEL_GRAPHS", "stats_graphs", true),
+    ("BWCOMPAT_PANEL_COST", "stats_cost", false),
+    ("BWCOMPAT_PANEL_GPU_TEMP", "stats_gpu_temp", false),
 ];
 
 /// One of them, by its place in [`PARTS`].
@@ -35,12 +35,12 @@ pub(super) enum Part {
 
 /// The rest: variables and names.
 const OTHERS: [(&str, &str); 6] = [
-    ("LARP_PANEL_CORNER", "panel_corner"),
-    ("LARP_PANEL_OPACITY", "panel_opacity"),
-    ("LARP_PANEL_COLOR", "panel_color"),
-    ("LARP_PANEL_SMALL_DETAIL", "panel_small_detail"),
-    ("LARP_PANEL_SEE", "stats_see"),
-    ("LARP_UI_PCT", "ui_pct"),
+    ("BWCOMPAT_PANEL_CORNER", "panel_corner"),
+    ("BWCOMPAT_PANEL_OPACITY", "panel_opacity"),
+    ("BWCOMPAT_PANEL_COLOR", "panel_color"),
+    ("BWCOMPAT_PANEL_SMALL_DETAIL", "panel_small_detail"),
+    ("BWCOMPAT_PANEL_SEE", "stats_see"),
+    ("BWCOMPAT_UI_PCT", "ui_pct"),
 ];
 
 /// The colours of the small one's shade, at its corners (top left, top right, bottom left, bottom right); the first is the usual one.
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn options_come_from_the_start_and_from_the_menu() {
         assert_eq!(Look::of(|_| None), Look::default());
-        let says = [("LARP_PANEL_CORNER", "bottom-right"), ("LARP_PANEL_OPACITY", "75"), ("LARP_PANEL_GRAPHS", "0"), ("LARP_PANEL_COST", "1"), ("LARP_UI_PCT", "20")];
+        let says = [("BWCOMPAT_PANEL_CORNER", "bottom-right"), ("BWCOMPAT_PANEL_OPACITY", "75"), ("BWCOMPAT_PANEL_GRAPHS", "0"), ("BWCOMPAT_PANEL_COST", "1"), ("BWCOMPAT_UI_PCT", "20")];
         let mut look = Look::of(|name| says.iter().find(|s| s.0 == name).map(|s| s.1.to_owned()));
         assert_eq!((look.corner, look.opacity, look.percent), (Some([true, true]), 0.75, None));
         assert!(!look.has(Part::Graphs) && look.has(Part::Cost) && look.has(Part::Fps));

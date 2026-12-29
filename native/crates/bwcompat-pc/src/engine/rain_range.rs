@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::*};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 /// Where both numbers are in the engine's object.
 static AT: OnceLock<usize> = OnceLock::new();
@@ -43,7 +43,7 @@ pub(super) unsafe fn install(base: usize, hooks: &'static Hooks) -> Result<(), S
     unsafe {
         super::before(base, &r.prepare, copied as *const () as usize, &COPY, WHAT)?;
         for site in &r.reads {
-            larp_loader::call_site(base + site.rva, &site.bytes, of_the_copy as *const () as usize)
+            bwcompat_loader::call_site(base + site.rva, &site.bytes, of_the_copy as *const () as usize)
                 .map_err(|e| format!("the engine: {WHAT} at +{:#x}: {e}", site.rva))?;
         }
     }

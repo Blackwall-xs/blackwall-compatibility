@@ -1,4 +1,4 @@
-//! Who has the card's memory (`docs/PC_RENDER.md`, "Whose memory it is"): only with `LARP_PC_RENDER_MEMORY=1`, or `=<file>`.
+//! Who has the card's memory (`docs/PC_RENDER.md`, "Whose memory it is"): only with `BWCOMPAT_PC_RENDER_MEMORY=1`, or `=<file>`.
 //!
 //! Windows says how much of the card's memory this process has, and each part of ours how much it asked for. What lies between the two no sum of
 //! ours shows: the upscaler's library makes textures with the same device, and the driver keeps programs on the card. So all memory made with the
@@ -223,7 +223,7 @@ before! {
 
 /// Begins with it if that is asked for: the device was made just now.
 pub(super) fn start(device: &ID3D12Device) {
-    let Some(asked) = std::env::var("LARP_PC_RENDER_MEMORY").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && v != "0") else { return };
+    let Some(asked) = std::env::var("BWCOMPAT_PC_RENDER_MEMORY").ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty() && v != "0") else { return };
     if BOOKS.set(Mutex::default()).is_err() {
         return;
     }
@@ -266,7 +266,7 @@ fn watch() {
 
 /// The library a place lies in: the innermost one that is not Direct3D's.
 fn library(callers: &[usize]) -> String {
-    let named = callers.iter().map(|&at| larp_loader::locate(at)).map(|at| at.split('+').next().unwrap_or_default().to_ascii_lowercase());
+    let named = callers.iter().map(|&at| bwcompat_loader::locate(at)).map(|at| at.split('+').next().unwrap_or_default().to_ascii_lowercase());
     let mut named = named.filter(|name| !["d3d12.dll", "d3d12core.dll", "d3d12sdklayers.dll"].contains(&name.as_str()));
     named.next().unwrap_or_else(|| "nobody".into())
 }
@@ -292,7 +292,7 @@ pub(super) fn line() -> Option<String> {
         let mut text = String::new();
         for (callers, [card, beside], most) in &places {
             let _ = writeln!(text, "{} KiB in {} on the card, {} KiB in {} beside it, at most {} KiB", card.bytes >> 10, card.pieces, beside.bytes >> 10, beside.pieces, most >> 10);
-            callers.iter().for_each(|&at| _ = writeln!(text, "    {}", larp_loader::locate(at)));
+            callers.iter().for_each(|&at| _ = writeln!(text, "    {}", bwcompat_loader::locate(at)));
         }
         if let Err(why) = std::fs::write(file, text) {
             tracing::warn!("the card's memory: {}: {why}", file.display());

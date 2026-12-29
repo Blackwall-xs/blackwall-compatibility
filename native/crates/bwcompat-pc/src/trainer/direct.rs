@@ -584,7 +584,7 @@ mod tests {
     #[ignore = "needs the game's program (BWCOMPAT_TEST_PROGRAM)"]
     fn every_place_is_the_programs() {
         let file = std::fs::read(std::env::var("BWCOMPAT_TEST_PROGRAM").unwrap()).unwrap();
-        let info = larp_pe::ImageInfo::parse(&file).unwrap();
+        let info = bwcompat_pe::ImageInfo::parse(&file).unwrap();
         let mut image = vec![0u8; info.size_of_image as usize];
         image[..0x1000].copy_from_slice(&file[..0x1000]);
         for section in &info.sections {

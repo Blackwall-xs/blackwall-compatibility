@@ -2,7 +2,7 @@
 //! After the last distinct group, take the existing not-found branch.
 //! This bounds the lookup only. It cannot restore missing entries.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/hooks/watchdog_table.rs`).
+//! From Blackwall Compatibility (`apps/bwcompat/src/hooks/watchdog_table.rs`).
 
 struct Probe {
     rva: usize,
@@ -55,7 +55,7 @@ impl Probe {
 }
 
 pub(super) fn install(hash: &str, base: usize) {
-    if !std::env::var("LARP_TITLE_WATCHDOG").is_ok_and(|v| v.trim() == "table-probe") {
+    if !std::env::var("BWCOMPAT_TITLE_WATCHDOG").is_ok_and(|v| v.trim() == "table-probe") {
         return;
     }
     if !crate::title::BUILD.eq_ignore_ascii_case(hash) {
@@ -78,7 +78,7 @@ pub(super) fn install(hash: &str, base: usize) {
         // SAFETY: whole instructions with no interior targets. Only the
         // empty mask and scratch registers change before the existing JNE.
         if let Err(error) =
-            unsafe { larp_loader::call_stub(base + probe.rva, &probe.original, &probe.stub()) }
+            unsafe { bwcompat_loader::call_stub(base + probe.rva, &probe.original, &probe.stub()) }
         {
             tracing::warn!(rva = probe.rva, %error, "hook: table probe guard not installed at this site");
         } else {
@@ -216,7 +216,7 @@ mod tests {
             assert_eq!(miss, Some((false, if second { 4 } else { 5 })));
             assert_eq!(scan(&zero, hash), None);
             // SAFETY: no other thread uses the page, whose bytes match the site.
-            unsafe { larp_loader::call_stub(page as usize, &site.original, &site.stub()).unwrap() };
+            unsafe { bwcompat_loader::call_stub(page as usize, &site.original, &site.stub()).unwrap() };
             assert_eq!(scan(&valid, hash), miss);
             valid[1][4] = 42;
             assert_eq!(scan(&valid, hash), hit);

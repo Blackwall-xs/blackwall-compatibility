@@ -1,7 +1,7 @@
 //! Streams that were unpacked a short time ago, once more: turning the camera often asks for the same ones again (docs/PC_SYSTEM.md, "Files"). The
-//! rules are those of Blackwall Compatibility's `crates/larp-hle/src/modules/dstorage/inflate_cache.rs`, which has them from VODKA v0.7.7 (GPL-3.0-or-later):
+//! rules are those of Blackwall Compatibility's `crates/bwcompat-hle/src/modules/dstorage/inflate_cache.rs`, which has them from VODKA v0.7.7 (GPL-3.0-or-later):
 //! sixteen parts, each with its own lock; what was asked for a second time is let go one round later than what was not; and all of it goes when the PC
-//! has no memory for a read. `LARP_INFLATE_CACHE_MB`: how much there is of it (0: none; not said: by the PC's memory).
+//! has no memory for a read. `BWCOMPAT_INFLATE_CACHE_MB`: how much there is of it (0: none; not said: by the PC's memory).
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -122,7 +122,7 @@ fn gib() -> Option<u64> {
 impl Warm {
     /// As the player says, else by the PC's memory.
     pub(super) fn asked() -> Warm {
-        let said = std::env::var("LARP_INFLATE_CACHE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
+        let said = std::env::var("BWCOMPAT_INFLATE_CACHE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
         let mib = said.unwrap_or_else(|| mib(gib())).min(2048);
         let warm = Warm::new(mib << 20);
         tracing::info!(uninit = warm.uninit, reuse = warm.reuse, "files: {mib} MiB for streams unpacked a short time ago");
@@ -132,8 +132,8 @@ impl Warm {
     pub(super) fn new(bytes: usize) -> Warm {
         Warm {
             parts: Default::default(), most: bytes / PARTS, hits: AtomicU64::new(0), reused: AtomicU64::new(0),
-            reuse: super::reads::enabled("LARP_PC_INFLATE_REUSE"),
-            uninit: super::reads::enabled("LARP_PC_INFLATE_UNINIT"),
+            reuse: super::reads::enabled("BWCOMPAT_PC_INFLATE_REUSE"),
+            uninit: super::reads::enabled("BWCOMPAT_PC_INFLATE_UNINIT"),
         }
     }
 
@@ -161,7 +161,7 @@ impl Warm {
         lock(self.part(key)).kept.contains_key(key)
     }
 
-    /// With LARP_PC_INFLATE_UNINIT on, only reserve capacity. A recycled allocation
+    /// With BWCOMPAT_PC_INFLATE_UNINIT on, only reserve capacity. A recycled allocation
     /// is also empty, so zlib_uninit can initialize the same prefix in either case.
     pub(super) fn room(&self, key: &Key, bytes: usize) -> Option<Vec<u8>> {
         // No global free list or extra memory allowance. A damaged stream may evict one

@@ -1,6 +1,6 @@
 // 0a5ecfee6b79e13b, compute. Tiled light evaluation and shadow work allocation.
 // BINDS: c75631e35cc7a611
-// SWAP_ENV: LARP_PC_W12_0A5ECFEE6B79E13B
+// SWAP_ENV: BWCOMPAT_PC_W12_0A5ECFEE6B79E13B
 // Scalar v numbers track form-0 rounding points and branch merges.
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Gis -Fo 0a5ecfee6b79e13b.compute.dxil shaders/native/0a5ecfee6b79e13b.compute.hlsl
 cbuffer Roots : register(b0) { uint4 roots[2]; }

@@ -4,7 +4,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-use larp_pe::ImageInfo;
+use bwcompat_pe::ImageInfo;
 
 use super::imports;
 

@@ -330,7 +330,7 @@ fn a_window_gets_its_own_queue_and_loses_it() {
 fn failed_prewarm_keeps_the_chain_and_draws_every_panel_on_creation_and_resize() {
     use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
 
-    if !super::super::dlss_inputs::says("LARP_PC_PANEL_PREWARM") {
+    if !super::super::dlss_inputs::says("BWCOMPAT_PC_PANEL_PREWARM") {
         return;
     }
     let Some(gpu) = Gpu::get() else { return };
@@ -1036,7 +1036,7 @@ fn an_interface_for_an_ordinary_screen_is_brought_to_a_bright_one() {
 
 /// The driver's own library makes pictures between ours and the window shows them all, in turn. Only with `BWCOMPAT_DLSSG=1` (the library stays for the
 /// whole process), on a card that has it; `BWCOMPAT_DLSSG=neural`: of what neural rendering makes of ours; `BWCOMPAT_DLSSG=fsr`: AMD's library makes
-/// them (`LARP_FSR_PATH`: where it is). The last ten come while somebody else's present takes long.
+/// them (`BWCOMPAT_FSR_PATH`: where it is). The last ten come while somebody else's present takes long.
 #[test]
 fn dlss_makes_pictures_between_those_of_a_window() {
     use super::super::{dlss, generate, neural, nvidia_files};
@@ -1120,7 +1120,7 @@ fn dlss_makes_pictures_between_those_of_a_window() {
     assert!(said.is_empty(), "{}", said.join(" | "));
 }
 
-/// Intel's own swap chain stands in for a window's, makes pictures between ours, and goes again. Only with `BWCOMPAT_XEFG=1`, and `LARP_XESS_PATH` for
+/// Intel's own swap chain stands in for a window's, makes pictures between ours, and goes again. Only with `BWCOMPAT_XEFG=1`, and `BWCOMPAT_XESS_PATH` for
 /// the folder with `libxess_fg.dll` and `libxell.dll`.
 #[test]
 fn xess_makes_pictures_between_those_of_a_window() {
@@ -1283,8 +1283,8 @@ fn on_display(window: usize, [width, height]: [u32; 2], rows: [usize; 2]) -> [Ve
 
 /// NVIDIA's Streamline makes the window's buffers and shows pictures of its own between ours, with everything where it belongs: also with black beside the
 /// picture, with Frame Warp, in ten bits a colour, and after AMD's and Intel's had their turn. Only with `BWCOMPAT_STREAMLINE=1`, alone in its process (it
-/// stays), and `LARP_STREAMLINE_DIR` for the folder of its files; the others come if `LARP_FSR_PATH` and `LARP_XESS_PATH` say where theirs are.
-/// `BWCOMPAT_STREAMLINE_EACH`: so many to a frame, with `LARP_MFG_UNLOCKER` more than the card has by itself.
+/// stays), and `BWCOMPAT_STREAMLINE_DIR` for the folder of its files; the others come if `BWCOMPAT_FSR_PATH` and `BWCOMPAT_XESS_PATH` say where theirs are.
+/// `BWCOMPAT_STREAMLINE_EACH`: so many to a frame, with `BWCOMPAT_MFG_UNLOCKER` more than the card has by itself.
 #[test]
 fn streamline_makes_pictures_between_those_of_a_window() {
     use super::super::fsrfg::tests::{fill, half};
@@ -1307,7 +1307,7 @@ fn streamline_makes_pictures_between_those_of_a_window() {
     const EVERY: std::time::Duration = std::time::Duration::from_millis(40);
     /// The round without a long frame of its own.
     const CAPPED: &str = "30 FPS with a menu in between";
-    larp_core::logging::init();
+    bwcompat_core::logging::init();
     unlock::before_the_device();
     let gpu = Gpu::get().unwrap();
     streamline::init(&gpu.device);
@@ -1527,20 +1527,20 @@ fn streamline_makes_pictures_between_those_of_a_window() {
     right(shows(Round { what: "on again", ..one.clone() }), if streamline::takes_window(false) { asked_anew } else { new }, 2);
     assert_eq!(count(), is(true));
     let named = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    if named("LARP_FSR_PATH") {
+    if named("BWCOMPAT_FSR_PATH") {
         fsr::install(&gpu.device);
         generate::ask_generator(Some(2));
         assert_eq!(generate::asked(), (each, Generator::Fsr));
         let amds = shows(Round { what: "by AMD's library", ..one.clone() });
         assert!(amds.ours > 20 && amds.between > 3 && amds.told.is_none_or(|[on, ..]| on == 0), "{amds:?}");
     }
-    if named("LARP_XESS_PATH") {
+    if named("BWCOMPAT_XESS_PATH") {
         generate::ask_generator(Some(3));
         let intels = shows(Round { what: "by Intel's library", ..one.clone() });
         assert!(intels.told.is_none() && intels.intels.is_some_and(|made| made > 20) && xefg::why_not().is_none(), "{intels:?}");
     }
     // (Another library's inputs are not this one's: the first has none.)
-    let changed = named("LARP_XESS_PATH") || named("LARP_FSR_PATH");
+    let changed = named("BWCOMPAT_XESS_PATH") || named("BWCOMPAT_FSR_PATH");
     generate::ask_generator(Some(1));
     let last = shows(Round { what: "after the others", ..one.clone() });
     let alone = last.told.map_or(0, |[_, _, alone, _, stalls, _]| alone.saturating_sub(3 * stalls));
@@ -1692,7 +1692,7 @@ fn a_present_without_panels_uploads_nothing_and_makes_nothing() {
                 assert_eq!(s.pass.slots.next, usize::from(visible && s.pass.pane_signature.is_some()));
             }
             taken.push(heap);
-            if super::super::dlss_inputs::says("LARP_PC_PANEL_PREWARM") {
+            if super::super::dlss_inputs::says("BWCOMPAT_PC_PANEL_PREWARM") {
                 assert_eq!(PRESENT_CREATIONS.get(), creations, "a pipeline or an upload on the presenting thread");
             }
             assert!(s.whys.is_empty(), "{:?}", s.whys);

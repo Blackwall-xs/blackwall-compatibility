@@ -49,13 +49,13 @@ pub(crate) fn focused() -> bool {
     FOCUSED.load(Relaxed)
 }
 
-/// The pads stay the game's while another window is in front (`LARP_PAD_BACKGROUND=1`, off by default; as
+/// The pads stay the game's while another window is in front (`BWCOMPAT_PAD_BACKGROUND=1`, off by default; as
 /// GIN TONIC AMERICA / VODKA play): the keyboard and the mouse still count only in the game's window.
 pub(crate) fn background_pads() -> bool {
     match BACKGROUND.load(Relaxed) {
         2 => {
-            let on = parse_background(std::env::var("LARP_PAD_BACKGROUND").ok().as_deref());
-            tracing::info!(on, "pads: {} (LARP_PAD_BACKGROUND)", if on { "the game keeps them while another window is in front" } else { "only while the game's window is in front" });
+            let on = parse_background(std::env::var("BWCOMPAT_PAD_BACKGROUND").ok().as_deref());
+            tracing::info!(on, "pads: {} (BWCOMPAT_PAD_BACKGROUND)", if on { "the game keeps them while another window is in front" } else { "only while the game's window is in front" });
             BACKGROUND.store(u8::from(on), Relaxed);
             on
         }
@@ -883,7 +883,7 @@ mod tests {
     #[test]
     #[ignore = "measures this computer"]
     fn a_whole_frame() {
-        if !crate::alone(concat!(module_path!(), "::a_whole_frame"), &[("LARP_DUALSENSE", &"0"), ("LARP_MNK", &"0")]) {
+        if !crate::alone(concat!(module_path!(), "::a_whole_frame"), &[("BWCOMPAT_DUALSENSE", &"0"), ("BWCOMPAT_MNK", &"0")]) {
             return;
         }
         begin(None);

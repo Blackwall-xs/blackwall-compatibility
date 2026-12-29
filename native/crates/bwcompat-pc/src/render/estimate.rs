@@ -10,7 +10,7 @@
 use std::sync::OnceLock;
 use std::sync::atomic::AtomicU32;
 
-use larp_game::settings::Light;
+use bwcompat_game::settings::Light;
 
 use super::*;
 use crate::render::desc::Pipeline;
@@ -398,7 +398,7 @@ impl Recorder {
         static CHECK: OnceLock<bool> = OnceLock::new();
         // SAFETY: as for seen, the caller holds the bound records.
         unsafe {
-            if *CHECK.get_or_init(|| crate::render::dlss_inputs::says("LARP_PC_ESTIMATE_CHECK_VIEW")) {
+            if *CHECK.get_or_init(|| crate::render::dlss_inputs::says("BWCOMPAT_PC_ESTIMATE_CHECK_VIEW")) {
                 self.seen_read(n, roots, place, fits)
             } else {
                 self.seen(n, roots, place).filter(fits)

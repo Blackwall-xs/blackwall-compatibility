@@ -4,7 +4,7 @@
 //! a slice follow each other from the coarsest to the finest; the coarsest share one tile. So the levels from one on are the beginning of the
 //! whole texture's bytes, and that is what a read brings: a beginning, or a stretch of it with levels the texture did not have so far.
 
-use larp_formats::texture::{Dimension, Layout, Swizzle, Texture, TextureDesc};
+use bwcompat_formats::texture::{Dimension, Layout, Swizzle, Texture, TextureDesc};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
 

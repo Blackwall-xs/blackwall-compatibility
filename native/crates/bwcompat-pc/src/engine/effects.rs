@@ -5,8 +5,8 @@
 //! the next frame on. (The corners that go dark when the player aims or moves fast are another matter: `small.rs`.)
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::*};
 
-use larp_game::hooks::Function;
-use larp_game::settings::ScreenEffect;
+use bwcompat_game::hooks::Function;
+use bwcompat_game::settings::ScreenEffect;
 
 const CORNERS: usize = 0;
 const EDGES: usize = 1;
@@ -206,7 +206,7 @@ pub(super) unsafe fn install(base: usize) -> Result<(), String> {
                 return Err(format!("the engine: what changes the picture at +{rva:#x} is another"));
             }
         }
-        larp_loader::call_site(base + flares::CALLED, &flares::CALL, flares as *const () as usize).map_err(|e| format!("the engine: the lens' flares: {e}"))
+        bwcompat_loader::call_site(base + flares::CALLED, &flares::CALL, flares as *const () as usize).map_err(|e| format!("the engine: the lens' flares: {e}"))
     }
 }
 

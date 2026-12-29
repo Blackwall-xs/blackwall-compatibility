@@ -26,11 +26,11 @@ fn bytes(width: u32, height: u32, apart: bool, plane: (u32, u32)) -> Option<u32>
 static FITS: OnceLock<(u32, u32)> = OnceLock::new();
 
 /// Whether the interface has a plane of its own at an output of 3840x2160 too, for which the engine by itself draws it into the picture: generated
-/// pictures and Frame Warp would move it with the scene. `LARP_UI_PLANE_4K=0`: it has none. (Blackwall Compatibility's switch, which is off by itself there: that
+/// pictures and Frame Warp would move it with the scene. `BWCOMPAT_UI_PLANE_4K=0`: it has none. (Blackwall Compatibility's switch, which is off by itself there: that
 /// renderer copies the picture before the interface comes into it instead.)
 pub(crate) fn apart() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_UI_PLANE_4K").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_UI_PLANE_4K").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
 }
 
 /// Whether there is room for that plane: the engine stops at a block that is not of the size its back buffers need.
@@ -77,8 +77,8 @@ mod tests {
         assert_eq!([(3440, 1440), (5120, 1440)].map(|(w, h)| bytes(w, h)), [Some(106 << 20), Some(124 << 20)]);
         // 3840x2160 with the interface's beside it: four of that size.
         assert_eq!(super::bytes(3840, 2160, true, super::INTERFACE), Some(0x0800_0000));
-        // An interface of the output's shape: as large as in LarpSandwich Native, where it runs.
-        let wide = |w, h| super::bytes(w, h, true, larp_game::settings::ui_plane(w, h));
+        // An interface of the output's shape: as large as in upstream Native, where it runs.
+        let wide = |w, h| super::bytes(w, h, true, bwcompat_game::settings::ui_plane(w, h));
         assert_eq!([(2560, 1600), (1920, 1200), (3840, 2400)].map(|(w, h)| wide(w, h)), [Some(0x0680_0000), Some(0x05A0_0000), Some(0x0920_0000)]);
         assert_eq!(super::bytes(2560, 1440, true, super::INTERFACE), bytes(2560, 1440));
         assert_eq!((bytes(0, 1440), bytes(2560, 0)), (None, None));

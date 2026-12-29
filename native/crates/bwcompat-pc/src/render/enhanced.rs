@@ -67,7 +67,7 @@ fn allowed(present: bool, disabled: bool, swap: bool) -> bool {
 
 impl Pack {
     pub(in crate::render) fn with_enhanced_gore(mut self, path: &Path) -> Self {
-        let disabled = larp_modman::env_off()
+        let disabled = bwcompat_modman::env_off()
             || std::env::var("KEROSENE_GORE_SKIN").is_ok_and(|v| v.starts_with('0'));
         if !allowed(loaded(), disabled, self.others.is_some()) {
             tracing::info!(

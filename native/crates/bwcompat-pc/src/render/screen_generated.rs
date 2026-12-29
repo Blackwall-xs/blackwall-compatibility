@@ -4,7 +4,7 @@
 //! a frame's pictures is shown) and laid over each. The first is shown at once or a little later, the others and the engine's own, in that order, by a
 //! thread of ours ([`generate::Pace`]). Now and then a present takes 20 to 40 ms, somewhere in the driver. So that thread lets go of the window's lock
 //! before it presents and has only the window's turn ([`State::turn`]): what the engine shows meanwhile is made, and waits only where the window's
-//! buffers are needed again. `LARP_PRESENT_UNLOCKED=0`: it keeps the lock.
+//! buffers are needed again. `BWCOMPAT_PRESENT_UNLOCKED=0`: it keeps the lock.
 //! A frame that has nothing to be made of (a menu, a film, a load), or nothing before it, is shown as if there were none of this.
 //!
 //! DLSS's come from NVIDIA's Streamline instead where the window's buffers are its own ([`super::through`]): nothing of this is at work then. AMD's are made
@@ -14,7 +14,7 @@
 //! engine's next frame would wait for them. So that queue only copies what they need (the picture, the interface, depth and movements) and goes on, and
 //! they are made on a queue for computing, while the card draws. They get the same and do the same in the same order: the pictures are the same. Two
 //! sets of [`Pictures`] take turns, so that the window still has the last while the next is made. No frame is begun before the last but one is through
-//! with it: the copies of a frame wait until what the last was made of has been read. `LARP_PC_RENDER_BESIDE=0`: on the engine's queue, as in Blackwall Compatibility.
+//! with it: the copies of a frame wait until what the last was made of has been read. `BWCOMPAT_PC_RENDER_BESIDE=0`: on the engine's queue, as in Blackwall Compatibility.
 use std::sync::{Condvar, Weak};
 use std::time::Duration;
 
@@ -33,19 +33,19 @@ const AWAKE: Duration = Duration::from_micros(1200);
 /// Whether neural rendering and DLSS's pictures are made beside the engine's next frame.
 pub(super) fn beside() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_PC_RENDER_BESIDE").is_ok_and(|v| v.trim() == "0"))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_PC_RENDER_BESIDE").is_ok_and(|v| v.trim() == "0"))
 }
 
 /// Whether the thread that shows pictures presents without the window's lock.
 fn unlocked() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_PRESENT_UNLOCKED").is_ok_and(|v| v.trim() == "0"))
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_PRESENT_UNLOCKED").is_ok_and(|v| v.trim() == "0"))
 }
 
 /// A queue for that.
 fn beside_queue(device: &ID3D12Device) -> Option<ID3D12CommandQueue> {
     // (Before the engine's: what the player sees next waits for it.)
-    let first = !std::env::var("LARP_PC_RENDER_BESIDE").is_ok_and(|v| v.trim() == "normal");
+    let first = !std::env::var("BWCOMPAT_PC_RENDER_BESIDE").is_ok_and(|v| v.trim() == "normal");
     let priority = if first { D3D12_COMMAND_QUEUE_PRIORITY_HIGH } else { D3D12_COMMAND_QUEUE_PRIORITY_NORMAL };
     let desc = D3D12_COMMAND_QUEUE_DESC { Type: D3D12_COMMAND_LIST_TYPE_COMPUTE, Priority: priority.0, ..Default::default() };
     // SAFETY: a plain creation.

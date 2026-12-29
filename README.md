@@ -37,7 +37,7 @@ GPL-3.0-or-later. See `LICENSE`.
 ## Build
 
 ```powershell
-cargo build --release -p larp --bin bwcompat
+cargo build --release -p bwcompat --bin bwcompat
 ```
 
 The executable is written to `target\release\bwcompat.exe`.
@@ -61,16 +61,16 @@ or in a `shader-replace` folder. For Linux, see `linux/README.md`.
 
 | Path | Contents |
 |---|---|
-| `apps/larp` | Command-line runtime (`bwcompat.exe`) |
+| `apps/bwcompat` | Command-line runtime (`bwcompat.exe`) |
 | `crates/` | Engine crates: loader, GPU translation, shader toolchain, HLE, mod manager, ultrawide, pack format |
 | `native/` | Native path: game program builder, renderer, input, sound, overlay, in-game menus and locale files |
 | `shaders/` | Prepared shader replacements and native shader builds |
 | `third-party/` | Third-party sources and licence texts |
 | `linux/` | Linux launch, setup and build scripts |
 
-The internal crate names and environment variables keep the historical `larp`
-prefix (for example `larp-*` crates and `LARP_*` settings). The public program
-name and its own variables use `bwcompat` / `BWCOMPAT_`.
+Internal crate names and environment variables use the `bwcompat` prefix
+(for example `bwcompat-*` crates and `BWCOMPAT_*` settings). The command-line
+program is `bwcompat.exe`.
 
 ## Configuration
 
@@ -78,8 +78,8 @@ Settings can come from the in-game overlay or the environment. Examples:
 
 - `BWCOMPAT_BUILD_ID`: build identifier embedded in the binary.
 - `BWCOMPAT_RUNNER`: `proton` or `wine` for the Linux scripts.
-- `LARP_SHADER_REPLACE`, `LARP_FRAME_RATE`, `LARP_FSR_PATH`,
-  `LARP_DLSS_PATH`: runtime options used by the engine.
+- `BWCOMPAT_SHADER_REPLACE`, `BWCOMPAT_FRAME_RATE`, `BWCOMPAT_FSR_PATH`,
+  `BWCOMPAT_DLSS_PATH`: runtime options used by the engine.
 
 Run `bwcompat.exe --help` for command-line options.
 

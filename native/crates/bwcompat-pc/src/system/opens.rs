@@ -2,9 +2,9 @@
 //!
 //! It opens those it only reads past the cache, as is best on the console's drive. Here a second start, or a second load of the same things, then reads
 //! them from the drive again. So such a file is opened without that wish, and Windows is told that it is read from front to back unless the engine says
-//! otherwise. (`LARP_FILES_BUFFERED=0`: as the engine asks. What comes by DirectStorage has its own files: `files.rs`.)
+//! otherwise. (`BWCOMPAT_FILES_BUFFERED=0`: as the engine asks. What comes by DirectStorage has its own files: `files.rs`.)
 //!
-//! From Blackwall Compatibility's `crates/larp-hle/src/modules/files/opens.rs` (GPL-3.0-or-later), there after larp-more-better v0.6.3.
+//! From Blackwall Compatibility's `crates/bwcompat-hle/src/modules/files/opens.rs` (GPL-3.0-or-later), there after upstream v0.6.3.
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use windows_sys::Win32::Foundation::{GENERIC_ALL, GENERIC_READ, GENERIC_WRITE, HANDLE};
@@ -43,7 +43,7 @@ unsafe extern "system" fn rename(from: *const u16, to: *const u16, flags: u32) -
 
 pub(super) fn imports() -> Vec<Ours> {
     const FILE: &str = "api-ms-win-core-file-l1-1-0.dll";
-    let off = std::env::var("LARP_FILES_BUFFERED").is_ok_and(|v| v == "0" || v.eq_ignore_ascii_case("off"));
+    let off = std::env::var("BWCOMPAT_FILES_BUFFERED").is_ok_and(|v| v == "0" || v.eq_ignore_ascii_case("off"));
     let create = if off { open::<false> as *const () } else { open::<true> as *const () };
     vec![
         (FILE, "CreateFileW", create as usize),
@@ -83,7 +83,7 @@ unsafe extern "system" fn open<const BUFFERED: bool>(
     static SAID: AtomicBool = AtomicBool::new(false);
     let given = if BUFFERED { cached(access, how) } else { how };
     if how & !given & FILE_FLAG_NO_BUFFERING != 0 && !SAID.swap(true, Relaxed) {
-        tracing::info!("files: the engine reads files past Windows' cache; they go through it here (LARP_FILES_BUFFERED=0: they do not)");
+        tracing::info!("files: the engine reads files past Windows' cache; they go through it here (BWCOMPAT_FILES_BUFFERED=0: they do not)");
     }
     // SAFETY: as the engine asked, but for that.
     unsafe { with_path(name, |name| CreateFileW(name, access, share, security, make, given, like)) }

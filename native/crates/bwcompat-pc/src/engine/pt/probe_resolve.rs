@@ -1,6 +1,6 @@
 //! Keep both halves of each probe history alive. Only a successful full
 //! replacement can retire the three consecutive stock probe dispatches.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 use super::{ProbeFrame, PtWorkMode, call, frontdoor::*, global, runtime, sites::*};
 use std::cell::Cell;

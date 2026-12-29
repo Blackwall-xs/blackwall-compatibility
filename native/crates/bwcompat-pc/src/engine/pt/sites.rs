@@ -1,5 +1,5 @@
 //! Retail 1.0.2.1. Verify mutable globals through instructions that address them.
-//! Adapted from larp-more-better v0.9.0, GPL-3.0-or-later
+//! Adapted from upstream v0.9.0, GPL-3.0-or-later
 
 pub(super) const RING_INDEX: usize = 0x4e6cf90;
 pub(super) const SELECTOR_GETTER: usize = 0x5154180;

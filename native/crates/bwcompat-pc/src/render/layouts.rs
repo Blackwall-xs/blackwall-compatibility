@@ -144,16 +144,16 @@ impl Range {
     }
 }
 
-/// `LARP_PC_LAYOUTS_CPU_OPT=0`: layouts are always kept on the heap, and [`Tracker::written`] always looks at every texture.
+/// `BWCOMPAT_PC_LAYOUTS_CPU_OPT=0`: layouts are always kept on the heap, and [`Tracker::written`] always looks at every texture.
 fn cpu_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_LAYOUTS_CPU_OPT"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_LAYOUTS_CPU_OPT"))
 }
 
-/// `LARP_PC_LAYOUTS_OPT2=0`: what changes a texture several times before a command is given to the card step by step ([`Tracker::settle`]).
+/// `BWCOMPAT_PC_LAYOUTS_OPT2=0`: what changes a texture several times before a command is given to the card step by step ([`Tracker::settle`]).
 fn opt2() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_LAYOUTS_OPT2"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_LAYOUTS_OPT2"))
 }
 
 /// The most subresources whose layouts are kept without an allocation: as many as fit where the pointer to more would be. That is a whole chain
@@ -282,10 +282,10 @@ pub(crate) enum Writes {
     All,
 }
 
-/// `LARP_PC_RENDER_HAND_ALL=1`: every copy is made that the title's barriers alone would ask for.
+/// `BWCOMPAT_PC_RENDER_HAND_ALL=1`: every copy is made that the title's barriers alone would ask for.
 pub(crate) fn knows() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| !std::env::var("LARP_PC_RENDER_HAND_ALL").is_ok_and(|v| v.trim() == "1")) && !super::sides::before("depth")
+    *ON.get_or_init(|| !std::env::var("BWCOMPAT_PC_RENDER_HAND_ALL").is_ok_and(|v| v.trim() == "1")) && !super::sides::before("depth")
 }
 
 /// The title's programs that are known to do less to a depth texture than its barriers leave open: the entries of their table 1 that show one, and how
@@ -303,7 +303,7 @@ pub(crate) fn known(program: u64) -> Option<(&'static [u32], u32)> {
 /// The texture barriers to come. Those of one batch go into one call, in no order; what changes a part a second time waits for the next.
 #[derive(Clone, Default)]
 struct Pending {
-    /// LARP_PC_BARRIER_OPT=0 keeps the original scan, range packing and UAV deferral.
+    /// BWCOMPAT_PC_BARRIER_OPT=0 keeps the original scan, range packing and UAV deferral.
     optimize: bool,
     /// Conservative membership filter for the borrowed resource pointers in changes.
     /// Removals can leave bits set. Only a miss lets us skip the overlap scan.
@@ -701,14 +701,14 @@ pub(crate) struct Tracker {
 impl Tracker {
     /// Compute lists return UAVs to COMMON before bring_rows, even when the engine splits a list.
     pub(crate) fn recording(compute_queue: bool) -> Self {
-        let elide = super::dlss_inputs::says("LARP_PC_LAYOUT_ELIDE");
+        let elide = super::dlss_inputs::says("BWCOMPAT_PC_LAYOUT_ELIDE");
         Self {
-            lighting: super::dlss_inputs::says("LARP_PC_LIGHTING_OPT"),
-            pending: Pending { optimize: super::dlss_inputs::says("LARP_PC_BARRIER_OPT"), ..Pending::default() },
+            lighting: super::dlss_inputs::says("BWCOMPAT_PC_LIGHTING_OPT"),
+            pending: Pending { optimize: super::dlss_inputs::says("BWCOMPAT_PC_BARRIER_OPT"), ..Pending::default() },
             elide,
             dense: opt2(),
             scope_home: !compute_queue && super::waits::home_scope() && super::waits::exact(),
-            defer_uavs: elide && !compute_queue && super::dlss_inputs::says("LARP_PC_RENDER_DEFER_UAVS"),
+            defer_uavs: elide && !compute_queue && super::dlss_inputs::says("BWCOMPAT_PC_RENDER_DEFER_UAVS"),
             ..Self::default()
         }
     }
@@ -1887,8 +1887,8 @@ mod tests {
         let compute = Tracker::recording(true);
         assert!(!compute.scope_home && !compute.defer_uavs);
         let direct = Tracker::recording(false);
-        assert_eq!(direct.elide, super::super::dlss_inputs::says("LARP_PC_LAYOUT_ELIDE"));
-        assert_eq!(direct.defer_uavs, direct.elide && super::super::dlss_inputs::says("LARP_PC_RENDER_DEFER_UAVS"));
+        assert_eq!(direct.elide, super::super::dlss_inputs::says("BWCOMPAT_PC_LAYOUT_ELIDE"));
+        assert_eq!(direct.defer_uavs, direct.elide && super::super::dlss_inputs::says("BWCOMPAT_PC_RENDER_DEFER_UAVS"));
         let textures = Textures::new(&gpu.device).unwrap();
         let [src, dst, uav] = [(); 3].map(|_| texture(&textures, 1, 1, 28, UNORDERED));
         let bytes = crate::render::testgpu::committed(&gpu.device, D3D12_HEAP_TYPE_DEFAULT, 64 * 256, D3D12_RESOURCE_FLAG_NONE);

@@ -147,7 +147,7 @@ fn without_the_thread_old_buffers_go_at_the_frames_end_with_their_books_unlocked
 #[test]
 fn the_variable_says_where_old_buffers_go() {
     let Some((_gpu, r)) = rays() else { return };
-    assert_eq!(drop_thread(&r).is_some(), crate::render::dlss_inputs::says("LARP_PC_RAYS_ASYNC_DROP"));
+    assert_eq!(drop_thread(&r).is_some(), crate::render::dlss_inputs::says("BWCOMPAT_PC_RAYS_ASYNC_DROP"));
 }
 
 /// What was handed to the thread and what still waits for its frame are both gone when the books are.

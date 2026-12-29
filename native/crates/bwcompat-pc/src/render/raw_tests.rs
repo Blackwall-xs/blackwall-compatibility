@@ -350,7 +350,7 @@ fn how_rough_a_surface_may_be_for_raw_rays() {
     }
     for wrong in ["0", "-1", "rough", "NaN"] {
         let (rough, why) = rough_from(Some(wrong));
-        assert!(rough == ROUGH && why.is_some_and(|why| why.contains("LARP_RR_RAW_ROUGH")), "{wrong}");
+        assert!(rough == ROUGH && why.is_some_and(|why| why.contains("BWCOMPAT_RR_RAW_ROUGH")), "{wrong}");
     }
     // (What it is for lies below it.)
     assert!(ROUGH > 0.0 && ROUGH < 1.0);
@@ -364,7 +364,7 @@ fn how_many_alike_a_pixel_needs_for_raw_rays() {
     assert_eq!(alike_from(Some("OFF")), (0, None));
     for wrong in ["82", "-1", "many"] {
         let (alike, why) = alike_from(Some(wrong));
-        assert!(alike == ALIKE && why.is_some_and(|why| why.contains("LARP_RR_RAW_ALIKE")), "{wrong}");
+        assert!(alike == ALIKE && why.is_some_and(|why| why.contains("BWCOMPAT_RR_RAW_ALIKE")), "{wrong}");
     }
     // (The edge of a wall keeps its raw rays.)
     assert!(ALIKE > 0 && ALIKE < 45);

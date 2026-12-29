@@ -90,7 +90,7 @@ fn blocks_of(at: u64, bytes: u64) -> std::ops::Range<usize> {
 
 fn atomic_heaps() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_RT_ATOMIC_HEAPS"))
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_RT_ATOMIC_HEAPS"))
 }
 
 /// Start returning empty heaps before the card's emergency trim (768 MiB).
@@ -101,7 +101,7 @@ fn tight(memory: Option<[u64; 2]>) -> bool {
 
 pub(super) fn pressure_trim() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::dlss_inputs::says("LARP_PC_FIELD_PRESSURE_TRIM")) && tight(card::memory_used())
+    *ON.get_or_init(|| super::dlss_inputs::says("BWCOMPAT_PC_FIELD_PRESSURE_TRIM")) && tight(card::memory_used())
 }
 
 /// A failed request owns no pieces, so none can register an empty block when

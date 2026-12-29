@@ -1,5 +1,5 @@
 [package]
-name = "bwcompat-game"
+name = "bwcompat-native-app"
 description = "The library the game's own PC program begins in, and the tool that makes that program (docs/PC_SYSTEM.md)."
 version = "0.1.0"
 edition.workspace = true
@@ -15,14 +15,14 @@ test = false
 doctest = false
 
 # (Both targets are the crate `bwcompat_native` to the compiler, which names its passing files after that alone: built at once, one links the other's.
-# So `cargo build --release -p bwcompat-game --lib`, and then the same with `--bin bwcompat-native`.)
+# So `cargo build --release -p bwcompat-native-app --lib`, and then the same with `--bin bwcompat-native`.)
 [[bin]]
 name = "bwcompat-native"
 path = "src/main.rs"
 
 [dependencies]
 blake3.workspace = true
-larp-core.workspace = true
+bwcompat-core.workspace = true
 bwcompat-pc.workspace = true
 mimalloc.workspace = true
 

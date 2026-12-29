@@ -6,7 +6,7 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::*};
 use std::sync::{Mutex, PoisonError};
 
-use larp_game::hooks::Hooks;
+use bwcompat_game::hooks::Hooks;
 
 type Bind = extern "system" fn(u64, u64) -> u64;
 

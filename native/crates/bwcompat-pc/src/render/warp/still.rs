@@ -25,10 +25,10 @@ impl Still {
     }
 }
 
-/// `LARP_FRAME_WARP_STILL_SKIP=0`: every picture's field is written.
+/// `BWCOMPAT_FRAME_WARP_STILL_SKIP=0`: every picture's field is written.
 fn skips() -> bool {
     static SKIPS: OnceLock<bool> = OnceLock::new();
-    *SKIPS.get_or_init(|| super::yes(std::env::var("LARP_FRAME_WARP_STILL_SKIP").ok().as_deref(), true))
+    *SKIPS.get_or_init(|| super::yes(std::env::var("BWCOMPAT_FRAME_WARP_STILL_SKIP").ok().as_deref(), true))
 }
 
 #[cfg(test)]

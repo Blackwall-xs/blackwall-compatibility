@@ -3,7 +3,7 @@
 //! object's +0x10) are the PS5 handler's; the encodings are the pad's own.
 //! Ported from lobomfz/VIctory-xmem#273 (`pad_effects.rs`, `dualsense.rs`).
 
-/// PS5-style adaptive trigger effect intensity (`LARP_DS_TRIGGER_STRENGTH`): scales resistance and vibration amplitude while keeping
+/// PS5-style adaptive trigger effect intensity (`BWCOMPAT_DS_TRIGGER_STRENGTH`): scales resistance and vibration amplitude while keeping
 /// active zones non-zero on `Weak`/`Medium` and cleanly releasing on `Off`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Intensity {
@@ -88,7 +88,7 @@ pub(super) fn scale_encoded(mut effect: [u8; 11], intensity: Intensity) -> [u8; 
 
 /// Stronger than the PS5 (GIN TONIC AMERICA / VODKA 0.9.2's Trigger Strength
 /// 11 to 20, `gameinput/ps5_trigger.rs`, GPL-3.0-or-later), on top of
-/// `Strong`: `LARP_DS_TRIGGER_BOOST` is `0`-`10` steps past the title's
+/// `Strong`: `BWCOMPAT_DS_TRIGGER_BOOST` is `0`-`10` steps past the title's
 /// effect (`10`, `max` or `full`: the controller's full strength), or VODKA's
 /// own level `11`-`20`. Unset or anything else: as the title has them.
 pub(super) fn parse_boost(raw: Option<&str>) -> u8 {
@@ -105,16 +105,16 @@ pub(super) fn parse_boost(raw: Option<&str>) -> u8 {
     }
 }
 
-/// The steps now; `u8::MAX` until first read from `LARP_DS_TRIGGER_BOOST`.
+/// The steps now; `u8::MAX` until first read from `BWCOMPAT_DS_TRIGGER_BOOST`.
 static STEP: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
 
 fn boost_step() -> u8 {
     use std::sync::atomic::Ordering::Relaxed;
     match STEP.load(Relaxed) {
         u8::MAX => {
-            let step = parse_boost(std::env::var("LARP_DS_TRIGGER_BOOST").ok().as_deref());
+            let step = parse_boost(std::env::var("BWCOMPAT_DS_TRIGGER_BOOST").ok().as_deref());
             if step > 0 {
-                tracing::info!(step, "adaptive triggers: {step} steps stronger than the PS5 (LARP_DS_TRIGGER_BOOST)");
+                tracing::info!(step, "adaptive triggers: {step} steps stronger than the PS5 (BWCOMPAT_DS_TRIGGER_BOOST)");
             }
             STEP.store(step, Relaxed);
             step

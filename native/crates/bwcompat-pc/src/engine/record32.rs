@@ -6,14 +6,14 @@
 //! its own sizes again and nothing is changed.
 //!
 //! The block's function itself belongs to the renderer (`render::hooks`, `frames_laid_out`), which makes the part before this one larger; so what
-//! is taken over here is the one call of it. `LARP_RECORD_POOL`: `0`, `off`, `false` or `no` leaves the pools as they are, a number between 20,000
+//! is taken over here is the one call of it. `BWCOMPAT_RECORD_POOL`: `0`, `off`, `false` or `no` leaves the pools as they are, a number between 20,000
 //! and 40,000 is how many are wanted.
 //!
-//! From Blackwall Compatibility (`apps/larp/src/poolfix.rs`), after larp-more-better v0.6.3 (GPL-3.0-or-later).
+//! From Blackwall Compatibility (`apps/bwcompat/src/poolfix.rs`), after upstream v0.6.3 (GPL-3.0-or-later).
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
 
-use larp_game::hooks::Function;
+use bwcompat_game::hooks::Function;
 
 /// The only call of the function that makes the block (`+0x5c5ff00`).
 const LAID_OUT: (usize, [u8; 5], usize) = (0x0247_8E22, [0xE8, 0xD9, 0x70, 0x7E, 0x03], 0x05C5_FF00);
@@ -36,7 +36,7 @@ static WANTED: OnceLock<u32> = OnceLock::new();
 static LONGER: AtomicBool = AtomicBool::new(false);
 static COUNTS: AtomicUsize = AtomicUsize::new(0);
 
-/// How many records `LARP_RECORD_POOL` asks for: nothing means none of this.
+/// How many records `BWCOMPAT_RECORD_POOL` asks for: nothing means none of this.
 pub(super) fn wanted(value: Option<&str>) -> Option<u32> {
     let value = value.unwrap_or("").trim().to_ascii_lowercase();
     match value.as_str() {
@@ -46,7 +46,7 @@ pub(super) fn wanted(value: Option<&str>) -> Option<u32> {
             Ok(0) => None,
             Ok(n) => Some(n.clamp(LEAST, MOST)),
             Err(_) => {
-                tracing::warn!("the engine: LARP_RECORD_POOL={n} is no number of records; {MOST} are made");
+                tracing::warn!("the engine: BWCOMPAT_RECORD_POOL={n} is no number of records; {MOST} are made");
                 Some(MOST)
             }
         },
@@ -115,14 +115,14 @@ extern "system" fn count(pool: u32) -> u32 {
 /// # Safety
 /// See [`super::install`].
 pub(super) unsafe fn install(base: usize) -> Result<(), String> {
-    let Some(wanted) = wanted(std::env::var("LARP_RECORD_POOL").ok().as_deref()) else {
-        tracing::info!("the engine: its pools of records stay as they are (LARP_RECORD_POOL)");
+    let Some(wanted) = wanted(std::env::var("BWCOMPAT_RECORD_POOL").ok().as_deref()) else {
+        tracing::info!("the engine: its pools of records stay as they are (BWCOMPAT_RECORD_POOL)");
         return Ok(());
     };
     let _ = (BASE.set(base), WANTED.set(wanted));
     // SAFETY: by contract; the bytes are compared.
     unsafe {
-        larp_loader::call_site(base + LAID_OUT.0, &LAID_OUT.1, laid_out as *const () as usize)
+        bwcompat_loader::call_site(base + LAID_OUT.0, &LAID_OUT.1, laid_out as *const () as usize)
             .map_err(|e| format!("the engine: the block with its pools of records at +{:#x}: {e}", LAID_OUT.0))?;
         super::before(base, &COUNT, count as *const () as usize, &COUNTS, "how large its small pools are")
     }

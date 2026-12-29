@@ -1,4 +1,4 @@
-// Adapted from larp-nerr 7.1, engine/beside.rs (7c50a66), GPL-3.0-or-later.
+// Adapted from bwcompat-nerr 7.1, engine/beside.rs (7c50a66), GPL-3.0-or-later.
 //! Dispatches beside the drawing, with more recording threads than the engine was built with.
 //!
 //! The engine can record some of a frame's dispatches into lists for queues of their own, and the card does them while it draws. Each of its recording
@@ -20,7 +20,7 @@
 //! one nobody would, so the thread says it itself then ([`Beside::nothing`]). Not before: a job that only draws may leave a mark the dispatches wait for,
 //! or be the last that waits for one of theirs, and either is kept in its place.
 //!
-//! **Which work.** The engine tells sixteen kinds apart, and asks wherever it has some of one whether that may go beside the drawing. `LARP_PC_BESIDE` says
+//! **Which work.** The engine tells sixteen kinds apart, and asks wherever it has some of one whether that may go beside the drawing. `BWCOMPAT_PC_BESIDE` says
 //! which may ([`asked`]). All that ask about one frame have to get the same answer, or somebody waits for a mark nobody leaves; so what may changes between
 //! two frames only, where the engine takes it over itself ([`handed_over`]). Not all of them are worth it: a job that needs one of the few contexts may have
 //! to wait, and with it a thread; so unless told otherwise only those go that made frames shorter wherever that was measured.
@@ -32,8 +32,8 @@ use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed, Ordering::SeqCst};
 use std::sync::{Mutex, Once, OnceLock, PoisonError};
 
-use larp_game::mips::CallSite;
-use larp_game::subrender::{self, Site};
+use bwcompat_game::mips::CallSite;
+use bwcompat_game::subrender::{self, Site};
 
 /// How many places: more than a frame has jobs.
 pub(super) const COUNT: usize = 256;
@@ -112,7 +112,7 @@ fn installed() -> Option<&'static Beside> {
     b
 }
 
-/// What `LARP_PC_BESIDE` asks for: `on` for `all` the engine would have, or kinds of work, a bit each (hexadecimal). Several of these with a `+` in between take
+/// What `BWCOMPAT_PC_BESIDE` asks for: `on` for `all` the engine would have, or kinds of work, a bit each (hexadecimal). Several of these with a `+` in between take
 /// turns, a stretch between two reports of the renderer's each: so one run says what each is worth. `None`: nothing goes beside the drawing.
 pub(super) fn asked(said: &str, all: u32) -> Option<Vec<u32>> {
     let of = |one: &str| match one.trim() {
@@ -543,7 +543,7 @@ pub(super) unsafe fn install(
     let mut remember = |rva, bytes: &[u8]| saved.push(super::patch_pair::SavedPatch { addr: base + rva, orig: bytes.to_vec() });
     let patch = |site: &Site, new: &[u8]| {
         // SAFETY: the bytes are compared, and the program does not run yet.
-        unsafe { larp_loader::patch(base + site.rva, site.old, new) }.map_err(|e| format!("at +{:#x}: {e}", site.rva))
+        unsafe { bwcompat_loader::patch(base + site.rva, site.old, new) }.map_err(|e| format!("at +{:#x}: {e}", site.rva))
     };
     let replace = |site: &Site, ours: usize| {
         // `jmp [rip]` and the address, over the function's first 14 bytes: nothing of it runs any more.
@@ -562,11 +562,11 @@ pub(super) unsafe fn install(
     let general = table.general.iter().map(|site| (site, general_beside as *const () as usize));
     for (site, ours) in [(&table.make, make as *const () as usize), (&table.structures, structures_beside as *const () as usize)].into_iter().chain(general) {
         // SAFETY: as above.
-        unsafe { larp_loader::call_site(base + site.rva, &site.bytes, ours) }.map_err(|e| format!("at +{:#x}: {e}", site.rva))?;
+        unsafe { bwcompat_loader::call_site(base + site.rva, &site.bytes, ours) }.map_err(|e| format!("at +{:#x}: {e}", site.rva))?;
         remember(site.rva, &site.bytes);
     }
     // SAFETY: as above.
-    unsafe { larp_loader::call_after(base + table.handed.rva, &table.handed.bytes, handed_over, 0) }.map_err(|e| format!("at +{:#x}: {e}", table.handed.rva))?;
+    unsafe { bwcompat_loader::call_after(base + table.handed.rva, &table.handed.bytes, handed_over, 0) }.map_err(|e| format!("at +{:#x}: {e}", table.handed.rva))?;
     remember(table.handed.rva, &table.handed.bytes);
     // `nop word [rax + rax]`: a thread without one is as good as any.
     patch(&table.without, &[0x66, 0x0F, 0x1F, 0x44, 0x00, 0x00])?;
@@ -622,7 +622,7 @@ pub(super) mod tests {
 
     /// `contexts` to lend, for a program that is mapped at `base`.
     pub(in super::super) fn fake(base: usize, contexts: Vec<usize>) -> &'static Beside {
-        let table = &larp_game::hooks::hooks(crate::title::BUILD).unwrap().subrender.unwrap().beside;
+        let table = &bwcompat_game::hooks::hooks(crate::title::BUILD).unwrap().subrender.unwrap().beside;
         fn stays<T>(what: T) -> usize {
             std::ptr::from_ref(Box::leak(Box::new(what))) as usize
         }

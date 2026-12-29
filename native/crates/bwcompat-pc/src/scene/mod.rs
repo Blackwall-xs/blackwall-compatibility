@@ -1,7 +1,7 @@
 //! A scene: a short file of steps run once the world is up (go to a place, set
 //! the clock and the weather, wait, take a named shot), for a view that is the
 //! same before and after a change: a visual bug becomes a file anyone reruns.
-//! `LARP_SCENE=<file>` runs it; the grammar is at the top of
+//! `BWCOMPAT_SCENE=<file>` runs it; the grammar is at the top of
 //! `docs/scenes/test-spot.txt`. It is a test harness, off unless asked for.
 //!
 //! Ported from PengVIn, GPL-3, crates/pengvin-loader/src/route/scene.rs (and
@@ -14,10 +14,10 @@
 //! A shot is asked for here on the script tick and taken from a frame the window shows a little later
 //! ([`crate::render::pictures`]), at full size; the scene waits for the file before its next step, so a
 //! step after a shot never runs before the picture exists. The shots go to
-//! `LARP_SCENE_SHOTS`, else the folder of `LARP_LOG_FILE`, else a `scenes`
+//! `BWCOMPAT_SCENE_SHOTS`, else the folder of `BWCOMPAT_LOG_FILE`, else a `scenes`
 //! folder beside the title's temp folder.
 //!
-//! `LARP_SCENE_END=quit` ends the title after the last step (as on a close);
+//! `BWCOMPAT_SCENE_END=quit` ends the title after the last step (as on a close);
 //! the default, `stay`, lets the run go on with the world as it was before the
 //! scene's holds.
 //!
@@ -30,7 +30,7 @@
 //!
 //! Frames under their hands measure nothing: a `measure` does not end while
 //! they have the controls, and once they have left them it begins again, with
-//! the `ready` and `wait` steps right before it. `LARP_SCENE_RESETTLE=0`: it
+//! the `ready` and `wait` steps right before it. `BWCOMPAT_SCENE_RESETTLE=0`: it
 //! ends in its time all the same, and only one that is still going on begins
 //! again, by itself.
 
@@ -599,7 +599,7 @@ impl Scene {
 }
 
 static SCENE: Mutex<Option<Scene>> = Mutex::new(None);
-/// `LARP_SCENE_END=quit`: the title ends after the scene does.
+/// `BWCOMPAT_SCENE_END=quit`: the title ends after the scene does.
 static QUIT: AtomicBool = AtomicBool::new(false);
 
 /// One tick on the title's script thread (`natives.rs`).
@@ -619,7 +619,7 @@ fn tick(frame: u32, ped_exists: bool, world: &dyn World) {
             tracing::info!("scene: the benchmark is over, and the player's game begins again");
             return bench::goes_back();
         }
-        tracing::info!("scene: the title ends (LARP_SCENE_END=quit)");
+        tracing::info!("scene: the title ends (BWCOMPAT_SCENE_END=quit)");
         crate::system::end("the scene has ended");
     }
 }
@@ -635,8 +635,8 @@ fn read(file: &Path) -> Result<Vec<Step>, String> {
     parse(&content)
 }
 
-/// Where the shots go: `LARP_SCENE_SHOTS`; else the folder of the run's log
-/// file (`LARP_LOG_FILE`); else `scenes` in `fallback`.
+/// Where the shots go: `BWCOMPAT_SCENE_SHOTS`; else the folder of the run's log
+/// file (`BWCOMPAT_LOG_FILE`); else `scenes` in `fallback`.
 fn shots_folder(shots: Option<std::ffi::OsString>, log_file: Option<std::ffi::OsString>, fallback: &Path) -> PathBuf {
     if let Some(shots) = shots.filter(|s| !s.is_empty()) {
         return PathBuf::from(shots);
@@ -647,17 +647,17 @@ fn shots_folder(shots: Option<std::ffi::OsString>, log_file: Option<std::ffi::Os
     fallback.join("scenes")
 }
 
-/// Whether the title ends with the scene: the words of `LARP_SCENE_END`.
+/// Whether the title ends with the scene: the words of `BWCOMPAT_SCENE_END`.
 fn quits(end: Option<&str>) -> bool {
     end == Some("quit")
 }
 
-/// With `LARP_SCENE=<file>`, puts the scene's hook in the title image at
+/// With `BWCOMPAT_SCENE=<file>`, puts the scene's hook in the title image at
 /// `base` (of the build with this BLAKE3 hash) and starts the scene; says on
 /// the log why not if it cannot (the build is not the one the addresses are
 /// for, the file is not a scene). Without it nothing at all is done. Call
 /// before the title runs.
-pub fn install(base: usize, info: &larp_pe::ImageInfo, fallback: &Path) {
+pub fn install(base: usize, info: &bwcompat_pe::ImageInfo, fallback: &Path) {
     let bench = fallback.parent().and_then(bench::asked);
     let (file, steps, bench) = match bench {
         Some(Ok(bench)) => (PathBuf::from("the benchmark"), Ok(bench.steps()), Some(bench)),
@@ -666,7 +666,7 @@ pub fn install(base: usize, info: &larp_pe::ImageInfo, fallback: &Path) {
             return;
         }
         None => {
-            let Some(file) = std::env::var_os("LARP_SCENE").filter(|v| !v.is_empty()).map(PathBuf::from) else {
+            let Some(file) = std::env::var_os("BWCOMPAT_SCENE").filter(|v| !v.is_empty()).map(PathBuf::from) else {
                 return;
             };
             let steps = read(&file);
@@ -685,11 +685,11 @@ pub fn install(base: usize, info: &larp_pe::ImageInfo, fallback: &Path) {
         tracing::error!("scene: refused, not run: {why}");
         return;
     }
-    let shots = shots_folder(std::env::var_os("LARP_SCENE_SHOTS"), std::env::var_os("LARP_LOG_FILE"), fallback);
+    let shots = shots_folder(std::env::var_os("BWCOMPAT_SCENE_SHOTS"), std::env::var_os("BWCOMPAT_LOG_FILE"), fallback);
     if let Err(why) = std::fs::create_dir_all(&shots) {
         tracing::warn!("scene: the shots folder {}: {why}", shots.display());
     }
-    let end = larp_core::switch::word("LARP_SCENE_END", &["quit", "stay"]);
+    let end = bwcompat_core::switch::word("BWCOMPAT_SCENE_END", &["quit", "stay"]);
     QUIT.store(quits(end), Ordering::Relaxed);
     process_ms();
     tracing::info!(
@@ -701,7 +701,7 @@ pub fn install(base: usize, info: &larp_pe::ImageInfo, fallback: &Path) {
     );
     let mut scene = Scene::new(steps, &shots, Box::new(Screen), process_ms, bwcompat_input::untouched_for);
     scene.bench = bench;
-    scene.resettles = !std::env::var("LARP_SCENE_RESETTLE").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
+    scene.resettles = !std::env::var("BWCOMPAT_SCENE_RESETTLE").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
     *SCENE.lock().unwrap_or_else(|e| e.into_inner()) = Some(scene);
 }
 
