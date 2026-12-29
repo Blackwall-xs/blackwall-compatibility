@@ -31,20 +31,19 @@ use super::theme::{GlassTheme, blend, rgba};
 use crate::framewarp::{OverlayStats as FrameWarpStats, WarpState};
 use crate::hostmem::Pool;
 
-/// Embedded high-DPI Chrome Blackwall Compatibility script logo (`320×156` premultiplied RGBA,
-/// zlib-compressed from `launcher/src/assets/bwcompat-logo.png`).
-const BWCOMPAT_LOGO_W: u32 = 320;
-const BWCOMPAT_LOGO_H: u32 = 156;
-static BWCOMPAT_LOGO_ZLIB: &[u8] = include_bytes!("bwcompat_logo.rgba.zlib");
+/// Embedded high-DPI Blackwall iceberg emblem (`128x128` premultiplied RGBA,
+/// zlib-compressed from `blackwall-logo.svg` - zero wordmark for crisp small rendering).
+const BWCOMPAT_ICON_SZ: u32 = 128;
+static BWCOMPAT_ICON_ZLIB: &[u8] = include_bytes!("bwcompat_icon.rgba.zlib");
 
-fn bwcompat_logo_pixels() -> &'static [[u8; 4]] {
+fn bwcompat_icon_pixels() -> &'static [[u8; 4]] {
     static PIXELS: OnceLock<Vec<[u8; 4]>> = OnceLock::new();
     PIXELS.get_or_init(|| {
-        let count = (BWCOMPAT_LOGO_W as usize) * (BWCOMPAT_LOGO_H as usize);
+        let count = (BWCOMPAT_ICON_SZ as usize) * (BWCOMPAT_ICON_SZ as usize);
         let mut raw = vec![0u8; count * 4];
         let (out, rc) = zlib_rs::decompress_slice(
             &mut raw,
-            BWCOMPAT_LOGO_ZLIB,
+            BWCOMPAT_ICON_ZLIB,
             zlib_rs::InflateConfig::default(),
         );
         if rc != zlib_rs::ReturnCode::Ok || out.len() != count * 4 {
@@ -988,9 +987,8 @@ pub(super) fn paint_shell(canvas: &mut Canvas, shell: Rect, s: f32, theme: &Glas
 }
 
 fn draw_logo(canvas: &mut Canvas, x: f32, cy: f32, h: f32) -> Rect {
-    let w = h * (BWCOMPAT_LOGO_W as f32 / BWCOMPAT_LOGO_H as f32);
-    let rect = Rect::new(x, cy - h * 0.5, w, h);
-    canvas.draw_premul_rgba_bilinear(rect, BWCOMPAT_LOGO_W, BWCOMPAT_LOGO_H, bwcompat_logo_pixels());
+    let rect = Rect::new(x, cy - h * 0.5, h, h);
+    canvas.draw_premul_rgba_bilinear(rect, BWCOMPAT_ICON_SZ, BWCOMPAT_ICON_SZ, bwcompat_icon_pixels());
     rect
 }
 
@@ -1123,7 +1121,7 @@ fn label_value(
 
 fn paint_header(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &GlassTheme) {
     let p = &theme.palette;
-    let logo_w = (if snap.mode == HudMode::Simple { 18.0 } else { 22.0 }) * s * (BWCOMPAT_LOGO_W as f32 / BWCOMPAT_LOGO_H as f32);
+    let logo_w = (if snap.mode == HudMode::Simple { 18.0 } else { 22.0 }) * s;
     let left = r.x + logo_w + 10.0 * s;
     let font = 9.5 * s;
     let stamp = if snap.mode == HudMode::Simple {
