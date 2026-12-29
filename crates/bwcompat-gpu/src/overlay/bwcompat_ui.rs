@@ -1013,8 +1013,8 @@ fn paint_header(canvas: &mut Canvas, model: &MenuModel, layout: &MenuLayout, the
     let p = &theme.palette;
     let cy = layout.header.center_y() + 1.0 * s;
 
-    // Chrome Blackwall Compatibility script logo.
-    let logo_h = 40.0 * s;
+    // Blackwall iceberg logo.
+    let logo_h = 44.0 * s;
     let logo_w = logo_h * (BWCOMPAT_LOGO_W as f32 / BWCOMPAT_LOGO_H as f32);
     let logo_rect = Rect::new(layout.shell.x + 22.0 * s, cy - logo_h * 0.5, logo_w, logo_h);
     canvas.draw_premul_rgba_bilinear(logo_rect, BWCOMPAT_LOGO_W, BWCOMPAT_LOGO_H, bwcompat_logo_pixels());

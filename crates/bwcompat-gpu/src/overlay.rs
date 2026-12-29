@@ -2469,8 +2469,9 @@ mod theme_tests {
         assert_eq!(OverlayPalette::parse("paper"), OverlayPalette::PAPER);
         assert_eq!(OverlayPalette::parse("ink"), OverlayPalette::INK);
         assert_eq!(OverlayPalette::parse("sunset"), OverlayPalette::SUNSET);
-        assert_eq!(OverlayPalette::parse("bwcompat"), OverlayPalette::SUNSET);
-        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::SUNSET);
+        assert_eq!(OverlayPalette::parse("blackwall"), OverlayPalette::BLACKWALL);
+        assert_eq!(OverlayPalette::parse("bwcompat"), OverlayPalette::BLACKWALL);
+        assert_eq!(OverlayPalette::parse("unknown"), OverlayPalette::BLACKWALL);
 
         let custom = OverlayPalette::parse("obsidian;accent=#ff5500;bg=#101010;ok=#00ff88");
         assert_eq!(custom.bg, [0x10, 0x10, 0x10]);

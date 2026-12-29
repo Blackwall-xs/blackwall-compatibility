@@ -78,7 +78,25 @@ pub(crate) fn luma([r, g, b]: [u8; 3]) -> f32 {
 }
 
 impl OverlayPalette {
-    /// The Blackwall Compatibility launcher's default theme ("sunset").
+    /// The Blackwall default theme ("blackwall"): obsidian glass with crimson accents.
+    pub(crate) const BLACKWALL: Self = Self {
+        name: "BLACKWALL",
+        bg: [0x06, 0x06, 0x08],
+        bg_elevated: [0x0d, 0x0d, 0x12],
+        surface: [0x14, 0x14, 0x1c],
+        surface_hover: [0x1e, 0x1e, 0x28],
+        border: [0x26, 0x26, 0x30],
+        border_strong: [0x3c, 0x3c, 0x4c],
+        fg: [0xf2, 0xf2, 0xf7],
+        fg_muted: [0xa6, 0xa6, 0xb2],
+        fg_subtle: [0x78, 0x78, 0x86],
+        accent: [0xe5, 0x09, 0x14],
+        ok: [0x4a, 0xde, 0x80],
+        warn: [0xfb, 0xbf, 0x24],
+        danger: [0xf8, 0x71, 0x71],
+    };
+
+    /// Legacy preset ("sunset").
     pub(crate) const SUNSET: Self = Self {
         name: "SUNSET",
         bg: [0x07, 0x14, 0x2b],
@@ -200,7 +218,8 @@ impl OverlayPalette {
 
     pub(crate) fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
-            "sunset" | "bwcompat" => Some(Self::SUNSET),
+            "blackwall" | "lilith" | "bwcompat" => Some(Self::BLACKWALL),
+            "sunset" => Some(Self::SUNSET),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
             "paper" => Some(Self::PAPER),
@@ -212,7 +231,7 @@ impl OverlayPalette {
     }
 
     pub(crate) fn parse(spec: &str) -> Self {
-        let mut p = Self::SUNSET;
+        let mut p = Self::BLACKWALL;
         for part in spec.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             if let Some((key, val)) = part.split_once('=') {
                 if key.eq_ignore_ascii_case("preset") {
@@ -251,6 +270,10 @@ impl OverlayPalette {
 
     pub(crate) fn text(&self) -> [u8; 3] {
         blend(self.fg, self.fg_muted, 0.12)
+    }
+
+    pub(crate) fn is_blackwall(&self) -> bool {
+        self.name == "BLACKWALL" && self.bg == Self::BLACKWALL.bg && self.accent == Self::BLACKWALL.accent
     }
 
     pub(crate) fn is_sunset(&self) -> bool {
@@ -339,7 +362,75 @@ pub(crate) struct GlassTheme {
 impl GlassTheme {
     pub(crate) fn from_palette(p: OverlayPalette) -> Self {
         let is_light = p.is_light();
+        let is_blackwall = p.is_blackwall();
         let is_sunset = p.is_sunset();
+
+        if is_blackwall {
+            // Signature Blackwall Obsidian & Crimson glass matching Lilith.
+            let crimson = [0xe5, 0x09, 0x14];
+            let crimson_hot = [0xff, 0x24, 0x30];
+            let crimson_deep = [0x6e, 0x0a, 0x12];
+            let white = [0xf2, 0xf2, 0xf7];
+            return Self {
+                palette: p,
+                is_light: false,
+                shell_top: [0x09, 0x09, 0x0d, 224],
+                shell_bottom: [0x05, 0x05, 0x08, 232],
+                header_top: [0x06, 0x06, 0x0a, 140],
+                header_bottom: [0x0c, 0x0c, 0x12, 110],
+                footer_bg: [0x05, 0x05, 0x08, 128],
+                card_top: [0x13, 0x13, 0x1b, 178],
+                card_bottom: [0x0d, 0x0d, 0x13, 196],
+                card_nested: [0x19, 0x19, 0x23, 196],
+                pill_rail_bg: [0x0a, 0x0a, 0x0f, 215],
+                pill_bg: [0x1b, 0x1b, 0x25, 205],
+                border_outer: [0xff, 0xff, 0xff, 44],
+                border_card: [0xff, 0xff, 0xff, 32],
+                border_focus: [0xff, 0x24, 0x30, 165],
+                top_sheen: [0xff, 0xff, 0xff, 54],
+                divider: [0xff, 0xff, 0xff, 26],
+                accent_primary: crimson,
+                accent_warm: crimson_hot,
+                accent_cool: white,
+                active_tab_start: crimson,
+                active_tab_end: crimson_hot,
+                active_tab_fg: [0xff, 0xff, 0xff],
+                horizon_stops: [
+                    (0.00, [0x7f, 0x09, 0x11, 225]),
+                    (0.24, [0xe5, 0x09, 0x14, 250]),
+                    (0.50, [0xff, 0xff, 0xff, 255]),
+                    (0.76, [0xff, 0x24, 0x30, 255]),
+                    (1.00, [0x99, 0x08, 0x10, 235]),
+                ],
+                glow_tl: [0xe5, 0x09, 0x14, 34],
+                glow_tr: [0xff, 0x24, 0x30, 20],
+                glow_br: [0x5e, 0x0b, 0x13, 36],
+                row_alt: [0x17, 0x17, 0x20, 56],
+                row_hover: [0xe5, 0x09, 0x14, 36],
+                row_sel_left: [0xe5, 0x09, 0x14, 58],
+                row_sel_right: [0x5e, 0x0b, 0x13, 34],
+                row_sel_border: [0xff, 0x24, 0x30, 130],
+                toggle_on_start: crimson,
+                toggle_on_end: crimson_hot,
+                toggle_off_bg: [0x22, 0x22, 0x2e, 225],
+                toggle_thumb: [0xff, 0xff, 0xff],
+                slider_track: [0x22, 0x22, 0x2e, 235],
+                slider_fill_start: crimson,
+                slider_fill_end: crimson_hot,
+                keycap_bg: [0x1a, 0x1a, 0x24, 220],
+                keycap_border: [0xff, 0xff, 0xff, 54],
+                shadow_rgb: [0x00, 0x00, 0x00],
+                shadow_alpha: 0.70,
+                metric: white,
+                meter_track: [0x24, 0x24, 0x30, 210],
+                shell_vice: None,
+                graph_stops: Some([
+                    (0.00, [crimson_deep[0], crimson_deep[1], crimson_deep[2], 255]),
+                    (0.55, [0xe5, 0x09, 0x14, 255]),
+                    (1.00, [0xff, 0x6b, 0x73, 255]),
+                ]),
+            };
+        }
 
         if is_sunset {
             // Signature Blackwall Compatibility Sunset: deep midnight navy glass, Vice pink/coral,
@@ -543,7 +634,7 @@ pub(crate) fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::SUNSET)
+            .unwrap_or(OverlayPalette::BLACKWALL)
     })
 }
 

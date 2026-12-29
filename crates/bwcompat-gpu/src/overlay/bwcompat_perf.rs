@@ -301,23 +301,23 @@ pub(crate) fn pool_short_name(pool: Pool) -> &'static str {
     }
 }
 
-/// Blackwall Compatibility-harmonized high-contrast colour per VRAM pool.
+/// Blackwall-harmonized high-contrast colour per VRAM pool.
 pub(crate) fn pool_color(pool: Pool) -> [u8; 3] {
     match pool {
-        Pool::Streamed => [0x60, 0xa5, 0xfa],          // Blackwall Compatibility Sky
-        Pool::Textures => [0xff, 0xb3, 0x47],          // Blackwall Compatibility Warm Amber
-        Pool::Copies => [0x5e, 0xea, 0xd4],            // Mint Teal
-        Pool::FedHeap => [0x38, 0xbd, 0xf8],           // Electric Cyan
-        Pool::Geometry => [0xc0, 0x84, 0xfc],          // Soft Violet
-        Pool::RayTracing => [0xfb, 0x71, 0x85],        // Coral Rose
-        Pool::Bind => [0x2d, 0xd4, 0xbf],              // Deep Teal
-        Pool::FrameGen => [0xff, 0x74, 0xbe],          // Vice Sunset Pink
-        Pool::Sharpen => [0x86, 0xef, 0xac],           // Pastel Mint
-        Pool::RayReconstruction => [0x81, 0x8c, 0xf8], // Periwinkle
-        Pool::Upload => [0xa3, 0xe6, 0x35],            // Crisp Lime
-        Pool::ReadBack => [0xd6, 0xb2, 0x8a],          // Warm Sand
-        Pool::Diagnostics => [0xa8, 0x9f, 0x96],       // Warm Stone
-        Pool::AliasPool => [0xfd, 0xe0, 0x47],         // Bright Gold
+        Pool::Streamed => [0xe5, 0x09, 0x14],          // Blackwall Crimson
+        Pool::Textures => [0xff, 0x52, 0x5c],          // Hot Coral Red
+        Pool::Copies => [0x94, 0xa3, 0xb8],            // Cool Slate
+        Pool::FedHeap => [0xf2, 0xf2, 0xf7],           // Ice White
+        Pool::Geometry => [0xfb, 0x71, 0x85],          // Rose
+        Pool::RayTracing => [0xb9, 0x1c, 0x1c],        // Deep Crimson
+        Pool::Bind => [0x4a, 0xde, 0x80],              // Signal Green
+        Pool::FrameGen => [0xff, 0x24, 0x30],          // Crimson Hot
+        Pool::Sharpen => [0x60, 0xa5, 0xfa],           // Steel Blue
+        Pool::RayReconstruction => [0xfb, 0xbf, 0x24], // Amber
+        Pool::Upload => [0xcb, 0xd5, 0xe1],            // Light Slate
+        Pool::ReadBack => [0x78, 0x78, 0x86],          // Muted Ash
+        Pool::Diagnostics => [0xa1, 0xa1, 0xaa],       // Neutral Gray
+        Pool::AliasPool => [0x99, 0x1b, 0x1b],         // Dark Ruby
     }
 }
 
@@ -1017,7 +1017,7 @@ fn backdrop_canvas(layout: &HudLayout, theme: &GlassTheme) -> Canvas {
     let s = layout.scale;
     paint_shell(&mut canvas, layout.shell, s, theme, opacity);
     if let Some(header) = layout.section(Section::Header) {
-        let logo_h = if layout.mode == HudMode::Simple { 14.0 } else { 16.0 } * s;
+        let logo_h = if layout.mode == HudMode::Simple { 18.0 } else { 22.0 } * s;
         draw_logo(&mut canvas, header.x - 1.0 * s, header.center_y(), logo_h);
     }
 
@@ -1123,7 +1123,7 @@ fn label_value(
 
 fn paint_header(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &GlassTheme) {
     let p = &theme.palette;
-    let logo_w = (if snap.mode == HudMode::Simple { 14.0 } else { 16.0 }) * s * (BWCOMPAT_LOGO_W as f32 / BWCOMPAT_LOGO_H as f32);
+    let logo_w = (if snap.mode == HudMode::Simple { 18.0 } else { 22.0 }) * s * (BWCOMPAT_LOGO_W as f32 / BWCOMPAT_LOGO_H as f32);
     let left = r.x + logo_w + 10.0 * s;
     let font = 9.5 * s;
     let stamp = if snap.mode == HudMode::Simple {
@@ -1811,9 +1811,9 @@ pub(crate) fn render_pipeline_progress_for_output(
 ) -> Option<(Canvas, u32)> {
     let prog = parse_pipeline_progress(panel)?;
     let has_pressure = prog.pressure.is_some();
-    const PIPE_W: f32 = 320.0;
-    // pad(11) + title(16) + gap(8) + bar(4) + gap(8) + count(13) [+ gap(5) + pressure(13)] + pad(11)
-    let logical_h = if has_pressure { 89.0 } else { 71.0 };
+    const PIPE_W: f32 = 340.0;
+    // pad(11) + title(22) + gap(8) + bar(4) + gap(8) + count(13) [+ gap(5) + pressure(13)] + pad(11)
+    let logical_h = if has_pressure { 95.0 } else { 77.0 };
     let (scale, inset) = compute_scale(PIPE_W, logical_h, out_w, out_h, dpi, client_height, 100)?;
     let s = |v: f32| v * scale;
 
@@ -1831,7 +1831,7 @@ pub(crate) fn render_pipeline_progress_for_output(
     let theme_name = theme.palette.name;
     let x = shell.x + s(14.0);
     let w = shell.w - s(28.0);
-    let title_cy = shell.y + s(11.0 + 8.0);
+    let title_cy = shell.y + s(11.0 + 11.0);
     let title = "Compiling shaders";
     let title_font = s(11.5);
 
@@ -1852,9 +1852,9 @@ pub(crate) fn render_pipeline_progress_for_output(
     .unwrap_or_else(|| {
         let mut c = Canvas::new(canvas_w, canvas_h);
         paint_shell(&mut c, shell, scale, theme, GLASS_OPACITY);
-        let logo = draw_logo(&mut c, x - s(1.0), title_cy, s(15.0));
-        let tx = logo.right() + s(9.0);
-        c.fill_hline(tx - s(5.0), title_cy - s(5.0), 1.0, s(10.0), theme.divider);
+        let logo = draw_logo(&mut c, x - s(1.0), title_cy, s(22.0));
+        let tx = logo.right() + s(10.0);
+        c.fill_hline(tx - s(5.0), title_cy - s(6.5), 1.0, s(13.0), theme.divider);
         c.draw_text(
             tx,
             text_top(title_cy, FontStyle::UiSemi, title_font, title),
@@ -1892,7 +1892,7 @@ pub(crate) fn render_pipeline_progress_for_output(
 
     // 3. Slim bar: the Blackwall Compatibility horizon gradient over a quiet track.
     let bar_h = s(4.0).max(3.0);
-    let bar = Rect::new(x, shell.y + s(11.0 + 16.0 + 8.0), w, bar_h);
+    let bar = Rect::new(x, shell.y + s(11.0 + 22.0 + 8.0), w, bar_h);
     let bar_r = bar_h * 0.5;
     canvas.fill_rounded_rect(bar, bar_r, theme.meter_track);
     let fill_w = (w * prog.fraction).round();
