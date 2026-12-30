@@ -636,6 +636,23 @@ pub(super) fn on_demand<T>(make: impl FnOnce() -> T) -> T {
     make()
 }
 
+fn read_for_hydration_entry(dir: &Path, name: &str, limit: usize) -> Option<Vec<u8>> {
+    if let Some(pack) = sharded_pack(dir) {
+        match pack.get_bounded(&pack_key(name), limit) {
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(bytes) if !bytes.is_empty() => {
+                let mut framed = Vec::with_capacity(HEADER + bytes.len());
+                framed.extend_from_slice(&header(&bytes));
+                framed.extend_from_slice(&bytes);
+                return Some(framed);
+            }
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(_)
+            | bwcompat_pipeline::packfile::ReadOutcome::Corrupt => return None,
+            bwcompat_pipeline::packfile::ReadOutcome::Miss => {}
+        }
+    }
+    read_for_hydration(&path_of(dir, name), limit)
+}
+
 fn read_for_hydration(path: &Path, limit: usize) -> Option<Vec<u8>> {
     use std::io::Read;
     let file = std::fs::File::open(path).ok()?;
@@ -726,6 +743,108 @@ fn pass_over_if_on_disk(kind: &str, name: &str) -> bool {
     false
 }
 
+/// 16-shard mmap packfile (`blobs-v2/pack-00..0f.bin`) for compiled driver
+/// blobs, replacing tens of thousands of loose NTFS files under `blobs/00..ff`.
+/// Opened lazily once `entries_dir()` is known and `packfile_cache_enabled()`.
+static SHARDED_PACK: OnceLock<Option<bwcompat_pipeline::ShardedPackStore>> = OnceLock::new();
+
+/// Persistent Layer A / pipeline key -> Layer C blob map for `RetranslateOnly`.
+static LAYER_INDEX: OnceLock<bwcompat_pipeline::LayerIndex> = OnceLock::new();
+
+/// `RetranslateOnly` reuse counters (reused existing driver blob vs recompiled).
+pub(crate) static RETRANSLATE_REUSED: AtomicU64 = AtomicU64::new(0);
+pub(crate) static RETRANSLATE_MISSED: AtomicU64 = AtomicU64::new(0);
+
+fn pack_scope(dir: &Path) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(b"bwcompat-gpu-blobs-v2\0");
+    if let Some(leaf) = dir.file_name() {
+        h.update(leaf.as_encoded_bytes());
+    }
+    *h.finalize().as_bytes()
+}
+
+fn pack_key(name: &str) -> [u8; 32] {
+    *blake3::hash(name.as_bytes()).as_bytes()
+}
+
+fn sharded_pack(dir: &Path) -> Option<&'static bwcompat_pipeline::ShardedPackStore> {
+    if entries() != Some(dir) {
+        return None;
+    }
+    SHARDED_PACK
+        .get_or_init(|| {
+            if !bwcompat_pipeline::packfile::packfile_cache_enabled() {
+                return None;
+            }
+            let pack_dir = dir.join("blobs-v2");
+            match bwcompat_pipeline::ShardedPackStore::open(&pack_dir, pack_scope(dir)) {
+                Ok(store) => {
+                    let st = store.stats();
+                    tracing::info!(
+                        dir = %pack_dir.display(),
+                        shards = st.shards_present,
+                        entries = st.live_entries,
+                        data_mb = st.data_bytes >> 20,
+                        mapped_mb = st.mapped_bytes >> 20,
+                        "pipeline blobs: sharded mmap packfile opened (blobs-v2)"
+                    );
+                    Some(store)
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        dir = %pack_dir.display(),
+                        "pipeline blobs: sharded packfile open failed, falling back to loose files"
+                    );
+                    None
+                }
+            }
+        })
+        .as_ref()
+}
+
+pub(crate) fn layer_index() -> Option<&'static bwcompat_pipeline::LayerIndex> {
+    let dir = entries()?;
+    Some(LAYER_INDEX.get_or_init(|| bwcompat_pipeline::LayerIndex::open(dir)))
+}
+
+/// Records the translator-independent `(Layer A stage hashes + canonical
+/// GraphicsState + kind) -> Layer C blob name` mapping for `RetranslateOnly`.
+pub(crate) fn note_canonical_state(kind: &str, stage_hashes: &[&str], canonical_state: [u8; 32], blob_name: &str) {
+    let Some(index) = layer_index() else { return };
+    let Some(blob) = parse_hex::<16>(blob_name) else { return };
+    let mut h = blake3::Hasher::new();
+    h.update(b"BWSTABLE-1\0");
+    h.update(&(kind.len() as u32).to_le_bytes());
+    h.update(kind.as_bytes());
+    h.update(&(stage_hashes.len() as u32).to_le_bytes());
+    for stage in stage_hashes {
+        h.update(&(stage.len() as u32).to_le_bytes());
+        h.update(stage.as_bytes());
+    }
+    h.update(&canonical_state);
+    let digest = h.finalize();
+    let mut stable = [0u8; 16];
+    stable.copy_from_slice(&digest.as_bytes()[..16]);
+    index.record_stable(stable, blob);
+}
+
+/// Flushes the sharded blob packfile and layer map.
+fn flush_sharded_pack() {
+    if let Some(Some(pack)) = SHARDED_PACK.get() {
+        if let Err(error) = pack.flush() {
+            tracing::warn!(%error, "pipeline blobs: sharded packfile flush failed");
+        }
+    }
+    if let Some(index) = LAYER_INDEX.get() {
+        if let Err(error) = index.flush() {
+            tracing::warn!(%error, "pipeline blobs: layer map flush failed");
+        }
+    }
+    crate::shader_cache::flush();
+}
+
 /// Whether the entry named `name` is queued for the writer or on disk at
 /// its full header's length (a damaged one is found when it is read).
 pub(crate) fn on_disk(name: &str) -> bool {
@@ -733,6 +852,11 @@ pub(crate) fn on_disk(name: &str) -> bool {
         return true;
     }
     let Some(dir) = entries() else { return false };
+    if let Some(pack) = sharded_pack(dir)
+        && pack.contains(&pack_key(name))
+    {
+        return true;
+    }
     if let Some(key) = parse_hex(name) {
         return disk_index(dir).contains(&key);
     }
@@ -757,12 +881,35 @@ fn read(name: &str) -> Found {
     let Some(dir) = entries() else { return Found::Absent };
     let _zone = bwcompat_tracy::zone!("pipeline blob: read");
     let began = Instant::now();
+    let pack = sharded_pack(dir);
+    if let Some(pack) = pack {
+        match pack.get(&pack_key(name)) {
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(bytes) if !bytes.is_empty() => {
+                COUNTS.read.add(began.elapsed());
+                return Found::Blob(Arc::from(bytes));
+            }
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(_)
+            | bwcompat_pipeline::packfile::ReadOutcome::Corrupt => {
+                COUNTS.read.add(began.elapsed());
+                return Found::Damaged;
+            }
+            bwcompat_pipeline::packfile::ReadOutcome::Miss => {}
+        }
+    }
     let bytes = std::fs::read(path_of(dir, name));
     let found = match bytes {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Found::Absent,
         Err(_) => Found::Damaged,
-        Ok(bytes) => validated_payload(&bytes)
-            .map_or(Found::Damaged, |payload| Found::Blob(Arc::from(payload))),
+        Ok(bytes) => match validated_payload(&bytes) {
+            Some(payload) => {
+                // Lazy migration: promote legacy loose blob into blobs-v2 packfile.
+                if let Some(pack) = pack {
+                    let _ = pack.put(pack_key(name), payload, false);
+                }
+                Found::Blob(Arc::from(payload))
+            }
+            None => Found::Damaged,
+        },
     };
     COUNTS.read.add(began.elapsed());
     found
@@ -774,6 +921,14 @@ pub(super) fn valid_payload(name: &str) -> bool {
     // Check the file in place without building a second, resident PSO.
     use std::io::Read;
     let Some(dir) = entries() else { return false };
+    if let Some(pack) = sharded_pack(dir) {
+        match pack.get(&pack_key(name)) {
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(bytes) if !bytes.is_empty() => return true,
+            bwcompat_pipeline::packfile::ReadOutcome::Hit(_)
+            | bwcompat_pipeline::packfile::ReadOutcome::Corrupt => return false,
+            bwcompat_pipeline::packfile::ReadOutcome::Miss => {}
+        }
+    }
     let Ok(mut file) = std::fs::File::open(path_of(dir, name)) else { return false };
     let mut header = [0u8; HEADER];
     if file.read_exact(&mut header).is_err() || &header[..8] != TAG {
@@ -965,7 +1120,7 @@ pub(super) fn pipeline(
     if let Some(pass) = CACHE_ONLY.get() {
         // Only an actual disk entry. Leave the writer queue, index, refusal
         // counters and normal compile fallback entirely to foreground demand.
-        return hydrate(pass, |limit| read_for_hydration(&path_of(entries()?, name), limit), |payload| {
+        return hydrate(pass, |limit| read_for_hydration_entry(entries()?, name, limit), |payload| {
             let started = Instant::now();
             let _call = call("hydrate", name);
             let pso = create(Attempt { name, cached: Some(payload) })?;
@@ -988,6 +1143,9 @@ pub(super) fn pipeline(
                     COUNTS.with_blob[kind].add(created.elapsed());
                     COUNTS.blob_bytes[kind].fetch_add(blob.len() as u64, Relaxed);
                     LOADED.fetch_add(1, Relaxed);
+                    if bwcompat_pipeline::CacheMode::current().is_retranslate_only() {
+                        RETRANSLATE_REUSED.fetch_add(1, Relaxed);
+                    }
                     crate::host::trail(|| {
                         format!(
                             "pipeline blobs: created {} from its blob in {:.1} ms",
@@ -1037,6 +1195,9 @@ pub(super) fn pipeline(
     };
     COUNTS.without[kind].add(created.elapsed());
     MADE.fetch_add(1, Relaxed);
+    if bwcompat_pipeline::CacheMode::current().is_retranslate_only() {
+        RETRANSLATE_MISSED.fetch_add(1, Relaxed);
+    }
     crate::drivercache::uncached_pipeline_created();
     crate::host::trail(|| {
         format!(
@@ -1355,11 +1516,34 @@ fn send(job: Job) -> bool {
     writers[index].send(job).is_ok()
 }
 
-/// Writes to a unique temporary path beside the entry, then renames it when whole.
+/// Writes an entry to the 16-shard mmap packfile (`blobs-v2/pack-00..0f.bin`),
+/// or falls back to a unique temporary path beside the loose entry when disabled.
 fn write(dir: &Path, index: &DiskIndex, name: &str, blob: &[u8], replace: bool) {
     let _zone = bwcompat_tracy::zone!("pipeline blob: write");
-    let path = path_of(dir, name);
     let key = parse_hex(name);
+    if let Some(pack) = sharded_pack(dir) {
+        let began = Instant::now();
+        match pack.put(pack_key(name), blob, replace) {
+            Ok(wrote) => {
+                COUNTS.write.add(began.elapsed());
+                if let Some(key) = key {
+                    index.insert(key);
+                }
+                if wrote {
+                    COUNTS.written.fetch_add(1, Relaxed);
+                    COUNTS.written_bytes.fetch_add(blob.len() as u64, Relaxed);
+                }
+                return;
+            }
+            Err(e) => {
+                COUNTS.write.add(began.elapsed());
+                if COUNTS.write_failed.fetch_add(1, Relaxed) == 0 {
+                    tracing::warn!(error = %e, name, "pipeline blobs: packfile write failed, falling back to loose file");
+                }
+            }
+        }
+    }
+    let path = path_of(dir, name);
     if !replace && std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() > HEADER as u64) {
         if let Some(key) = key {
             index.insert(key);
@@ -1522,6 +1706,7 @@ pub(crate) fn end() {
         .unwrap_or_else(|e| e.into_inner()),
     );
     FLUSH_WAITERS.fetch_sub(1, Release);
+    flush_sharded_pack();
     say("the end");
 }
 
@@ -1545,6 +1730,13 @@ fn say(at: &str) {
         .join("; ");
     let loaded: u64 = COUNTS.with_blob.iter().map(Timed::n).sum();
     let made: u64 = COUNTS.without.iter().map(Timed::n).sum();
+    if bwcompat_pipeline::CacheMode::current().is_retranslate_only() {
+        tracing::info!(
+            reused = RETRANSLATE_REUSED.load(Relaxed),
+            recompiled = RETRANSLATE_MISSED.load(Relaxed),
+            "pipeline blobs: RetranslateOnly summary"
+        );
+    }
     tracing::debug!(
         at,
         loaded_with_blob = loaded,
@@ -1733,6 +1925,7 @@ mod tests {
     #[test]
     fn flush_waits_for_writes_on_every_shard() -> std::io::Result<()> {
         let root = std::env::temp_dir().join(format!("bwcompat-blob-writers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir(&root)?;
         use_pipeline_cache(root.clone());
         let dir = entries().expect("pipeline cache has an entries directory");
@@ -1748,29 +1941,41 @@ mod tests {
 
         assert_eq!(COUNTS.queue.load(Acquire), 0);
         for name in &keys {
-            let path = path_of(dir, name);
-            let bytes = std::fs::read(&path)?;
             let expected = if name == last {
                 b"replacement".as_slice()
             } else {
                 name.as_bytes()
             };
-            assert_eq!(validated_payload(&bytes), Some(expected));
             assert!(on_disk(name));
             assert!(valid_payload(name));
-            if name == last {
-                // A stale index entry or a file with the right length is not enough.
-                let mut damaged = bytes;
-                damaged[HEADER] ^= 1;
-                std::fs::write(&path, damaged)?;
-                assert!(!valid_payload(name));
+            match read(name) {
+                Found::Blob(bytes) => assert_eq!(&*bytes, expected),
+                _ => panic!("expected blob for {name}"),
             }
-            std::fs::remove_file(path)?;
-            assert!(!valid_payload(name));
+            if sharded_pack(dir).is_some() {
+                // Packed mode must not scatter loose entry files.
+                assert!(!path_of(dir, name).exists());
+            }
         }
-        std::fs::remove_dir(dir.join("00"))?;
-        std::fs::remove_dir(dir)?;
-        std::fs::remove_dir(root)
+        if sharded_pack(dir).is_some() {
+            // Legacy loose VICBLOB1 entry is still readable and promoted into pack.
+            let legacy_name = "ff000000000000000000000000000099";
+            let legacy_path = path_of(dir, legacy_name);
+            std::fs::create_dir_all(legacy_path.parent().unwrap())?;
+            let payload = b"legacy-loose-blob";
+            let mut framed = header(payload).to_vec();
+            framed.extend_from_slice(payload);
+            std::fs::write(&legacy_path, &framed)?;
+            match read(legacy_name) {
+                Found::Blob(bytes) => assert_eq!(&*bytes, payload),
+                _ => panic!("expected legacy blob hit"),
+            }
+            assert!(on_disk(legacy_name));
+            std::fs::remove_file(&legacy_path)?;
+            assert!(valid_payload(legacy_name), "promoted legacy blob survives loose removal");
+        }
+        let _ = std::fs::remove_dir_all(&root);
+        Ok(())
     }
 
     #[test]

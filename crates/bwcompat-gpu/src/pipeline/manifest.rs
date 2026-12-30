@@ -45,13 +45,18 @@ use std::sync::{Mutex, Once, OnceLock};
 
 use bwcompat_shader::emit::Strips;
 
+#[allow(dead_code)]
 const FILE_PREFIX: &str = "warm-manifest-v2-";
+const FILE_PREFIX_V3: &str = "warm-manifest-v3-";
 /// Keep a few configurations across upgrades without accumulating a file per executable forever.
 const KEEP_MANIFESTS: usize = 8;
 const MAGIC: &[u8; 8] = b"VICMAN02";
+const MAGIC_V3: &[u8; 8] = b"VICMAN03";
 /// The first of the identity's parts: a change of the format or of what a
 /// name follows from changes it.
+#[allow(dead_code)]
 const VERSION: &[u8] = b"warm-manifest-v2";
+const VERSION_V3: &[u8] = b"warm-manifest-v3";
 const IDENTITY: usize = 32;
 const HEADER: usize = MAGIC.len() + IDENTITY;
 const RECORD: usize = 32;
@@ -194,6 +199,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "BWCOMPAT_TRACY_FINE",
     "BWCOMPAT_TRACY_WAIT",
     "BWCOMPAT_WARM_MANIFEST",
+    "BWCOMPAT_CACHE_MODE",
+    "BWCOMPAT_RETRANSLATE_ONLY",
     // Linked stages from the disk are the bytes the translator gives.
     "BWCOMPAT_LINK_CACHE",
     "BWCOMPAT_STALL_S",
@@ -984,6 +991,22 @@ pub(crate) enum Warm {
 /// (`warming`), given whether the manifest has a name for it (`listed`) and
 /// whether a blob of that name is on disk.
 pub(crate) fn warm_decision(mode: Mode, warming: bool, listed: bool, on_disk: bool) -> Warm {
+    warm_decision_for_cache_mode(mode, bwcompat_pipeline::CacheMode::current(), warming, listed, on_disk)
+}
+
+/// Combines `BWCOMPAT_WARM_MANIFEST` with `CacheMode`. In `RetranslateOnly`
+/// mode, the manifest does not blindly skip pipelines so Layer A -> Layer B
+/// retranslation runs while matching Layer C driver blobs are reused on disk.
+pub(crate) fn warm_decision_for_cache_mode(
+    mode: Mode,
+    cache_mode: bwcompat_pipeline::CacheMode,
+    warming: bool,
+    listed: bool,
+    on_disk: bool,
+) -> Warm {
+    if cache_mode.is_retranslate_only() {
+        return Warm::Normal;
+    }
     if !warming || !listed || !on_disk {
         return Warm::Normal;
     }
@@ -1061,7 +1084,7 @@ pub(crate) fn load() {
 
 fn manifest_path(dir: &Path, identity: &[u8; IDENTITY]) -> PathBuf {
     let hex = blake3::Hash::from_bytes(*identity).to_hex();
-    dir.join(format!("{FILE_PREFIX}{hex}.bin"))
+    dir.join(format!("{FILE_PREFIX_V3}{hex}.bin"))
 }
 
 /// Rebuild missing or invalid manifests from the usual pipeline descriptions.
@@ -1130,8 +1153,13 @@ fn described_into(entries: &mut Entries, key: &str, name: Option<&str>, run_own:
 }
 
 /// Puts `key`'s `name` in `entries`; whether that changed them.
+/// Also records the pair in `blobs::layer_index()` for `RetranslateOnly` lookup.
 fn note_into(entries: &mut Entries, key: &str, name: &str) -> bool {
     let (Some(key), Some(name)) = (hex16(key), hex16(name)) else { return false };
+    #[cfg(not(test))]
+    if let Some(index) = super::blobs::layer_index() {
+        index.record_pipeline(key, name);
+    }
     entries.insert(key, name) != Some(name)
 }
 
@@ -1207,10 +1235,15 @@ fn flush_loaded(loaded: &Loaded) -> Option<io::Result<usize>> {
 
 /// Retention only needs to recognize our own files. Reuse also requires the digest.
 fn matches_header(header: &[u8; HEADER], identity: &[u8; IDENTITY]) -> bool {
-    header.starts_with(MAGIC) && header[MAGIC.len()..] == identity[..]
+    (header.starts_with(MAGIC_V3) || header.starts_with(MAGIC)) && header[MAGIC_V3.len()..] == identity[..]
 }
 
-/// Verify the entire snapshot before trusting any mapping.
+fn matches_v3_header(header: &[u8; HEADER], identity: &[u8; IDENTITY]) -> bool {
+    header.starts_with(MAGIC_V3) && header[MAGIC_V3.len()..] == identity[..]
+}
+
+/// Verify the entire snapshot before trusting any mapping. Accepts v3 (`VICMAN03`)
+/// and, for backwards-compatible reads, v2 (`VICMAN02`).
 fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
     let (body, digest) = bytes.split_last_chunk::<{ blake3::OUT_LEN }>()?;
     let (header, payload) = body.split_first_chunk::<HEADER>()?;
@@ -1239,8 +1272,8 @@ fn snapshot(
 ) -> Vec<u8> {
     let end = HEADER + entries.len() * RECORD;
     let mut bytes = vec![0; end + blake3::OUT_LEN];
-    bytes[..MAGIC.len()].copy_from_slice(MAGIC);
-    bytes[MAGIC.len()..HEADER].copy_from_slice(identity);
+    bytes[..MAGIC_V3.len()].copy_from_slice(MAGIC_V3);
+    bytes[MAGIC_V3.len()..HEADER].copy_from_slice(identity);
     let (records, _) = bytes[HEADER..end].as_chunks_mut::<RECORD>();
     for (record, (key, name)) in records.iter_mut().zip(entries) {
         record[..16].copy_from_slice(&key);
@@ -1286,7 +1319,7 @@ fn trim_manifests(current: &Path) {
     let Ok(files) = std::fs::read_dir(dir) else { return };
     let mut others: Vec<_> = files.flatten().filter_map(|file| {
         let name = file.file_name();
-        let hex = name.to_str()?.strip_prefix(FILE_PREFIX)?.strip_suffix(".bin")?;
+        let hex = name.to_str()?.strip_prefix(FILE_PREFIX_V3)?.strip_suffix(".bin")?;
         let identity = *blake3::Hash::from_hex(hex).ok()?.as_bytes();
         let path = file.path();
         if path == current || path != manifest_path(dir, &identity) || !file.file_type().ok()?.is_file() {
@@ -1302,7 +1335,7 @@ fn trim_manifests(current: &Path) {
     for (modified, path, identity) in others.into_iter().rev() {
         let mut header = [0; HEADER];
         if File::open(&path).and_then(|mut f| f.read_exact(&mut header)).is_err()
-            || !matches_header(&header, &identity)
+            || !matches_v3_header(&header, &identity)
         {
             continue;
         }
@@ -1348,9 +1381,9 @@ pub(super) fn to_hex(bytes: &[u8; 16]) -> String {
 struct Parts {
     /// The blobs' folder (adapter, driver and PIX mode, or vkd3d-proton's host).
     dir: Vec<u8>,
-    /// The executable's hash: the translator, the host's description of a
-    /// pipeline and every other compiled part.
-    exe: [u8; 32],
+    /// Normalized digest of the translator's sources (`shader_cache::translator_sources_digest`):
+    /// executable-independent so non-translator rebuilds keep the manifest warm.
+    translator: [u8; 32],
     /// The translation's settings ([`translation_settings`]); its sources
     /// are in [`Parts::exe`].
     translation: [u8; 32],
@@ -1382,9 +1415,9 @@ impl Parts {
             hash.update(&(bytes.len() as u64).to_le_bytes());
             hash.update(bytes);
         };
-        part(VERSION);
+        part(VERSION_V3);
         part(&self.dir);
-        part(&self.exe);
+        part(&self.translator);
         part(&self.translation);
         let postfx = self.postfx;
         part(&[postfx.vignette, postfx.gradient, postfx.dof, postfx.heat_haze].map(u8::from));
@@ -1404,21 +1437,14 @@ impl Parts {
     }
 }
 
-/// This run's identity, `None` (no manifest) if the executable cannot be read.
+/// This run's executable-independent v3 identity.
 fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
-    let exe = match exe_hash() {
-        Ok(exe) => exe,
-        Err(e) => {
-            tracing::warn!(error = %e, "pipeline warm manifest: off, the executable cannot be read");
-            return None;
-        }
-    };
     // Key the same active shadow variant as the pipeline workers. Without a
     // selected adapter there is no reliable replacement identity to reuse.
     crate::host::host()?;
     let parts = Parts {
         dir: dir.as_os_str().as_encoded_bytes().to_vec(),
-        exe,
+        translator: crate::shader_cache::translator_sources_digest(),
         translation: translation_settings(),
         // The settings file is read before the title runs (`bwcompat_hle::settings::load`),
         // so before its first pipeline loads the manifest (`make::listed`).
@@ -1471,6 +1497,7 @@ fn translation_settings_for(float_bits: u32) -> [u8; 32] {
     *hash.finalize().as_bytes()
 }
 
+#[allow(dead_code)]
 fn exe_hash() -> io::Result<[u8; 32]> {
     let file = File::open(std::env::current_exe()?)?;
     let mut hash = blake3::Hasher::new();
@@ -1574,7 +1601,7 @@ mod tests {
     fn parts() -> Parts {
         Parts {
             dir: b"F:/cache/pipelines/blobs".to_vec(),
-            exe: [1; 32],
+            translator: [1; 32],
             translation: [2; 32],
             postfx: Strips::default(),
             diagnostics: false,
@@ -1598,7 +1625,7 @@ mod tests {
         type Flip = fn(&mut Parts);
         let flips: [(&str, Flip); 20] = [
             ("dir", |p| p.dir.push(b'2')),
-            ("exe", |p| p.exe[31] ^= 1),
+            ("translator", |p| p.translator[31] ^= 1),
             ("translation settings", |p| p.translation[0] ^= 1),
             ("depth of field left out", |p| p.postfx.dof = true),
             ("vignette left out", |p| p.postfx.vignette = true),
@@ -1882,7 +1909,7 @@ mod tests {
 
         let (loaded, found) = load_from(&dir, identity, Mode::Verify);
         assert_eq!(found, "none");
-        assert_eq!(loaded.path, dir.join(format!("warm-manifest-v2-{hex}.bin")));
+        assert_eq!(loaded.path, dir.join(format!("warm-manifest-v3-{hex}.bin")));
         assert!(state(&loaded).entries.is_empty());
         assert!(flush_loaded(&loaded).is_none());
         *state(&loaded) = State { entries: Entries::from([(name(1), name(3))]), dirty: true };
@@ -2003,7 +2030,7 @@ mod tests {
         let bytes = encode(&identity, entries.clone());
         assert_eq!(bytes.len(), HEADER + 3 * RECORD + blake3::OUT_LEN);
         let (body, digest) = bytes.split_at(HEADER + 3 * RECORD);
-        assert_eq!(&body[..MAGIC.len()], b"VICMAN02");
+        assert_eq!(&body[..MAGIC_V3.len()], b"VICMAN03");
         assert_eq!(digest, blake3::hash(body).as_bytes());
         let expected: Entries = entries.iter().copied().collect();
         assert_eq!(decode(&bytes, &identity), Some(expected));
@@ -2050,6 +2077,12 @@ mod tests {
         let mut v1 = body.clone();
         v1[..MAGIC.len()].copy_from_slice(b"VICMAN01");
         check_invalid(v1);
+        // v2 remains readable for backwards compatibility when its digest matches.
+        let mut v2 = body.clone();
+        v2[..MAGIC.len()].copy_from_slice(b"VICMAN02");
+        let v2_digest = blake3::hash(&v2);
+        v2.extend_from_slice(v2_digest.as_bytes());
+        assert!(decode(&v2, &id).is_some());
         let mut torn = body.clone();
         torn.pop();
         check_invalid(torn);
@@ -2111,6 +2144,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn retranslate_only_forces_normal_decision_to_retranslate_and_reuse_blobs() {
+        assert_eq!(
+            warm_decision_for_cache_mode(
+                Mode::On,
+                bwcompat_pipeline::CacheMode::RetranslateOnly,
+                true,
+                true,
+                true
+            ),
+            Warm::Normal
+        );
+        assert_eq!(
+            warm_decision_for_cache_mode(
+                Mode::On,
+                bwcompat_pipeline::CacheMode::Normal,
+                true,
+                true,
+                true
+            ),
+            Warm::Skip
+        );
     }
 
     #[test]
