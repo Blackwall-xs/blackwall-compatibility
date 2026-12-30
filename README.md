@@ -40,7 +40,7 @@ GPL-3.0-or-later. See `LICENSE`.
 cargo build --release -p bwcompat --bin bwcompat
 ```
 
-The executable is written to `target\release\bwcompat.exe`.
+The executable is written to `target\release\bwcompat.exe`. This fast build uses ThinLTO. For a shipped build with Fat LTO run `cargo build --profile dist -p bwcompat --bin bwcompat` (output in `target\dist\bwcompat.exe`). See `docs/build-performance.md` for the build script, x86-64-v3, PGO and tuning switches.
 
 The native path is a separate workspace:
 
