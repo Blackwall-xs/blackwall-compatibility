@@ -2097,7 +2097,7 @@ fn paint_footer(
     let cap_h = 22.0 * s;
 
     // Right-aligned Blackwall Compatibility version & theme tag.
-    let sig = draw_text!("BLACKWALL COMPATIBILITY v{} · {theme_name}", env!("CARGO_PKG_VERSION"));
+    let sig = draw_text!("BLACKWALL v{} · {theme_name}", crate::RELEASE_VERSION);
     let (sig_w, sig_h) = Canvas::measure_text(FontStyle::Numeric, 11.0 * s, &sig);
     let sig_x = foot.right() - 22.0 * s;
     canvas.draw_text(

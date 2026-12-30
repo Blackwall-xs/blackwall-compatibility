@@ -14561,6 +14561,8 @@ impl Host {
                     // line behind.
                     if flight.queue == crate::queues::GRAPHICS {
                         crate::tickhold::landed(flight.number, flight.at, landing);
+                        crate::pace_policy::landed(flight.number);
+                        crate::lag_probe::landed(flight.number);
                     }
                     for (run, &i) in flight.order.iter().enumerate() {
                         crate::cardzones::layers_landed(&mut flight.layers, run, flight.sent_at);
@@ -21442,6 +21444,7 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            crate::bench::frame(dt_us, crate::dlssfg::generated_each());
             crate::abtest::frame(dt_us, frame_draws, h_us[HITCH_PREP]);
             crate::cutlog::frame(dt_us, frame_draws, h_us[HITCH_PSO_WAIT]);
             crate::cardawake::frame(frame_draws);
@@ -21512,6 +21515,12 @@ impl Meter {
         let [cpu, gpu] = [0, 1].map(|i| {
             SUBMISSION_US[i].swap(0, Ordering::Relaxed) as f64 / 1000.0 / frames
         });
+        if crate::bench::enabled() {
+            let vram = crate::host::host()
+                .and_then(|h| h.video_memory_groups())
+                .map(|g| g[0][1]);
+            crate::bench::second(cpu, gpu, vram);
+        }
         closing::line(frames);
         let prep = PREPARING.each_ref().map(|v| v.swap(0, Ordering::Relaxed));
         let back = COPY_BACK.each_ref().map(|v| v.swap(0, Ordering::Relaxed));
@@ -22235,8 +22244,20 @@ impl Host {
                 if sync_interval != 0 {
                     crate::tickhold::synced_to(monitor_refresh(p.hwnd, &p.swap_chain));
                 }
+                // Present pacing policy: authorise this present on the fixed
+                // cadence grid (refresh locked), holding an early present to
+                // its deadline. Generated frames and tearing presents keep
+                // their own cadence and are not held. The F10 menu sets the
+                // menu frame cap and pauses generated frames.
+                crate::pace_policy::set_menu_open(crate::overlay::menu_shown());
+                crate::pace_policy::authorise_present(
+                    xefg || crate::dlssfg::generated_each() != 0,
+                    (flags.0 & DXGI_PRESENT_ALLOW_TEARING.0) != 0,
+                );
                 let present_t0 = std::time::Instant::now();
                 presented(p.swap_chain.Present(sync_interval, flags));
+                crate::pace_policy::presented(flown);
+                crate::lag_probe::presented(flown);
                 let present_us = present_t0.elapsed().as_micros() as u64;
                 crate::shown::title_presented();
                 note_hitch_us(HITCH_PRESENT, present_us);
