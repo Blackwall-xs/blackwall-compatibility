@@ -715,13 +715,19 @@ pub(crate) extern "system" fn wait(
         // after the flip's wait below, so the pacer's sleep is not counted
         // as the title's submission.
         crate::reflex::frame_origin();
+        crate::pace_policy::frame_origin();
         if !token.is_null() {
             // SAFETY: checked non-null; the title passes its token.
             unsafe { token.write(frame) };
         }
     } else if !origin && hr == S_OK {
         // The blocking wait before the present (the flip) has slept: the
-        // frame's submission begins now, as Reflex is to count it.
+        // frame's submission begins now, as Reflex is to count it. The flip
+        // wait settles on the card done with the presents the frame latency
+        // mode asks for ([`crate::pace_policy`]).
+        if !poll {
+            crate::pace_policy::settle_before_submit();
+        }
         crate::reflex::submit_begin();
     }
     #[cfg(feature = "diagnostics")]

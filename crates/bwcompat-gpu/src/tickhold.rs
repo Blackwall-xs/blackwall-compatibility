@@ -845,7 +845,7 @@ pub(crate) fn roomy() -> bool {
 /// it, in microseconds.
 pub(crate) fn tick(frame: u64, keep: bool, slept: u64) -> u64 {
     let before = us(Instant::now());
-    let at = if keep {
+    let planned = if keep {
         let mut hold = hold();
         if hold.stuck() {
             give_up();
@@ -853,6 +853,19 @@ pub(crate) fn tick(frame: u64, keep: bool, slept: u64) -> u64 {
         hold.plan(frame, before)
     } else {
         None
+    };
+    // The present policy's origin pace wait: sleep until the latest start
+    // that still meets the next authorised present deadline, learned from the
+    // origin to the present ([`crate::pace_policy`]).
+    let policy = if keep {
+        crate::pace_policy::latest_origin_start().map(us)
+    } else {
+        None
+    };
+    let at = match (planned, policy) {
+        (Some(a), Some(p)) => Some(a.min(p)),
+        (a, None) => a,
+        (None, Some(p)) => Some(p),
     };
     if let Some(at) = at {
         let _zone = bwcompat_tracy::zone!("the layer's hold before the game tick");

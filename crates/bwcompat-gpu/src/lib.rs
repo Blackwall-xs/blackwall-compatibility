@@ -50,6 +50,8 @@ pub(crate) mod hudless;
 pub(crate) mod nvapi;
 pub mod nvprofile;
 #[allow(dead_code)]
+pub(crate) mod pace_policy;
+#[allow(dead_code)]
 pub(crate) mod pacing;
 #[allow(dead_code)]
 pub(crate) mod present_queue;
