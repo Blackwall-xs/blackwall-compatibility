@@ -229,12 +229,6 @@ pub(crate) fn set_menu_open(open: bool) {
     MENU_OPEN.store(open, Ordering::Relaxed);
 }
 
-/// Whether a title menu is open for the menu frame cap and frame-generation
-/// pause guard.
-pub(crate) fn menu_open() -> bool {
-    MENU_OPEN.load(Ordering::Relaxed) || crate::overlay::menu_shown()
-}
-
 struct State {
     grid: Grid,
     /// The actual time the last present was handed over (0: none).

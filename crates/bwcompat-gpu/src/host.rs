@@ -21444,6 +21444,7 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            crate::bench::frame(dt_us, crate::dlssfg::generated_each());
             crate::abtest::frame(dt_us, frame_draws, h_us[HITCH_PREP]);
             crate::cutlog::frame(dt_us, frame_draws, h_us[HITCH_PSO_WAIT]);
             crate::cardawake::frame(frame_draws);
@@ -21514,6 +21515,12 @@ impl Meter {
         let [cpu, gpu] = [0, 1].map(|i| {
             SUBMISSION_US[i].swap(0, Ordering::Relaxed) as f64 / 1000.0 / frames
         });
+        if crate::bench::enabled() {
+            let vram = crate::host::host()
+                .and_then(|h| h.video_memory_groups())
+                .map(|g| g[0][1]);
+            crate::bench::second(cpu, gpu, vram);
+        }
         closing::line(frames);
         let prep = PREPARING.each_ref().map(|v| v.swap(0, Ordering::Relaxed));
         let back = COPY_BACK.each_ref().map(|v| v.swap(0, Ordering::Relaxed));

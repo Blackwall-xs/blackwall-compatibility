@@ -4,6 +4,7 @@
 //! the user's cache directory (outside the repository).
 
 mod agility;
+mod benchmark;
 mod census;
 mod copyback;
 mod csm_tuning;
@@ -383,6 +384,52 @@ enum Command {
         #[arg(last = true)]
         title_args: Vec<String>,
     },
+    /// Benchmark the title in child runs: pacing metrics, weighted score and
+    /// JSON/CSV export with provenance (docs/benchmark.md).
+    Benchmark {
+        /// Game executable or its folder (default: BWCOMPAT_GAME_DIR).
+        #[arg(long)]
+        game: Option<PathBuf>,
+        /// Warm-up seconds before measurement starts.
+        #[arg(long, default_value_t = 5)]
+        warmup: u32,
+        /// Measurement seconds per round.
+        #[arg(long, default_value_t = 30)]
+        measure: u32,
+        /// Repeated rounds per variant.
+        #[arg(long, default_value_t = 1)]
+        rounds: u32,
+        /// Output folder for benchmark.json, benchmark.csv and round records.
+        #[arg(long, default_value = "benchmark-out")]
+        out: PathBuf,
+        /// Keep the title's frame limit during measurement (default: off).
+        #[arg(long)]
+        keep_frame_limit: bool,
+        /// Stress load: none, traffic, crowd or both.
+        #[arg(long, default_value = "none")]
+        stress: String,
+        /// Variant run: `label:KEY=VALUE,KEY=VALUE` (repeatable).
+        #[arg(long = "variant")]
+        variants: Vec<String>,
+        /// Extra environment for every run: KEY=VALUE (repeatable).
+        #[arg(long = "env")]
+        envs: Vec<String>,
+        /// Visual quality (VMAF/SSIM, 0..100) when measured.
+        #[arg(long)]
+        visual_quality: Option<f64>,
+        /// Upscaler name for the provenance record.
+        #[arg(long)]
+        upscaler: Option<String>,
+        /// Frame generation name for the provenance record.
+        #[arg(long)]
+        frame_generation: Option<String>,
+        /// Output resolution for the provenance record (WxH).
+        #[arg(long)]
+        resolution: Option<String>,
+        /// Arguments for the title, after `--`.
+        #[arg(last = true)]
+        title_args: Vec<String>,
+    },
     /// Make the native version's list of the game's pipelines from those this
     /// PC's sessions wrote (`native/docs/PC_SYSTEM.md`); a start does this by itself.
     #[command(hide = true)]
@@ -585,6 +632,37 @@ fn main() -> Result<()> {
         Command::PipelineList { out, from, game, against, carry } => {
             native::pipeline_list(&out, from, game, against.as_deref(), carry)
         }
+        Command::Benchmark {
+            game,
+            warmup,
+            measure,
+            rounds,
+            out,
+            keep_frame_limit,
+            stress,
+            variants,
+            envs,
+            visual_quality,
+            upscaler,
+            frame_generation,
+            resolution,
+            title_args,
+        } => benchmark::run(&benchmark::Options {
+            game,
+            warmup,
+            measure,
+            rounds,
+            out,
+            keep_frame_limit,
+            stress,
+            variants,
+            envs,
+            title_args,
+            visual_quality,
+            upscaler,
+            frame_generation,
+            resolution,
+        }),
         Command::Config => show_config(),
         Command::Nvprofile { dxcache_dir } => {
             let status = bwcompat_hle::nvprofile::command_with_dxcache(dxcache_dir);
@@ -649,6 +727,26 @@ mod tests {
         let text = help.to_string();
         assert!(text.split_whitespace().any(|word| word == "nvprofile"), "{text}");
         assert!(text.contains("nv-profile"), "{text}");
+    }
+
+    #[test]
+    fn benchmark_cli_defaults_keep_frame_limit_off_and_accepts_variants() {
+        let cli = Cli::try_parse_from([
+            "bwcompat", "benchmark", "--game", "game.exe", "--rounds", "2",
+            "--variant", "capped:BWCOMPAT_FRAME_CAP=60", "--", "-windowed",
+        ])
+        .unwrap();
+        match cli.command {
+            Command::Benchmark { rounds, keep_frame_limit, variants, title_args, .. } => {
+                assert_eq!(rounds, 2);
+                assert!(!keep_frame_limit);
+                assert_eq!(variants, vec!["capped:BWCOMPAT_FRAME_CAP=60"]);
+                assert_eq!(title_args, vec!["-windowed"]);
+            }
+            _ => panic!("not benchmark"),
+        }
+        let cli = Cli::try_parse_from(["bwcompat", "benchmark", "--keep-frame-limit"]).unwrap();
+        assert!(matches!(cli.command, Command::Benchmark { keep_frame_limit: true, .. }));
     }
 
     #[test]

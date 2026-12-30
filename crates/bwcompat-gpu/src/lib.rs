@@ -50,8 +50,11 @@ pub(crate) mod hudless;
 pub(crate) mod nvapi;
 pub mod nvprofile;
 #[allow(dead_code)]
+/// Blackwall release version shown in the overlay (matches the Lilith launcher).
+pub const RELEASE_VERSION: &str = "0.0.2";
 pub(crate) mod pace_policy;
 pub(crate) mod lag_probe;
+pub mod bench;
 #[allow(dead_code)]
 pub(crate) mod pacing;
 #[allow(dead_code)]

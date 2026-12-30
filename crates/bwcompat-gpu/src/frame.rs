@@ -231,6 +231,11 @@ fn flip_rebase() -> bool {
 /// `WM_ACTIVATE`, [`set_window_focused`]). Starts focused, so headless and
 /// automated runs never throttle.
 static WINDOW_FOCUSED: AtomicBool = AtomicBool::new(true);
+
+/// Whether the game window holds focus (for the benchmark invalid-run flag).
+pub(crate) fn focused() -> bool {
+    WINDOW_FOCUSED.load(Ordering::Relaxed)
+}
 /// The frame interval while unfocused, in microseconds (`BWCOMPAT_UNFOCUSED_FPS`,
 /// [`apply_unfocused_fps`]); 0: no cap.
 static UNFOCUSED_CAP_US: AtomicU64 = AtomicU64::new(0);
@@ -484,6 +489,8 @@ pub fn restore_title_fps(fps: Option<u32>) {
 
 impl FrameClock {
     fn apply(&mut self, configured: Option<u32>, title: Option<u32>, frame: u64) {
+        // Benchmark measurement runs uncapped unless --keep-frame-limit is set.
+        let (configured, title) = if crate::bench::uncapped() { (None, None) } else { (configured, title) };
         self.configured_fps = configured;
         let Some(fps) = configured.or(title).filter(|&f| f > 0) else {
             self.live = None;

@@ -107,6 +107,10 @@ pub fn run(
     use bwcompat_hle::{HleResolver, HostPolicy};
     use bwcompat_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
+    // Benchmark stress load (crowd and traffic density) when the benchmark CLI asks for it.
+    if execute {
+        crate::benchmark::apply_stress_env();
+    }
     // A title that relaunched itself: the old process must be gone first.
     bwcompat_hle::modules::lifecycle::wait_for_previous();
     let cfg = bwcompat_core::Config::load()?;
