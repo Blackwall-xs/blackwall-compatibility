@@ -35,6 +35,8 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, AtomicU64, A
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use bwcompat_pipeline::resident::RetireQueue;
+use bwcompat_pipeline::sched;
 use crate::drivercache;
 use crate::host::FastMap;
 use crate::list::{WorkerSlot, pack_owner, unpack_owner};
@@ -909,6 +911,17 @@ impl Pending {
             Some(name) => super::blobs::on_disk(&super::manifest::to_hex(name)),
             None => hydrate::cached(self),
         }
+    }
+
+    /// The cold-work priority band of this pipeline ([`sched::rank`]):
+    /// compute, asked-for and drawn work is P0; shadows and other graphics
+    /// preloads P1; queued, predicted and related work P2.
+    fn cold_rank(&self) -> sched::Priority {
+        if self.computes() {
+            return sched::Priority::P0;
+        }
+        let requested = self.queue_state.load(Ordering::Relaxed) == REQUESTED;
+        sched::rank(requested, self.preload_tier())
     }
 
     /// Whether it is a compute pipeline.
@@ -3646,13 +3659,26 @@ impl Queue {
         }
     }
 
+    #[cfg(test)]
     fn pop_deferred(&mut self, worker: usize) -> Option<Arc<Pending>> {
+        self.pop_deferred_lane(worker, false)
+    }
+
+    /// [`pop_deferred`] for a lane: `on_disk_only` keeps cold work for the
+    /// compile lane (a hydration worker only takes deferred jobs it can load
+    /// from a blob).
+    fn pop_deferred_lane(&mut self, worker: usize, on_disk_only: bool) -> Option<Arc<Pending>> {
         for _ in 0..DEFERRED_SCAN {
             let p = self.deferred.pop_front()?;
             let untouched = p.queue_state.load(Ordering::Relaxed) == NOT_QUEUED
                 && p.asked.load(Ordering::Relaxed) == u64::MAX
                 && !p.warmed.load(Ordering::Relaxed)
                 && p.made.get().is_none();
+            if untouched && on_disk_only && !p.blob_on_disk() {
+                // Keep it for a compile-lane worker, in front of the rest.
+                self.deferred.push_front(p);
+                return None;
+            }
             if untouched {
                 self.begin(worker, &p);
                 return Some(p);
@@ -3759,6 +3785,118 @@ impl Queue {
                 .unwrap_or(0)
         };
         lane.remove(at)
+    }
+
+    /// The first job in `lane` matching `state`, whether its blob is on
+    /// disk and, when `rank` is given, that priority band ([`Pending::cold_rank`]),
+    /// within [`GRAPHICS_SCAN`] of the front (requested work is scanned
+    /// whole). Stale entries before it are dropped; the found job is removed
+    /// and not yet begun.
+    fn pop_lane_job(
+        lane: &mut VecDeque<Arc<Pending>>,
+        compiling: &[(usize, usize)],
+        state: u8,
+        want_on_disk: bool,
+        rank: Option<sched::Priority>,
+    ) -> Option<Arc<Pending>> {
+        while lane.front().is_some_and(|p| p.queue_state.load(Ordering::Relaxed) != state) {
+            lane.pop_front();
+        }
+        if lane.is_empty() {
+            return None;
+        }
+        let at = if state == REQUESTED {
+            lane.iter().position(|p| {
+                p.queue_state.load(Ordering::Relaxed) == state
+                    && p.blob_on_disk() == want_on_disk
+                    && rank.is_none_or(|want| p.cold_rank() == want)
+            })?
+        } else {
+            let limit = GRAPHICS_SCAN.min(lane.len());
+            lane.iter().take(limit).position(|p| {
+                p.queue_state.load(Ordering::Relaxed) == state
+                    && p.blob_on_disk() == want_on_disk
+                    && rank.is_none_or(|want| p.cold_rank() == want)
+                    && (want_on_disk || !p.stage_keys().any(|(k, _)| compiling.iter().any(|&(_, c)| c == k)))
+            })?
+        };
+        lane.remove(at)
+    }
+
+    /// Takes the first matching job across the queue's lanes, in priority
+    /// order (asked for, compute, drawn, shadows, other, queued).
+    fn pop_lane_across(
+        &mut self, want_on_disk: bool, rank: Option<sched::Priority>,
+    ) -> Option<Arc<Pending>> {
+        let compiling = &self.compiling;
+        let pop = |lane: &mut VecDeque<Arc<Pending>>, state: u8| {
+            Self::pop_lane_job(lane, compiling, state, want_on_disk, rank)
+        };
+        let mut popped = None;
+        // Only P0 can match an asked-for pipeline; other bands skip the scan.
+        if rank.is_none_or(|want| want == sched::Priority::P0) {
+            popped = pop(&mut self.requested, REQUESTED);
+        }
+        if popped.is_none() {
+            popped = pop(&mut self.compute_queued, QUEUED);
+        }
+        if popped.is_none() {
+            popped = pop(&mut self.preload_drawn, QUEUED);
+        }
+        if popped.is_none() {
+            popped = pop(&mut self.preload_shadows, QUEUED);
+        }
+        if popped.is_none() {
+            popped = pop(&mut self.preload_other, QUEUED);
+        }
+        if popped.is_none() {
+            popped = pop(&mut self.queued, QUEUED);
+        }
+        popped
+    }
+
+    /// Pops a job for `lane` ([`sched::Lane`]). A hydration worker takes
+    /// only jobs whose blob is on disk, in priority order (asked for,
+    /// compute, drawn, shadows, other, queued). A cold compile worker first
+    /// takes jobs without a blob in its own priority band
+    /// ([`sched::compile_worker_rank`]), then cold work in any band, and
+    /// falls back to any queued job when no cold work is left. A hydration
+    /// worker that consumed a shared wake forwards it while work remains, so
+    /// a sleeping compile worker is not left behind.
+    fn pop_lane(&mut self, worker: usize, lane: sched::Lane) -> Option<Arc<Pending>> {
+        self.pop_lane_in(worker, lane, pipeline_lanes())
+    }
+
+    /// [`pop_lane`] against an explicit topology plan (tests pick the bands).
+    fn pop_lane_in(
+        &mut self, worker: usize, lane: sched::Lane, plan: &sched::Plan,
+    ) -> Option<Arc<Pending>> {
+        self.done(worker);
+        let hydrate = lane == sched::Lane::Hydrate;
+        let popped = if hydrate {
+            self.pop_lane_across(true, None)
+        } else {
+            let band = sched::compile_worker_rank(worker, plan);
+            let mut popped = band.and_then(|rank| self.pop_lane_across(false, Some(rank)));
+            if popped.is_none() {
+                popped = self.pop_lane_across(false, None);
+            }
+            if popped.is_none() {
+                return self.pop(worker);
+            }
+            popped
+        };
+        if let Some(p) = popped {
+            self.begin(worker, &p);
+            if hydrate && self.has_jobs() {
+                Work::Any.signal().notify_one();
+            }
+            return Some(p);
+        }
+        if self.has_jobs() {
+            Work::Any.signal().notify_one();
+        }
+        None
     }
 }
 
@@ -4057,27 +4195,38 @@ struct PipelineOwnerGuard<'a> {
     slot: &'a WorkerSlot,
     token: u64,
     bulk: bool,
+    /// Whether this worker's baseline is `NORMAL` while `bulk` holds (the
+    /// hydration lane); cold compile workers stay `BELOW_NORMAL`.
+    baseline_normal: bool,
     /// The worker compiles this one on any core ([`lend_all_cores`]).
     all_cores: bool,
     current_bulk: &'a mut Option<bool>,
 }
 
 impl<'a> PipelineOwnerGuard<'a> {
+    #[cfg(test)]
     fn begin(
         p: Arc<Pending>, slot: &'a WorkerSlot, index: usize, bulk: bool,
         current_bulk: &'a mut Option<bool>,
     ) -> Self {
+        Self::begin_in(p, slot, index, bulk, bulk, current_bulk)
+    }
+
+    fn begin_in(
+        p: Arc<Pending>, slot: &'a WorkerSlot, index: usize, bulk: bool, baseline_normal: bool,
+        current_bulk: &'a mut Option<bool>,
+    ) -> Self {
         let token = pack_owner(index, slot.begin_recording());
         p.owner.store(token, Ordering::SeqCst);
-        Self { p, slot, token, bulk, all_cores: false, current_bulk }
+        Self { p, slot, token, bulk, baseline_normal, all_cores: false, current_bulk }
     }
 
     fn prepare(&mut self) {
         let current_bulk = &mut *self.current_bulk;
         // REQUESTED means queue order only. A first draw can fall back or
         // return immediately without ever blocking on this worker.
-        if *current_bulk != Some(self.bulk) {
-            self.slot.if_unboosted(|| sync_worker_priority(self.bulk, current_bulk));
+        if *current_bulk != Some(self.baseline_normal) {
+            self.slot.if_unboosted(|| sync_worker_priority(self.baseline_normal, current_bulk));
         }
         // A draw with one of these waits in full however long it takes, so
         // it starts on the fast cores, at the background priority.
@@ -4110,7 +4259,7 @@ impl Drop for PipelineOwnerGuard<'_> {
         // A donation can beat prepare() after a bulk transition. The restored
         // baseline then belongs to this job, not to the cached worker mode.
         let raised = self.slot.is_boosted();
-        let baseline = if self.bulk { 0 } else { -1 };
+        let baseline = if self.baseline_normal { 0 } else { -1 };
         self.slot.ensure_normal_with(|_, _, _| set_compile_priority(baseline));
         if raised || self.all_cores {
             // Forget the background selection a donation cleared, so the
@@ -4140,6 +4289,8 @@ fn next<'a>(
     mut hydration: Option<&mut hydrate::Pass>,
 ) -> Option<Job<'a>> {
     let drawn_floor = drawn_preload_floor();
+    let lanes = pipeline_lanes();
+    let hydrate_lane = sched::is_hydrate_worker(worker, lanes);
     let mut queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     let world_caps = (in_world_worker_cap(), in_world_requested_cap());
     loop {
@@ -4187,8 +4338,12 @@ fn next<'a>(
                 .unwrap_or_else(|e| e.into_inner()).0;
             continue;
         }
+        let lane = if hydrate_lane { sched::Lane::Hydrate } else { sched::Lane::Compile };
         let popped = match work {
-            Work::Any => queue.pop(worker),
+            // A hydration worker in the requested-only band still hydrates
+            // queued on-disk blobs in play: requested is queue order only.
+            Work::Any => queue.pop_lane(worker, lane),
+            Work::Requested if hydrate_lane => queue.pop_lane(worker, lane),
             Work::Requested => queue.pop_requested(worker),
             Work::Parked => {
                 queue.done(worker);
@@ -4199,7 +4354,8 @@ fn next<'a>(
             // Publish while still holding QUEUE. A failed claim can now
             // immediately donate priority, even before the first make call.
             let slot = &PIPELINE_WORKER_SLOTS.get().unwrap()[worker];
-            return Some(Job::Make(PipelineOwnerGuard::begin(p, slot, worker, bulk, current_bulk)));
+            let normal = worker_normal_priority(hydrate_lane, bulk);
+            return Some(Job::Make(PipelineOwnerGuard::begin_in(p, slot, worker, bulk, normal, current_bulk)));
         }
         // Reserve a worker for demand and recheck after sampling outside QUEUE.
         let has_deferred = worker < DRAIN_WORKERS && !queue.deferred.is_empty();
@@ -4215,11 +4371,13 @@ fn next<'a>(
                 continue;
             }
             if room {
-                if let Some(p) = queue.pop_deferred(worker) {
+                if let Some(p) = queue.pop_deferred_lane(worker, hydrate_lane) {
                     let slot = &PIPELINE_WORKER_SLOTS.get().unwrap()[worker];
-                    return Some(Job::Deferred(PipelineOwnerGuard::begin(p, slot, worker, false, current_bulk)));
+                    let normal = worker_normal_priority(hydrate_lane, false);
+                    return Some(Job::Deferred(PipelineOwnerGuard::begin_in(
+                        p, slot, worker, false, normal, current_bulk,
+                    )));
                 }
-                continue;
             }
         }
         // With nothing to make in play, one worker makes those let go as cold
@@ -4227,7 +4385,8 @@ fn next<'a>(
         if playing && worker == again::worker(cap, plan.steady) && let Some(due) = again::due() {
             if due.is_zero() && let Some(p) = again::claim() {
                 let slot = &PIPELINE_WORKER_SLOTS.get().unwrap()[worker];
-                return Some(Job::Again(PipelineOwnerGuard::begin(p, slot, worker, bulk, current_bulk)));
+                let normal = worker_normal_priority(hydrate_lane, bulk);
+                return Some(Job::Again(PipelineOwnerGuard::begin_in(p, slot, worker, bulk, normal, current_bulk)));
             }
             if let Some(due) = again::due() {
                 queue = work.signal().wait_timeout(queue, due.max(again::GAP)).unwrap_or_else(|e| e.into_inner()).0;
@@ -4463,6 +4622,86 @@ fn intel_cpu() -> bool {
     }
     #[cfg(not(target_arch = "x86_64"))]
     false
+}
+
+/// Physical cores of the machine, for the two-lane scheduler
+/// ([`pipeline_lanes`]). Counts `RelationProcessorCore` records from
+/// `GetLogicalProcessorInformationEx`; falls back to half the logical
+/// processors when Windows will not say.
+#[cfg(windows)]
+fn physical_cores(logical: usize) -> usize {
+    use windows_sys::Win32::System::SystemInformation::{
+        GetLogicalProcessorInformationEx, RelationProcessorCore, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
+    };
+    let fallback = (logical / 2).max(1);
+    let mut len: u32 = 0;
+    // SAFETY: a null buffer asks for the size only.
+    unsafe { GetLogicalProcessorInformationEx(RelationProcessorCore, std::ptr::null_mut(), &mut len) };
+    if len == 0 {
+        return fallback;
+    }
+    // u64 words keep the buffer aligned for the records.
+    let mut buf = vec![0u64; (len as usize).div_ceil(size_of::<u64>())];
+    // SAFETY: the buffer holds `len` bytes and outlives the call.
+    let ok = unsafe {
+        GetLogicalProcessorInformationEx(
+            RelationProcessorCore,
+            buf.as_mut_ptr().cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(),
+            &mut len,
+        )
+    };
+    if ok == 0 {
+        return fallback;
+    }
+    let bytes = len as usize;
+    let mut cores = 0usize;
+    let mut at = 0usize;
+    while at + size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>() <= bytes {
+        // SAFETY: `at` stays inside the returned buffer; records start at
+        // 8-byte aligned offsets and their own `Size` advances to the next.
+        let rec = unsafe { &*buf.as_ptr().cast::<u8>().add(at).cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>() };
+        let step = rec.Size as usize;
+        if step == 0 {
+            break;
+        }
+        cores += 1;
+        at += step;
+    }
+    if cores == 0 { fallback } else { cores.min(logical) }
+}
+
+#[cfg(not(windows))]
+fn physical_cores(logical: usize) -> usize {
+    (logical / 2).max(1)
+}
+
+/// The run's two-lane worker split ([`sched::Plan`]), sized once from the
+/// CPU topology: one or two fast hydration workers and the rest cold
+/// compilation workers split across P0/P1/P2.
+fn pipeline_lanes() -> &'static sched::Plan {
+    static PLAN: OnceLock<sched::Plan> = OnceLock::new();
+    PLAN.get_or_init(|| {
+        let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let physical = physical_cores(logical);
+        let plan = sched::Plan::for_topology(logical, physical);
+        tracing::info!(
+            logical,
+            physical,
+            hydrate = plan.hydrate_threads,
+            p0 = plan.compile_threads[0],
+            p1 = plan.compile_threads[1],
+            p2 = plan.compile_threads[2],
+            "pipelines: two-lane scheduler (blob hydration and below-normal cold compile)"
+        );
+        plan
+    })
+}
+
+/// Whether a pipeline worker runs at `THREAD_PRIORITY_NORMAL` baseline:
+/// the hydration lane does during bulk startup/loading, the cold compile
+/// lane always stays `BELOW_NORMAL` ([`sync_worker_priority`]).
+fn worker_normal_priority(hydrate: bool, bulk: bool) -> bool {
+    hydrate && bulk
 }
 
 /// Apply Intel's compiler cap to the warm burst as well, preserving
@@ -4821,11 +5060,12 @@ pub(super) fn bulk_building() -> bool {
 }
 
 /// Keeps a pipeline worker (or a blob writer, `super::blobs`) at
-/// `THREAD_PRIORITY_NORMAL` during bulk startup /
-/// loading builds (`bulk == true`) and `THREAD_PRIORITY_BELOW_NORMAL` during
-/// gameplay (`bulk == false`), avoiding redundant syscalls in steady state.
-pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) {
-    if *current_bulk == Some(bulk) {
+/// `THREAD_PRIORITY_NORMAL` when `normal` and `THREAD_PRIORITY_BELOW_NORMAL`
+/// otherwise, avoiding redundant syscalls in steady state. Bulk blob writers
+/// and the hydration lane pass `normal == bulk`; cold compile workers pass
+/// [`worker_normal_priority`] and stay below normal even during bulk builds.
+pub(super) fn sync_worker_priority(normal: bool, current_bulk: &mut Option<bool>) {
+    if *current_bulk == Some(normal) {
         return;
     }
     // SAFETY: a plain call on our own thread.
@@ -4834,11 +5074,11 @@ pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) 
             GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
             THREAD_PRIORITY_NORMAL,
         };
-        let prio = if bulk { THREAD_PRIORITY_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
+        let prio = if normal { THREAD_PRIORITY_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
         // Retry a rejected transition on the next job.
-        *current_bulk = SetThreadPriority(GetCurrentThread(), prio).is_ok().then_some(bulk);
+        *current_bulk = SetThreadPriority(GetCurrentThread(), prio).is_ok().then_some(normal);
     }
-    crate::host::background_thread(!bulk);
+    crate::host::background_thread(!normal);
 }
 
 pub(super) fn sync_writer_priority(bulk: bool, current_bulk: &mut Option<bool>) {
@@ -5118,11 +5358,13 @@ fn spawn_worker(i: usize, plan: WorkerPlan, prebind_on_worker: bool) -> Option<s
             // title thread's do not (`super::blobs::queue`).
             super::blobs::waits_for_room();
             let _registration = PIPELINE_WORKER_SLOTS.get().unwrap()[i].register_current_thread();
+            let lanes = pipeline_lanes();
+            let hydrate_lane = sched::is_hydrate_worker(i, lanes);
             let mut current_bulk = None;
-            sync_worker_priority(bulk_building(), &mut current_bulk);
-            // One worker, never worker zero (the one that always
-            // drains), loads released pipelines while idle in play.
-            let mut hydration = (i == 1).then(hydrate::Pass::new).flatten();
+            sync_worker_priority(worker_normal_priority(hydrate_lane, bulk_building()), &mut current_bulk);
+            // Hydration-lane workers, never worker zero (the one that always
+            // drains), load released pipelines while idle in play.
+            let mut hydration = hydrate_lane.then(hydrate::Pass::new).flatten();
             let mut hydration_bytes = 384 << 20;
             loop {
                 if leaves(i, plan.steady, startup_active()) {
@@ -5131,7 +5373,8 @@ fn spawn_worker(i: usize, plan: WorkerPlan, prebind_on_worker: bool) -> Option<s
                     return;
                 }
                 let bulk = bulk_building();
-                sync_worker_priority(bulk, &mut current_bulk);
+                let normal = worker_normal_priority(hydrate_lane, bulk);
+                sync_worker_priority(normal, &mut current_bulk);
                 if !bulk {
                     sync_driver_compiler_priority(false);
                 }
@@ -5334,6 +5577,18 @@ fn cold_register(p: &Arc<Pending>, wait: bool) -> bool {
         return false;
     }
     if pinned {
+        // The pinned core of the cold book: never let go, never swept.
+        let mut book = if wait {
+            COLD.lock().unwrap_or_else(|e| e.into_inner())
+        } else {
+            match COLD.try_lock() {
+                Ok(book) => book,
+                Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) => return true,
+            }
+        };
+        let now = crate::host::now_us();
+        book.get_or_insert_default().cold.pin(&p.key, p.clone(), now);
         return true;
     }
     let now = crate::host::now_us();
@@ -5408,6 +5663,12 @@ unsafe impl Send for Limbo {}
 
 static LIMBO: Mutex<VecDeque<Limbo>> = Mutex::new(VecDeque::new());
 
+/// Let-go pipelines whose grace period elapsed: queued with the submission
+/// count current then, drained once that many submissions finished
+/// ([`RetireQueue`]). Drained on `Present` ([`retire_on_present`]) and by
+/// the cold sweep.
+static RETIRE: Mutex<Option<RetireQueue<Limbo>>> = Mutex::new(None);
+
 /// Lets `chosen` go (a sweep chose them, not drawn for `after_us`), under
 /// one hold of the queue's lock for all: empties each one's slot if it is
 /// made and still cold, and stands it as not queued, as a released
@@ -5457,13 +5718,14 @@ fn evict_slot<T>(
     Some(taken)
 }
 
-/// Destroys what has waited in [`LIMBO`] long enough and for the submissions
-/// in flight then (`started` and `finished`: `crate::host`'s), here and not on
-/// the thread that lands submissions; then they may be made again ([`again`]).
-/// How many.
+/// Destroys what has waited in [`LIMBO`] long enough, once the submissions in
+/// flight then (`started` and `finished`: `crate::host`'s) have finished: the
+/// grace-elapsed front entries move to [`RETIRE`] with `started` as their
+/// submission, and entries whose submission finished are destroyed, here and
+/// not on the thread that lands submissions; then they may be made again
+/// ([`again`]). How many.
 fn release_limbo(now_us: u64, frame: u64, started: u64, finished: u64) -> usize {
-    let mut done = Vec::new();
-    {
+    let done = {
         let mut limbo = LIMBO.lock().unwrap_or_else(|e| e.into_inner());
         for l in limbo.iter_mut().filter(|l| l.sent.is_none()) {
             if now_us.saturating_sub(l.at_us) < LIMBO_US || frame < l.at_frame.saturating_add(LIMBO_FRAMES) {
@@ -5471,10 +5733,18 @@ fn release_limbo(now_us: u64, frame: u64, started: u64, finished: u64) -> usize 
             }
             l.sent = Some(started);
         }
-        while done.len() < RELEASE_MOST && limbo.front().is_some_and(|l| l.sent.is_some_and(|sent| sent <= finished)) {
-            done.extend(limbo.pop_front());
+        let mut retire = RETIRE.lock().unwrap_or_else(|e| e.into_inner());
+        let retire = retire.get_or_insert_with(RetireQueue::new);
+        let mut moved = 0;
+        while moved < RELEASE_MOST && limbo.front().is_some_and(|l| l.sent.is_some()) {
+            if let Some(l) = limbo.pop_front() {
+                let submitted_at = l.sent.unwrap_or(started);
+                retire.push(submitted_at, l);
+                moved += 1;
+            }
         }
-    }
+        retire.drain(finished)
+    };
     let gone: Vec<Arc<Pending>> = done
         .into_iter()
         .map(|Limbo { held, p, .. }| {
@@ -5485,6 +5755,19 @@ fn release_limbo(now_us: u64, frame: u64, started: u64, finished: u64) -> usize 
     let released = gone.len();
     again::add(gone);
     released
+}
+
+/// Drains the fence-retired pipelines after a `Present`: entries in
+/// [`LIMBO`] whose grace period passed move to [`RETIRE`] and those whose
+/// submission finished are destroyed. A quick check returns 0 without
+/// reading clocks when both queues are empty.
+pub(crate) fn retire_on_present() -> usize {
+    let limbo_empty = LIMBO.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+    let retire_empty = RETIRE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_none_or(|r| r.is_empty());
+    if limbo_empty && retire_empty {
+        return 0;
+    }
+    release_limbo(crate::host::now_us(), crate::frame::current(), crate::host::started(), crate::host::finished())
 }
 
 /// Sweeps the cold book once if memory is short (`wanted`,
@@ -5499,31 +5782,43 @@ fn cold_sweep(now_us: u64, after_us: u64, most: usize, wanted: impl FnOnce() -> 
     if empty || !wanted() {
         return 0;
     }
-    let (mut chosen, tracking) = {
+    let (chosen, tracking) = {
         let mut held = COLD.lock().unwrap_or_else(|e| e.into_inner());
         let Some(ColdBook { cold, tracked }) = held.as_mut() else { return 0 };
         // Those let go (or made again and put back meanwhile) once each.
         let mut seen = HashSet::with_capacity(tracked.len());
         tracked.retain(|p| p.cold.load(Ordering::Relaxed) == COLD_TRACKED && seen.insert(Arc::as_ptr(p) as usize));
+        // Oldest draw first: each touch moves its entry to the MRU end, so
+        // the one drawn longest ago is left at the LRU tail.
+        tracked.sort_by_key(|p| p.last_us.load(Ordering::Relaxed));
         for p in tracked.iter() {
             cold.drawn(&p.key, p.last_us.load(Ordering::Relaxed));
         }
         let mut chosen = Vec::new();
-        cold.sweep(now_us, after_us, most, true, |p| chosen.push(p));
+        let mut keep = Vec::new();
+        // One with no blob on disk would be compiled again: moved to the
+        // pinned core and never let go.
+        let swept = cold.sweep(now_us, after_us, most, true, |p| {
+            if p.blob_on_disk() {
+                chosen.push(p);
+            } else {
+                p.cold.store(COLD_PINNED, Ordering::Relaxed);
+                keep.push(p);
+            }
+        });
+        if keep.len() != swept {
+            tracing::debug!(
+                swept,
+                with_a_blob = chosen.len(),
+                "pipelines: those with no blob on disk are never let go"
+            );
+        }
+        for p in keep {
+            let key = p.key.clone();
+            cold.pin(&key, p, now_us);
+        }
         (chosen, cold.len())
     };
-    // One with no blob on disk would be compiled again: kept from now on.
-    let cold = chosen.len();
-    chosen.retain(|p| {
-        let on_disk = p.blob_on_disk();
-        if !on_disk {
-            p.cold.store(COLD_PINNED, Ordering::Relaxed);
-        }
-        on_disk
-    });
-    if chosen.len() != cold {
-        tracing::debug!(cold, with_a_blob = chosen.len(), "pipelines: those with no blob on disk are never let go");
-    }
     let let_go = evict(&chosen, now_us, after_us);
     if let_go != 0 {
         tracing::info!(
@@ -5753,6 +6048,139 @@ mod tests {
         assert!(Arc::ptr_eq(&q.pop_requested(0).unwrap(), &stale));
         assert!(Arc::ptr_eq(&q.pop_deferred(0).unwrap(), &fresh));
         assert_eq!(fresh.queue_state.load(Ordering::Relaxed), MAKING);
+    }
+
+    fn test_pending(hash: &str) -> Arc<Pending> {
+        Arc::new(Pending::new(vec![test_shader("pixel", hash)], None))
+    }
+
+    /// Gives `p` a blob name and marks that name as on disk for the test.
+    fn on_disk_blob(p: &Arc<Pending>, id: u8) -> String {
+        let mut bytes = [0u8; 16];
+        bytes[0] = 0x5a;
+        bytes[15] = id;
+        p.blob.set(bytes).unwrap();
+        let name = super::super::manifest::to_hex(&bytes);
+        super::super::blobs::mark_on_disk_for_test(&name);
+        name
+    }
+
+    #[test]
+    fn hydration_runs_at_normal_priority_only_during_bulk_and_cold_compiles_stay_background() {
+        assert!(worker_normal_priority(true, true));
+        assert!(!worker_normal_priority(true, false));
+        assert!(!worker_normal_priority(false, true));
+        assert!(!worker_normal_priority(false, false));
+    }
+
+    #[test]
+    fn cold_work_is_ranked_by_demand_and_preload_tier() {
+        let compute = Arc::new(Pending::new(vec![test_shader("compute", "0123456789abcdef")], None));
+        assert_eq!(compute.cold_rank(), sched::Priority::P0);
+        let drawn = test_pending("0000000000000001");
+        drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
+        assert_eq!(drawn.cold_rank(), sched::Priority::P0);
+        let shadow = test_pending("0000000000000002");
+        shadow.preload_tier.store(TIER_NO_DEPTH_SHADOW, Ordering::Relaxed);
+        assert_eq!(shadow.cold_rank(), sched::Priority::P1);
+        let other = test_pending("0000000000000003");
+        other.preload_tier.store(TIER_NO_DEPTH_OTHER, Ordering::Relaxed);
+        assert_eq!(other.cold_rank(), sched::Priority::P1);
+        let predicted = test_pending("0000000000000004");
+        predicted.preload_tier.store(TIER_PREDICTED, Ordering::Relaxed);
+        assert_eq!(predicted.cold_rank(), sched::Priority::P2);
+        let related = test_pending("0000000000000005");
+        related.preload_tier.store(TIER_RELATED, Ordering::Relaxed);
+        assert_eq!(related.cold_rank(), sched::Priority::P2);
+        let queued = test_pending("0000000000000006");
+        queued.preload_tier.store(TIER_NONE, Ordering::Relaxed);
+        assert_eq!(queued.cold_rank(), sched::Priority::P2);
+        // A draw asking makes any of them P0.
+        queued.queue_state.store(REQUESTED, Ordering::Relaxed);
+        assert_eq!(queued.cold_rank(), sched::Priority::P0);
+    }
+
+    #[test]
+    fn hydrate_lane_takes_only_on_disk_blobs_and_compile_lane_prefers_cold_work() {
+        let plan = sched::Plan::for_topology(8, 4);
+        let mut q = Queue::new();
+        let cold_drawn = test_pending("0000000000000011");
+        cold_drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
+        let cold_shadow = test_pending("0000000000000012");
+        cold_shadow.preload_tier.store(TIER_NO_DEPTH_SHADOW, Ordering::Relaxed);
+        let cold_predicted = test_pending("0000000000000013");
+        cold_predicted.preload_tier.store(TIER_PREDICTED, Ordering::Relaxed);
+        let warm_requested = test_pending("0000000000000014");
+        let warm_shadow = test_pending("0000000000000015");
+        warm_shadow.preload_tier.store(TIER_NO_DEPTH_SHADOW, Ordering::Relaxed);
+        let names = [on_disk_blob(&warm_requested, 0x21), on_disk_blob(&warm_shadow, 0x22)];
+        q.push(&warm_shadow, QUEUED);
+        q.push(&warm_requested, REQUESTED);
+        q.push(&cold_drawn, QUEUED);
+        q.push(&cold_shadow, QUEUED);
+        q.push(&cold_predicted, QUEUED);
+
+        // Hydration lane: asked-for on-disk first, then the on-disk shadow;
+        // it never takes cold work, even when cold work is all that is left.
+        let first = q.pop_lane_in(1, sched::Lane::Hydrate, &plan).unwrap();
+        assert!(Arc::ptr_eq(&first, &warm_requested));
+        let second = q.pop_lane_in(1, sched::Lane::Hydrate, &plan).unwrap();
+        assert!(Arc::ptr_eq(&second, &warm_shadow));
+        assert!(q.pop_lane_in(1, sched::Lane::Hydrate, &plan).is_none());
+        assert!(q.has_jobs());
+
+        // Compile workers take cold work in their own band first: a P1
+        // worker takes the shadow ahead of the drawn (P0) and predicted (P2).
+        let third = q.pop_lane_in(5, sched::Lane::Compile, &plan).unwrap();
+        assert!(Arc::ptr_eq(&third, &cold_shadow));
+        let fourth = q.pop_lane_in(7, sched::Lane::Compile, &plan).unwrap();
+        assert!(Arc::ptr_eq(&fourth, &cold_predicted));
+        let fifth = q.pop_lane_in(0, sched::Lane::Compile, &plan).unwrap();
+        assert!(Arc::ptr_eq(&fifth, &cold_drawn));
+        assert!(!q.has_jobs());
+
+        for name in &names {
+            super::super::blobs::clear_on_disk_for_test(name);
+        }
+    }
+
+    #[test]
+    fn compile_lane_falls_back_to_other_bands_then_any_queued_work() {
+        let plan = sched::Plan::for_topology(8, 4);
+        let mut q = Queue::new();
+        let cold_drawn = test_pending("0000000000000021");
+        cold_drawn.preload_tier.store(TIER_DRAWN, Ordering::Relaxed);
+        let warm = test_pending("0000000000000022");
+        let name = on_disk_blob(&warm, 0x31);
+        q.push(&cold_drawn, QUEUED);
+        q.push(&warm, QUEUED);
+        // A P1 worker takes the P0 cold job when no P1 work is left.
+        let first = q.pop_lane_in(5, sched::Lane::Compile, &plan).unwrap();
+        assert!(Arc::ptr_eq(&first, &cold_drawn));
+        // No cold work left: it falls back to the on-disk job.
+        let second = q.pop_lane_in(5, sched::Lane::Compile, &plan).unwrap();
+        assert!(Arc::ptr_eq(&second, &warm));
+        assert!(!q.has_jobs());
+        super::super::blobs::clear_on_disk_for_test(&name);
+    }
+
+    #[test]
+    fn deferred_cold_work_waits_for_the_compile_lane() {
+        let mut q = Queue::new();
+        let cold = test_pending("0000000000000031");
+        let warm = test_pending("0000000000000032");
+        let name = on_disk_blob(&warm, 0x41);
+        q.deferred.extend([cold.clone(), warm.clone()]);
+        // A hydration worker does not consume the cold job at the front.
+        assert!(q.pop_deferred_lane(1, true).is_none());
+        assert!(Arc::ptr_eq(&q.deferred[0], &cold));
+        // The compile lane takes it.
+        let taken = q.pop_deferred_lane(0, false).unwrap();
+        assert!(Arc::ptr_eq(&taken, &cold));
+        // Then the hydration worker takes the on-disk one.
+        let hydrated = q.pop_deferred_lane(1, true).unwrap();
+        assert!(Arc::ptr_eq(&hydrated, &warm));
+        super::super::blobs::clear_on_disk_for_test(&name);
     }
 
     #[test]
@@ -7773,12 +8201,14 @@ mod wave6h_tests {
             cold.made(keys[i], i, 0);
         }
         // 0: a cutscene's, never drawn again; 1: a street's, drawn just now;
-        // 2: an interior's, drawn 6 minutes ago.
+        // 2: an interior's, drawn 6 minutes ago. Draws replay in time order,
+        // as a sweep replays the book's last draws, so the LRU tail is the
+        // one drawn longest ago.
         let now = 20 * MINUTE_US;
         last[1] = now - MINUTE_US;
         last[2] = now - 6 * MINUTE_US;
-        for (i, &at) in last.iter().enumerate() {
-            cold.drawn(keys[i], at);
+        for i in [0, 2, 1] {
+            cold.drawn(keys[i], last[i]);
         }
         // Level 0 (a 16 GB card, no pressure): nothing is looked at.
         assert_eq!(cold.sweep(now, after, SWEEP_MOST, false, |_| unreachable!()), 0);
@@ -7954,8 +8384,11 @@ mod wave6h_tests {
         assert_eq!(release_limbo(base + LIMBO_US - 1, 200, 50, 50), 0);
         // Long enough, but the title has not drawn enough frames since.
         assert_eq!(release_limbo(base + LIMBO_US, 100 + LIMBO_FRAMES - 1, 50, 50), 0);
-        // And then for the submissions in flight: 50 was the last sent.
+        // And then for the submissions in flight: 50 was the last sent. The
+        // grace-elapsed entry waits in the fence retire queue, not destroyed.
         assert_eq!(release_limbo(base + LIMBO_US, 100 + LIMBO_FRAMES, 50, 48), 0);
+        assert_eq!(RETIRE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |r| r.len()), 1);
+        assert_eq!(LIMBO.lock().unwrap_or_else(|e| e.into_inner()).len(), 1);
         assert_eq!(release_limbo(base + LIMBO_US, 100 + LIMBO_FRAMES, 51, 49), 0);
         assert_eq!(again::left(), left, "not made again while the old one lives");
         assert_eq!(release_limbo(base + LIMBO_US, 100 + LIMBO_FRAMES, 53, 50), 1);
@@ -7964,6 +8397,9 @@ mod wave6h_tests {
         assert_eq!(release_limbo(base + LIMBO_US + 1_000_000, 200, 53, 53), 1);
         assert_eq!(again::left(), left + 2);
         assert!(LIMBO.lock().unwrap_or_else(|e| e.into_inner()).is_empty());
+        assert_eq!(RETIRE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or(0, |r| r.len()), 0);
+        // Both queues empty: Present's quick check does nothing.
+        assert_eq!(retire_on_present(), 0);
     }
 
     #[test]

@@ -11,8 +11,11 @@
 
 mod cache;
 pub mod packfile;
+pub mod resident;
+pub mod sched;
 
 pub use cache::{Cache, CacheKey};
+pub use resident::{ResidentCache, ResidentPsoCache, RetireQueue};
 
 /// A deterministic transformation of one input into one output.
 pub trait Converter: Send + Sync {

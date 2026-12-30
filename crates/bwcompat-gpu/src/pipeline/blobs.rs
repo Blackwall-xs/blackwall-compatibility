@@ -909,6 +909,25 @@ pub(crate) static PASSED_OVER: AtomicU64 = AtomicU64::new(0);
 /// pipeline of the same name meanwhile is given this one.
 static QUEUED: Mutex<Option<HashMap<String, Arc<[u8]>>>> = Mutex::new(None);
 
+/// Test-only: marks `name` as on disk ([`on_disk`]) without touching the cache
+/// folder.
+#[cfg(test)]
+pub(crate) fn mark_on_disk_for_test(name: &str) {
+    QUEUED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(name.to_owned(), Arc::from([]));
+}
+
+/// Test-only: clears a [`mark_on_disk_for_test`] name.
+#[cfg(test)]
+pub(crate) fn clear_on_disk_for_test(name: &str) {
+    if let Some(queued) = QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        queued.remove(name);
+    }
+}
+
 /// Both a cached load and a fresh compilation can enter the driver compiler.
 /// Keep the guard inside the attempt so a refused load still takes the usual
 /// fresh path and only a successful creation can replace its blob.
