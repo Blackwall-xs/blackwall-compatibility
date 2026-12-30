@@ -331,6 +331,20 @@ pub(crate) fn slower_of_two_kinds(allowed: usize) -> Option<usize> {
     slower_ones(&topology().0, allowed as u64, &maker())
 }
 
+/// Physical cores the process may use: the host's cores that share a processor with its affinity mask, or an estimate from its logical processors when
+/// the host does not describe them. The streaming cache's selection rule skips the second copy of unpacked bytes on more than six of them.
+pub(crate) fn physical_cores() -> usize {
+    let logical = std::thread::available_parallelism().map_or(0, |n| n.get());
+    let (mut allowed, mut system) = (0usize, 0usize);
+    // SAFETY: this process, and room for both answers.
+    if unsafe { GetProcessAffinityMask(GetCurrentProcess(), &mut allowed, &mut system) } == 0 {
+        return (logical / 2).max(1);
+    }
+    let (cores, _) = topology();
+    let count = cores.iter().filter(|&&(_, mask)| mask & allowed as u64 != 0).count();
+    if count == 0 { (logical / 2).max(1) } else { count }
+}
+
 /// The thread stays on these processors.
 fn hold(thread: HANDLE, mask: usize) -> usize {
     // SAFETY: a thread of this process, and processors of its own.

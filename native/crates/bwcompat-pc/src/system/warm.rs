@@ -119,13 +119,54 @@ fn gib() -> Option<u64> {
     (unsafe { GlobalMemoryStatusEx(&mut all) } != 0).then_some(all.ullTotalPhys >> 30)
 }
 
+/// Cards under this size keep the working set while they are short of memory.
+const SMALL_CARD_MIB: u64 = 14 << 10;
+/// Hosts with more physical CPU cores than this skip the second in-memory copy.
+const MANY_CORES: usize = 6;
+
+/// Whether the second in-memory copy of unpacked zlib blocks is kept. The
+/// request already wrote the unpacked bytes into the game's destination; this
+/// working set kept a second copy for a later read. Hosts with more than six
+/// physical CPU cores skip it, except a card under 14 GB VRAM while the card
+/// is short of memory. `old` (`BWCOMPAT_INFLATE_CACHE_OLD=1`) forces the old
+/// behavior on every host.
+fn keeps_second_copy(old: bool, cores: usize, card_mib: u64, card_short: bool) -> bool {
+    if old || cores <= MANY_CORES {
+        return true;
+    }
+    card_mib > 0 && card_mib < SMALL_CARD_MIB && card_short
+}
+
+/// The working set in MiB kept now and the MiB the rule saves. `said`
+/// (`BWCOMPAT_INFLATE_CACHE_MB`) is kept as asked.
+fn selection_mb(said: Option<usize>, gib: Option<u64>, old: bool, cores: usize, card_mib: u64, card_short: bool) -> (usize, usize) {
+    let asked = said.unwrap_or_else(|| mib(gib)).min(2048);
+    if asked == 0 {
+        return (0, 0);
+    }
+    if said.is_some() || keeps_second_copy(old, cores, card_mib, card_short) {
+        (asked, 0)
+    } else {
+        (0, asked)
+    }
+}
+
 impl Warm {
-    /// As the player says, else by the PC's memory.
+    /// As the player says, else by the PC's memory, and only where the host
+    /// selection rule keeps the second copy of unpacked bytes.
     pub(super) fn asked() -> Warm {
         let said = std::env::var("BWCOMPAT_INFLATE_CACHE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok());
-        let mib = said.unwrap_or_else(|| mib(gib())).min(2048);
+        let old = super::reads::enabled("BWCOMPAT_INFLATE_CACHE_OLD");
+        let (mib, saved_mib) = selection_mb(
+            said,
+            gib(),
+            old,
+            crate::engine::placement::physical_cores(),
+            crate::render::card_memory() >> 20,
+            crate::render::card_memory_short(),
+        );
         let warm = Warm::new(mib << 20);
-        tracing::info!(uninit = warm.uninit, reuse = warm.reuse, "files: {mib} MiB for streams unpacked a short time ago");
+        tracing::info!(uninit = warm.uninit, reuse = warm.reuse, saved_mib, "files: {mib} MiB for streams unpacked a short time ago");
         warm
     }
 
@@ -212,6 +253,24 @@ mod tests {
 
     fn key(i: u32) -> Key {
         Key::of_memory(&i.to_le_bytes(), 5000)
+    }
+
+    #[test]
+    fn second_copy_is_skipped_on_many_cores_unless_a_small_card_is_short() {
+        assert!(keeps_second_copy(false, 6, 24 << 10, false));
+        assert!(!keeps_second_copy(false, 7, 24 << 10, false));
+        assert!(!keeps_second_copy(false, 16, 14 << 10, true));
+        assert!(!keeps_second_copy(false, 16, 8 << 10, false));
+        assert!(!keeps_second_copy(false, 16, 0, true));
+        assert!(keeps_second_copy(false, 16, 12 << 10, true));
+        assert!(keeps_second_copy(false, 16, SMALL_CARD_MIB - 1, true));
+        assert!(keeps_second_copy(true, 16, 24 << 10, false));
+        assert_eq!(selection_mb(None, Some(32), false, 8, 24 << 10, false), (0, 256));
+        assert_eq!(selection_mb(None, Some(32), false, 8, 12 << 10, true), (256, 0));
+        assert_eq!(selection_mb(None, Some(32), false, 6, 24 << 10, false), (256, 0));
+        assert_eq!(selection_mb(Some(128), Some(32), false, 8, 24 << 10, false), (128, 0));
+        assert_eq!(selection_mb(None, Some(8), false, 8, 24 << 10, false), (0, 0));
+        assert_eq!(selection_mb(None, Some(32), true, 8, 24 << 10, false), (256, 0));
     }
 
     #[test]

@@ -12,6 +12,10 @@ mod readings;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+/// Blackwall release version shown in the overlay panels (the shared overlay
+/// files read it from the crate root; matches `bwcompat-gpu`).
+pub const RELEASE_VERSION: &str = "0.0.2";
+
 /// How the game stands, as far as the panels say anything of it.
 #[derive(Clone, Debug, Default)]
 pub struct Now {
