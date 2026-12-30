@@ -376,6 +376,103 @@ impl GraphicsState {
     /// name). A per-state cache held ~0.5 KiB for every one of the title's
     /// ~94k graphics states for the whole run (tens of MiB) to save one
     /// format of a few microseconds per pipeline make.
+    /// Canonical BLAKE3 digest of this graphics state with irrelevant fields
+    /// normalized away (disabled blend/depth/stencil parameters and unused
+    /// render-target slots), so semantically identical states share one key.
+    pub(crate) fn canonical_hash(&self, sample_mask: u32, depth_bounds: bool) -> [u8; 32] {
+        let mut h = blake3::Hasher::new();
+        h.update(b"BWGFX-CANON-1\0");
+        let alpha_to_cov = u8::from(self.blend.AlphaToCoverageEnable.as_bool());
+        let indep = self.blend.IndependentBlendEnable.as_bool();
+        h.update(&[alpha_to_cov, u8::from(indep)]);
+        let rt_count = (self.targets.NumRenderTargets as usize).min(8);
+        h.update(&(rt_count as u32).to_le_bytes());
+        let blend_slots = if indep { rt_count.max(1) } else { 1 };
+        for i in 0..blend_slots {
+            let rt = &self.blend.RenderTarget[i];
+            let blend_on = rt.BlendEnable.as_bool();
+            let logic_on = rt.LogicOpEnable.as_bool();
+            h.update(&[u8::from(blend_on), u8::from(logic_on), rt.RenderTargetWriteMask]);
+            if blend_on {
+                for v in [
+                    rt.SrcBlend.0,
+                    rt.DestBlend.0,
+                    rt.BlendOp.0,
+                    rt.SrcBlendAlpha.0,
+                    rt.DestBlendAlpha.0,
+                    rt.BlendOpAlpha.0,
+                ] {
+                    h.update(&v.to_le_bytes());
+                }
+            }
+            if logic_on {
+                h.update(&rt.LogicOp.0.to_le_bytes());
+            }
+        }
+        h.update(&sample_mask.to_le_bytes());
+        // Rasterizer state.
+        h.update(&self.rasterizer.FillMode.0.to_le_bytes());
+        h.update(&self.rasterizer.CullMode.0.to_le_bytes());
+        h.update(&[
+            u8::from(self.rasterizer.FrontCounterClockwise.as_bool()),
+            u8::from(self.rasterizer.DepthClipEnable.as_bool()),
+            u8::from(self.rasterizer.MultisampleEnable.as_bool()),
+            u8::from(self.rasterizer.AntialiasedLineEnable.as_bool()),
+        ]);
+        h.update(&self.rasterizer.DepthBias.to_le_bytes());
+        h.update(&self.rasterizer.DepthBiasClamp.to_bits().to_le_bytes());
+        h.update(&self.rasterizer.SlopeScaledDepthBias.to_bits().to_le_bytes());
+        h.update(&self.rasterizer.ForcedSampleCount.to_le_bytes());
+        h.update(&self.rasterizer.ConservativeRaster.0.to_le_bytes());
+        // Depth/stencil state (ignore inactive fields).
+        let depth_on = self.depth.DepthEnable.as_bool();
+        let stencil_on = self.depth.StencilEnable.as_bool();
+        h.update(&[u8::from(depth_on), u8::from(stencil_on), u8::from(depth_bounds)]);
+        if depth_on {
+            h.update(&self.depth.DepthWriteMask.0.to_le_bytes());
+            h.update(&self.depth.DepthFunc.0.to_le_bytes());
+        }
+        if stencil_on {
+            h.update(&[self.depth.StencilReadMask, self.depth.StencilWriteMask]);
+            for face in [self.depth.FrontFace, self.depth.BackFace] {
+                for v in [
+                    face.StencilFailOp.0,
+                    face.StencilDepthFailOp.0,
+                    face.StencilPassOp.0,
+                    face.StencilFunc.0,
+                ] {
+                    h.update(&v.to_le_bytes());
+                }
+            }
+        }
+        // Input layout.
+        h.update(&(self.inputs.len() as u32).to_le_bytes());
+        for (e, name) in self.inputs.iter().zip(&self.names) {
+            let s = name.as_bytes();
+            h.update(&(s.len() as u32).to_le_bytes());
+            h.update(s);
+            for v in [
+                e.SemanticIndex,
+                e.Format.0 as u32,
+                e.InputSlot,
+                e.AlignedByteOffset,
+                e.InputSlotClass.0 as u32,
+                e.InstanceDataStepRate,
+            ] {
+                h.update(&v.to_le_bytes());
+            }
+        }
+        h.update(&self.strip_cut.0.to_le_bytes());
+        h.update(&self.topology.0.to_le_bytes());
+        for i in 0..rt_count {
+            h.update(&self.targets.RTFormats[i].0.to_le_bytes());
+        }
+        h.update(&self.depth_format.0.to_le_bytes());
+        h.update(&self.samples.Count.to_le_bytes());
+        h.update(&self.samples.Quality.to_le_bytes());
+        *h.finalize().as_bytes()
+    }
+
     pub(crate) fn describe(&self) -> String {
         self.format_description()
     }
@@ -2474,6 +2571,13 @@ impl HostPipeline {
                 Ok(made) => made,
                 Err(e) => return rejected("mesh", e),
             };
+            let stage_hashes: Vec<&str> = shaders.iter().map(|s| s.hash.as_str()).collect();
+            super::blobs::note_canonical_state(
+                "mesh triangles",
+                &stage_hashes,
+                g.canonical_hash(sample_mask, depth_bounds),
+                &name,
+            );
             tracing::trace!(?shaders, "host mesh pipeline: made");
             crate::host::name(&pso, || shader_name.clone());
             let pso_unk = pso.cast::<windows::core::IUnknown>().ok();
@@ -2620,6 +2724,13 @@ impl HostPipeline {
             Ok(pso) => pso,
             Err(e) => return rejected("graphics", e),
         };
+        let stage_hashes: Vec<&str> = shaders.iter().map(|s| s.hash.as_str()).collect();
+        super::blobs::note_canonical_state(
+            "graphics",
+            &stage_hashes,
+            g.canonical_hash(sample_mask, depth_bounds),
+            &blob,
+        );
         tracing::trace!(?shaders, "host pipeline: made");
         crate::host::name(&pso, || shader_name.clone());
         tracing::trace!(
@@ -4211,6 +4322,43 @@ mod rr_raw_slot_tests {
         assert_eq!(bound(&made, raw), RawDispatch::Sibling, "the control: a published mask binds");
         assert_eq!(bound(&made, token(false, 0x244)), RawDispatch::Stock, "a stock token is not absent and binds no sibling");
         assert_eq!(bound(&made, Token::STOCK), RawDispatch::Stock);
+    }
+
+    #[test]
+    fn canonical_graphics_state_ignores_inactive_fields_and_tracks_active_ones() {
+        use super::*;
+        let mut a = GraphicsState::default();
+        a.targets.NumRenderTargets = 1;
+        a.targets.RTFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        a.blend.RenderTarget[0].BlendEnable = false.into();
+        a.depth.DepthEnable = false.into();
+        a.depth.StencilEnable = false.into();
+
+        let mut b = GraphicsState::default();
+        b.targets.NumRenderTargets = 1;
+        b.targets.RTFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        // Change only inactive fields (disabled blend, disabled depth/stencil, unused RT slots).
+        b.blend.RenderTarget[0].BlendEnable = false.into();
+        b.blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
+        b.blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+        b.blend.RenderTarget[0].LogicOpEnable = false.into();
+        b.blend.RenderTarget[0].LogicOp = D3D12_LOGIC_OP_XOR;
+        b.depth.DepthEnable = false.into();
+        b.depth.DepthFunc = D3D12_COMPARISON_FUNC_GREATER;
+        b.depth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+        b.depth.StencilEnable = false.into();
+        b.depth.StencilReadMask = 0x11;
+        b.targets.RTFormats[3] = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        assert_eq!(a.canonical_hash(u32::MAX, false), b.canonical_hash(u32::MAX, false));
+
+        // Active changes must alter the canonical hash.
+        b.targets.RTFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
+        assert_ne!(a.canonical_hash(u32::MAX, false), b.canonical_hash(u32::MAX, false));
+        b.targets.RTFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        assert_ne!(a.canonical_hash(u32::MAX, false), b.canonical_hash(u32::MAX, true));
+        assert_ne!(a.canonical_hash(u32::MAX, false), b.canonical_hash(0x0f, false));
+        b.depth.DepthEnable = true.into();
+        assert_ne!(a.canonical_hash(u32::MAX, false), b.canonical_hash(u32::MAX, false));
     }
 
     #[test]

@@ -28,7 +28,7 @@
 //! ka1qux / Clancy), GPL-3.0-or-later. Without a build-time translation
 //! manifest every key is source-bound: a changed pass never serves stale DXIL.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Once, OnceLock, PoisonError, RwLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -61,7 +61,16 @@ impl ShaderCache {
     }
 
     fn open(&self, dir: PathBuf) {
-        match Cache::open(dir) {
+        self.open_with(Cache::open_packed(dir));
+    }
+
+    #[cfg(test)]
+    fn open_loose(&self, dir: PathBuf) {
+        self.open_with(Cache::open(dir));
+    }
+
+    fn open_with(&self, result: anyhow::Result<Cache>) {
+        match result {
             Ok(cache) => {
                 let _ = self.disk.set(cache);
             }
@@ -379,6 +388,37 @@ pub(crate) fn hash_amd_settings(hash: &mut blake3::Hasher) {
         // Adapted from VODKA v0.8.0 / upstream v0.7.0, GPL-3.0-or-later.
         hash.update(b"BWCOMPAT_JOIN_EDGES=");
         hash.update(&[u8::from(bwcompat_shader::emit::join_edges_enabled())]);
+    }
+}
+
+/// Normalized digest of the translator's sources (independent of the rest
+/// of `bwcompat.exe`), used by the executable-independent warm manifest.
+pub(crate) fn translator_sources_digest() -> [u8; 32] {
+    *sources_digest()
+}
+
+/// Computes Layer A (original bytecode identity, translator-independent) for a container.
+#[allow(dead_code)]
+pub(crate) fn layer_a_key(container: &[u8], variant: &str) -> bwcompat_pipeline::LayerAKey {
+    let strips = postfx_strips(container);
+    let rules = bwcompat_shader::emit::rules_for(container);
+    bwcompat_pipeline::LayerAKey::compute(
+        variant,
+        container,
+        &rules,
+        [
+            u8::from(strips.vignette),
+            u8::from(strips.gradient),
+            u8::from(strips.dof),
+            u8::from(strips.heat_haze),
+        ],
+    )
+}
+
+/// Flushes the shader cache's sharded mmap packfile, if open.
+pub(crate) fn flush() {
+    if let Some(cache) = CACHE.disk.get() {
+        let _ = cache.flush();
     }
 }
 
@@ -772,14 +812,14 @@ fn cache_key(
     CacheKey::for_version_parts(id, 2, &parts)
 }
 
-fn read_shader(path: &Path, key: &CacheKey) -> Option<HostShader> {
+fn read_shader_from(cache: &Cache, key: &CacheKey) -> Option<HostShader> {
     let _zone = bwcompat_tracy::zone!("shader cache: read");
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = cache.read(key)?;
     let shader = decode(key, &bytes);
     if shader.is_none() {
         // Never unlink by name. A concurrent writer may already have
         // replaced the corrupt entry with a complete one.
-        tracing::debug!(path = %path.display(), "shader cache: invalid entry");
+        tracing::debug!(key = %key.to_hex(), "shader cache: invalid entry");
     }
     shader
 }
@@ -788,7 +828,7 @@ impl ShaderCache {
     fn cached_dxil(&self, key: impl FnOnce() -> CacheKey) -> Option<Vec<u8>> {
         let cache = self.disk.get()?;
         let key = key();
-        read_shader(&cache.path_for(&key), &key).map(|shader| shader.dxil)
+        read_shader_from(cache, &key).map(|shader| shader.dxil)
     }
 
     fn cached(
@@ -802,10 +842,9 @@ impl ShaderCache {
             return translate(container);
         };
         let key = key();
-        let path = cache.path_for(&key);
-        if let Some(shader) = read_shader(&path, &key) {
+        if let Some(shader) = read_shader_from(cache, &key) {
             self.hits.fetch_add(1, Ordering::Relaxed);
-            tracing::trace!(path = %path.display(), "shader cache: from the cache");
+            tracing::trace!(key = %key.to_hex(), "shader cache: from the cache");
             return Ok(shader);
         }
         // Adapted from Whiskey v0.1.1 by @frizzynero (nerofrizzy), GPL-3.0-or-later.
@@ -824,13 +863,13 @@ impl ShaderCache {
             self.store_failures.fetch_add(1, Ordering::Relaxed);
             self.warn_write.call_once(|| {
                 tracing::warn!(
-                    path = %path.display(),
+                    key = %key.to_hex(),
                     %error,
                     "shader cache: write failed, using the translation in memory"
                 );
             });
         } else {
-            tracing::trace!(path = %path.display(), "shader cache: translated and cached");
+            tracing::trace!(key = %key.to_hex(), "shader cache: translated and cached");
         }
         Ok(shader)
     }
@@ -1262,7 +1301,7 @@ mod tests {
                 .join(format!("bwcompat-shader-cache-{name}-{}", std::process::id()));
             std::fs::create_dir(&root).unwrap();
             let cache = ShaderCache::new();
-            cache.open(root.clone());
+            cache.open_loose(root.clone());
             // Compute the original converter's key independently of cache_key().
             let mut input = vec![3; 32];
             input.extend([1, 0]);

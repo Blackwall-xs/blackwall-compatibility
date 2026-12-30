@@ -38,7 +38,7 @@ pub fn use_link_cache(dir: PathBuf) {
     if !crate::renderopt::enabled_by_default("BWCOMPAT_LINK_CACHE") {
         return;
     }
-    match Cache::open(dir) {
+    match Cache::open_packed(dir) {
         Ok(cache) => _ = CACHE.set(cache),
         Err(error) => tracing::warn!(%error, "linked stages: no cache, they are translated at every start"),
     }
@@ -116,7 +116,7 @@ impl Entry<'_> {
     }
 
     fn read(&self) -> Option<Vec<u8>> {
-        let mut bytes = std::fs::read(self.cache.path_for(&self.key)).ok()?;
+        let mut bytes = self.cache.read(&self.key)?;
         let whole = bytes[..].starts_with(&self.digest(bytes.get(DIGEST..)?));
         (whole && self.current()).then(|| bytes.split_off(DIGEST))
     }

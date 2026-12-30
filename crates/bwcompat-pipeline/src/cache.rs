@@ -6,6 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anyhow::{Context, Result};
 
 use crate::Converter;
+use crate::packfile::{ReadOutcome, packfile_cache_enabled};
+use crate::sharded_pack::ShardedPackStore;
 
 /// Identifies one conversion result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -47,8 +49,19 @@ impl CacheKey {
 /// The two-hex-digit buckets an entry's path starts with.
 const BUCKETS: usize = 256;
 
+const PACK_SCOPE_DOMAIN: &[u8] = b"bwcompat-pipeline-cache-v1\0";
+
+fn pack_scope(root: &Path) -> [u8; 32] {
+    let mut h = blake3::Hasher::new();
+    h.update(PACK_SCOPE_DOMAIN);
+    if let Some(leaf) = root.file_name() {
+        h.update(leaf.as_encoded_bytes());
+    }
+    *h.finalize().as_bytes()
+}
+
 /// Content-addressed store under the user's cache directory.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Cache {
     root: PathBuf,
     /// Per bucket (`path_for`'s first two hex digits): its folder was made or
@@ -56,15 +69,101 @@ pub struct Cache {
     /// preparation stores tens of thousands of entries into 256 folders; on
     /// NTFS each `create_dir_all` is a metadata round trip of its own.
     made: Arc<[AtomicBool; BUCKETS]>,
+    /// Optional 16-shard mmap packfile backing (`pack-00..0f.bin`).
+    pack: Option<Arc<ShardedPackStore>>,
+}
+
+impl std::fmt::Debug for Cache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Cache")
+            .field("root", &self.root)
+            .field("packed", &self.pack.is_some())
+            .finish()
+    }
 }
 
 impl Cache {
-    /// Opens (creating) a cache at `root`. Refuses locations inside the repo.
+    /// Opens (creating) a loose-file cache at `root`. Refuses locations inside the repo.
     pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
         let root = root.into();
         bwcompat_core::ensure_outside_repo(&root)?;
         std::fs::create_dir_all(&root).with_context(|| format!("creating {}", root.display()))?;
-        Ok(Cache { root, made: Arc::new([const { AtomicBool::new(false) }; BUCKETS]) })
+        Ok(Cache {
+            root,
+            made: Arc::new([const { AtomicBool::new(false) }; BUCKETS]),
+            pack: None,
+        })
+    }
+
+    /// Opens a cache backed by 16-shard mmap packfiles (`pack-00..0f.bin`) when
+    /// `BWCOMPAT_PACKFILE_CACHE` is enabled (default ON). Existing loose files
+    /// under `00..ff/` remain readable and are promoted lazily on read.
+    pub fn open_packed(root: impl Into<PathBuf>) -> Result<Self> {
+        let mut cache = Self::open(root)?;
+        if packfile_cache_enabled() {
+            match ShardedPackStore::open(&cache.root, pack_scope(&cache.root)) {
+                Ok(store) => {
+                    let st = store.stats();
+                    tracing::debug!(
+                        root = %cache.root.display(),
+                        shards = st.shards_present,
+                        entries = st.live_entries,
+                        data_mb = st.data_bytes >> 20,
+                        mapped_mb = st.mapped_bytes >> 20,
+                        "cache: sharded mmap packfile opened"
+                    );
+                    cache.pack = Some(Arc::new(store));
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        root = %cache.root.display(),
+                        "cache: sharded packfile open failed, falling back to loose files"
+                    );
+                }
+            }
+        }
+        Ok(cache)
+    }
+
+    /// Whether this cache writes to sharded mmap packfiles.
+    pub fn is_packed(&self) -> bool {
+        self.pack.is_some()
+    }
+
+    /// Flushes and refreshes mmap views if packfile-backed.
+    pub fn flush(&self) -> std::io::Result<()> {
+        if let Some(pack) = &self.pack {
+            pack.flush()?;
+        }
+        Ok(())
+    }
+
+    /// Returns whether `key` exists in the packfile or as a loose file.
+    pub fn contains(&self, key: &CacheKey) -> bool {
+        self.pack
+            .as_ref()
+            .is_some_and(|p| p.contains(key.as_bytes()))
+            || self.path_for(key).is_file()
+    }
+
+    /// Reads `key` from the sharded mmap packfile, falling back to a legacy
+    /// loose file (`00..ff/<hex>`) and lazily promoting it into the packfile.
+    pub fn read(&self, key: &CacheKey) -> Option<Vec<u8>> {
+        if let Some(pack) = &self.pack {
+            match pack.get(key.as_bytes()) {
+                ReadOutcome::Hit(bytes) => return Some(bytes),
+                ReadOutcome::Corrupt => {
+                    tracing::debug!(key = %key.to_hex(), "cache: corrupt packfile entry");
+                }
+                ReadOutcome::Miss => {}
+            }
+        }
+        let bytes = std::fs::read(self.path_for(key)).ok()?;
+        if let Some(pack) = &self.pack {
+            let _ = pack.put(*key.as_bytes(), &bytes, false);
+        }
+        Some(bytes)
     }
 
     /// The bucket of `key`: its digest's first byte, the folder `path_for`
@@ -109,11 +208,17 @@ impl Cache {
     }
 
     /// Atomically publish a completed conversion. The caller retains its output
-    /// even on failure. Adapted from Whiskey v0.1.1 by @frizzynero (nerofrizzy),
-    /// GPL-3.0-or-later.
+    /// even on failure. When opened with [`Cache::open_packed`], writes go into
+    /// the 16-shard mmap packfile (`pack-00..0f.bin`) with no loose file created.
+    /// Adapted from Whiskey v0.1.1 by @frizzynero (nerofrizzy), GPL-3.0-or-later.
     pub fn store(&self, key: &CacheKey, output: &[u8]) -> Result<()> {
-        let path = self.path_for(key);
         let _zone = bwcompat_tracy::zone!("cache: write");
+        if let Some(pack) = &self.pack {
+            pack.put(*key.as_bytes(), output, true)
+                .with_context(|| format!("writing packfile entry {}", key.to_hex()))?;
+            return Ok(());
+        }
+        let path = self.path_for(key);
         let dir = path.parent().expect("hashed path has a parent");
         self.ensure_bucket(key, dir)?;
         // Write-then-rename so readers never see partial output.
@@ -448,5 +553,33 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("bwcompat-cache-test-refused");
         assert!(Cache::open(&root).is_err());
         assert!(!root.exists());
+    }
+
+    #[test]
+    fn packed_cache_stores_without_loose_files_and_migrates_legacy_entries() {
+        let scratch = Scratch::new("packed-migrate");
+        let legacy_key = CacheKey::for_version("shader.dxil", 2, b"legacy");
+        let loose_cache = Cache::open(&scratch.0).unwrap();
+        loose_cache.store(&legacy_key, b"old-dxil").unwrap();
+        assert!(loose_cache.path_for(&legacy_key).is_file());
+
+        let packed = Cache::open_packed(&scratch.0).unwrap();
+        assert!(packed.is_packed());
+        // Legacy loose entry reads cleanly and is lazily promoted into packfile.
+        assert_eq!(packed.read(&legacy_key).as_deref(), Some(&b"old-dxil"[..]));
+        packed.flush().unwrap();
+
+        // New entry goes directly into pack-XX.bin with no loose file created.
+        let new_key = CacheKey::for_version("shader.dxil", 2, b"new");
+        packed.store(&new_key, b"new-dxil").unwrap();
+        packed.flush().unwrap();
+        assert!(!packed.path_for(&new_key).exists());
+        assert_eq!(packed.read(&new_key).as_deref(), Some(&b"new-dxil"[..]));
+        assert!(packed.contains(&new_key));
+
+        // Remove the loose file; promoted entry still reads from the packfile.
+        std::fs::remove_file(loose_cache.path_for(&legacy_key)).unwrap();
+        assert_eq!(packed.read(&legacy_key).as_deref(), Some(&b"old-dxil"[..]));
+        assert!(packed.contains(&legacy_key));
     }
 }

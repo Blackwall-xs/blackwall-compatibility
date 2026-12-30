@@ -30,9 +30,9 @@ const HEADER: usize = 4 + 8 + 32;
 static CACHE: OnceLock<Cache> = OnceLock::new();
 static LAST_COMPILE: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// Keeps compiled shaders of ours in `dir` from now on.
+/// Keeps compiled shaders of ours in `dir` from now on (16-shard mmap packfile).
 pub fn use_cache(dir: PathBuf) {
-    match Cache::open(dir) {
+    match Cache::open_packed(dir) {
         Ok(cache) => {
             let _ = CACHE.set(cache);
         }
@@ -92,7 +92,7 @@ fn decode(frame: &[u8]) -> Option<Vec<u8>> {
 
 /// The bytecode kept in `slot`, if a whole entry is there.
 pub(crate) fn read((cache, key): &Slot) -> Option<Vec<u8>> {
-    let frame = std::fs::read(cache.path_for(key)).ok()?;
+    let frame = cache.read(key)?;
     decode(&frame)
 }
 

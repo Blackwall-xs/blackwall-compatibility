@@ -10,12 +10,16 @@
 //! a game update or a converter fix only redoes what changed.
 
 mod cache;
+pub mod layers;
 pub mod packfile;
 pub mod resident;
 pub mod sched;
+pub mod sharded_pack;
 
 pub use cache::{Cache, CacheKey};
+pub use layers::{CacheMode, ContentBlobKey, LayerAKey, LayerBKey, LayerCKey, LayerIndex};
 pub use resident::{ResidentCache, ResidentPsoCache, RetireQueue};
+pub use sharded_pack::{SHARD_COUNT, ShardedPackStats, ShardedPackStore};
 
 /// A deterministic transformation of one input into one output.
 pub trait Converter: Send + Sync {
