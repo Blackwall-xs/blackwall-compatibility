@@ -6,13 +6,21 @@ use super::{HRESULT, MEMORY_SOURCE, Request, Scratch, SourceBytes, ZLIB};
 use std::cell::RefCell;
 use std::collections::hash_map::Entry as MapEntry;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+use std::time::{Duration, Instant};
 
 const SHARDS: usize = 16;
 const MIB: usize = 1 << 20;
 const MAX_ENTRIES: usize = 4096;
 const MAX_RECORD_BYTES: usize = 4 * MIB;
+/// Cards under this size keep the decoded working set while short of memory.
+const SMALL_CARD_MIB: u64 = 14 << 10;
+/// Windows hosts with more physical CPU cores than this skip the second
+/// in-memory copy of unpacked blocks.
+const MANY_CORES: usize = 6;
+/// How often the rule looks again: the card's short state changes as it runs.
+const LOOK_EVERY: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Source {
@@ -231,21 +239,141 @@ fn budget_mb(ram: Option<u64>) -> usize {
     }
 }
 
+/// Whether the second in-memory copy of unpacked zlib blocks is kept.
+///
+/// The request already wrote the unpacked bytes into the title's destination;
+/// this working set kept a second copy for a later read. On Windows hosts
+/// with more than six physical CPU cores it is skipped when the PC has
+/// memory for its streaming: filling it costs fast driving more than its
+/// answers save. A card under 14 GB VRAM keeps it while the card is short of
+/// memory. `old` (`BWCOMPAT_INFLATE_CACHE_OLD=1`) forces the old behavior on
+/// every host. Hosts with six or fewer cores and hosts that do not run
+/// Windows keep the working set as before.
+fn keeps_second_copy(old: bool, windows: bool, cores: usize, card_mib: u64, card_short: bool) -> bool {
+    if old || !windows || cores <= MANY_CORES {
+        return true;
+    }
+    card_mib > 0 && card_mib < SMALL_CARD_MIB && card_short
+}
+
+/// The working set in MiB kept now and the MiB the rule saves. `said` is
+/// `BWCOMPAT_INFLATE_CACHE_MB`: an explicit size is kept as asked.
+fn selection_mb(
+    said: Option<usize>,
+    ram: Option<u64>,
+    old: bool,
+    windows: bool,
+    cores: usize,
+    card_mib: u64,
+    card_short: bool,
+) -> (usize, usize) {
+    let asked = said.unwrap_or_else(|| budget_mb(ram)).min(2048);
+    if asked == 0 {
+        return (0, 0);
+    }
+    if said.is_some() || keeps_second_copy(old, windows, cores, card_mib, card_short) {
+        (asked, 0)
+    } else {
+        (0, asked)
+    }
+}
+
+struct Host {
+    /// `BWCOMPAT_INFLATE_CACHE_MB`, as the player set it.
+    said: Option<usize>,
+    ram: Option<u64>,
+    /// `BWCOMPAT_INFLATE_CACHE_OLD=1`: keep the working set on every host.
+    old: bool,
+    windows: bool,
+    /// Physical cores the process may use.
+    cores: usize,
+}
+
+fn host() -> &'static Host {
+    static HOST: OnceLock<Host> = OnceLock::new();
+    HOST.get_or_init(|| Host {
+        said: std::env::var("BWCOMPAT_INFLATE_CACHE_MB").ok().and_then(|s| s.parse::<usize>().ok()),
+        ram: super::total_ram_gib(),
+        old: bwcompat_core::switch::on("BWCOMPAT_INFLATE_CACHE_OLD"),
+        windows: cfg!(windows),
+        cores: crate::modules::placement::physical_cores(),
+    })
+}
+
+fn card_mib() -> u64 {
+    bwcompat_gpu::cardmem::dedicated_bytes() >> 20
+}
+
+fn card_short() -> bool {
+    bwcompat_gpu::cardmem::card_room().is_some_and(|room| room.short)
+}
+
+/// The working set kept now in MiB, and the MiB saved by the rule.
+static KEPT_MB: AtomicUsize = AtomicUsize::new(0);
+static SAVED_MB: AtomicUsize = AtomicUsize::new(0);
+
+/// One debug line per diagnostics report: the working set kept now in MiB and
+/// the cache memory the selection rule saves.
+#[cfg(feature = "diagnostics")]
+pub(super) fn report() {
+    tracing::debug!(
+        kept_mb = KEPT_MB.load(Relaxed),
+        saved_mb = SAVED_MB.load(Relaxed),
+        "dstorage decoded zlib working set"
+    );
+}
+
+/// Bytes per shard kept now. The card's short state changes while the title
+/// runs, so the rule is looked at again once a second.
 fn budget() -> usize {
     #[cfg(test)]
     if let Some(limit) = tests::LIMIT.get() {
         return limit;
     }
-    static BYTES: OnceLock<usize> = OnceLock::new();
-    *BYTES.get_or_init(|| {
-        let mb = std::env::var("BWCOMPAT_INFLATE_CACHE_MB")
-            .ok()
-            .and_then(|s| s.parse::<usize>().ok())
-            .unwrap_or_else(|| budget_mb(super::total_ram_gib()))
-            .min(2048);
-        tracing::info!(mb, "dstorage: decoded zlib working set");
-        mb * MIB / SHARDS
-    })
+    static LIMIT: AtomicUsize = AtomicUsize::new(usize::MAX);
+    static CHECK: Mutex<Option<Instant>> = Mutex::new(None);
+    let cached = LIMIT.load(Relaxed);
+    if let Ok(mut last) = CHECK.try_lock() {
+        let stale = cached == usize::MAX || last.is_none_or(|at| at.elapsed() >= LOOK_EVERY);
+        if stale {
+            let host = host();
+            let card_mib = card_mib();
+            let card_short = card_short();
+            let (mb, saved_mb) = selection_mb(
+                host.said,
+                host.ram,
+                host.old,
+                host.windows,
+                host.cores,
+                card_mib,
+                card_short,
+            );
+            KEPT_MB.store(mb, Relaxed);
+            SAVED_MB.store(saved_mb, Relaxed);
+            static SAID: AtomicUsize = AtomicUsize::new(usize::MAX);
+            if SAID.swap(mb, Relaxed) != mb {
+                tracing::info!(
+                    mb,
+                    saved_mb,
+                    cores = host.cores,
+                    card_mib,
+                    card_short,
+                    old = host.old,
+                    "dstorage: decoded zlib working set"
+                );
+            }
+            let limit = mb * MIB / SHARDS;
+            // The cache turns off when the rule skips the copy: let go of
+            // what was kept while it no longer applies.
+            if limit == 0 && cached != usize::MAX && cached != 0 {
+                release_decoded();
+            }
+            LIMIT.store(limit, Relaxed);
+            *last = Some(Instant::now());
+            return limit;
+        }
+    }
+    if cached == usize::MAX { 0 } else { cached }
 }
 
 static CACHE: OnceLock<[Mutex<Shard>; SHARDS]> = OnceLock::new();
@@ -1319,6 +1447,47 @@ pub(super) mod tests {
         cache.insert(key(3), Arc::new(vec![0; 9]), 8, &mut Vec::new());
         assert!(cache.get(&key(1)).is_some());
         assert_eq!(budget_mb(Some(8)), 0);
+    }
+
+    #[test]
+    fn second_copy_is_skipped_on_many_cores_unless_a_small_card_is_short() {
+        // Six or fewer cores, and hosts that do not run Windows: kept as before.
+        assert!(keeps_second_copy(false, true, 6, 24 << 10, false));
+        assert!(keeps_second_copy(false, true, 1, 24 << 10, false));
+        assert!(keeps_second_copy(false, false, 32, 24 << 10, false));
+        // More than six cores: skipped, unless a card under 14 GB VRAM is short
+        // of memory.
+        assert!(!keeps_second_copy(false, true, 7, 24 << 10, false));
+        assert!(!keeps_second_copy(false, true, 16, 24 << 10, true));
+        assert!(!keeps_second_copy(false, true, 16, 14 << 10, true));
+        assert!(!keeps_second_copy(false, true, 16, 8 << 10, false));
+        assert!(!keeps_second_copy(false, true, 16, 0, true));
+        assert!(keeps_second_copy(false, true, 7, 12 << 10, true));
+        assert!(keeps_second_copy(false, true, 16, SMALL_CARD_MIB - 1, true));
+        // The switch brings the old behavior back on every host.
+        assert!(keeps_second_copy(true, true, 32, 24 << 10, false));
+    }
+
+    #[test]
+    fn selection_reports_the_saved_mb_and_keeps_an_explicit_size() {
+        let pick = |said, ram, old, cores, card_mib, card_short| {
+            selection_mb(said, ram, old, true, cores, card_mib, card_short)
+        };
+        // 24-47 GiB RAM: 256 MiB tier; 8 cores and a large card skip it.
+        assert_eq!(pick(None, Some(32), false, 8, 24 << 10, false), (0, 256));
+        // A small card short of memory keeps it.
+        assert_eq!(pick(None, Some(32), false, 8, 12 << 10, true), (256, 0));
+        // Six cores keep it.
+        assert_eq!(pick(None, Some(32), false, 6, 24 << 10, false), (256, 0));
+        // Under 15 GiB RAM there is no tier to skip, so nothing is saved.
+        assert_eq!(pick(None, Some(8), false, 8, 24 << 10, false), (0, 0));
+        // BWCOMPAT_INFLATE_CACHE_MB is kept as asked (capped at 2048).
+        assert_eq!(pick(Some(128), Some(32), false, 8, 24 << 10, false), (128, 0));
+        assert_eq!(pick(Some(4096), Some(32), false, 8, 24 << 10, false), (2048, 0));
+        // The old-behavior switch keeps the tier on a many-core host.
+        assert_eq!(pick(None, Some(32), true, 8, 24 << 10, false), (256, 0));
+        // Enough RAM for the largest tier: 48 GiB and more.
+        assert_eq!(pick(None, Some(64), false, 16, 24 << 10, false), (0, 768));
     }
 
     #[test]

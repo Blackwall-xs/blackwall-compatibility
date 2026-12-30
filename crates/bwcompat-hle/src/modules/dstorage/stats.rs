@@ -77,7 +77,7 @@ mod on {
     use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
     use std::time::Instant;
 
-    use super::super::{BCPACK, MEMORY_SOURCE, Request, ZLIB, store};
+    use super::super::{BCPACK, MEMORY_SOURCE, Request, ZLIB, inflate_cache, store};
     use super::{Phase, Served};
 
     /// When a request or status entry was submitted.
@@ -379,6 +379,7 @@ mod on {
             spread(interval.status)
         );
         store::report();
+        inflate_cache::report();
     }
 
     #[test]

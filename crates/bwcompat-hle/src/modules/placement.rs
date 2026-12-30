@@ -546,6 +546,23 @@ pub(crate) fn physical_fast_cores() -> usize {
     physical_or_estimate(placement().physical, effective_frame_threads())
 }
 
+/// Physical cores the process may use: the host's described cores that share
+/// a processor with its affinity mask, or an estimate from its logical
+/// processors when the host does not describe them. Used by the dstorage
+/// selection rule (more than six cores skips the decoded working set).
+pub(crate) fn physical_cores() -> usize {
+    let logical = std::thread::available_parallelism().map_or(0, |n| n.get());
+    let Ok(cores) = classed_cores() else {
+        return physical_or_estimate(0, logical);
+    };
+    let process = host!("kernel32.dll", "GetCurrentProcess": extern "system" fn() -> *mut c_void)();
+    let get = host!("kernel32.dll", "GetProcessAffinityMask": extern "system" fn(*mut c_void, *mut usize, *mut usize) -> i32);
+    let (mut allowed, mut system) = (0usize, 0usize);
+    let allowed = if get(process, &mut allowed, &mut system) != 0 { allowed as u64 } else { u64::MAX };
+    let count = cores.iter().filter(|&&(_, mask)| mask & allowed != 0).count();
+    if count == 0 { physical_or_estimate(0, logical) } else { count }
+}
+
 fn physical_or_estimate(physical: usize, logical: usize) -> usize {
     // Without topology, assume two SMT siblings rather than oversizing the DSP pool.
     if physical == 0 { (logical / 2).max(1) } else { physical }
