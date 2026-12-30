@@ -3,6 +3,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
@@ -63,6 +64,172 @@ const MAX_BYTES: usize = 256 << 20;
 const LIMIT_INTERVAL: Duration = Duration::from_millis(250);
 const SCAN_REPORT_INTERVAL: Duration = Duration::from_secs(2);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(2);
+
+// Launcher stdin control lines (sent when BWCOMPAT_PREPARE_CONTROL is set):
+//   threads <n>   worker cap, 0 = all logical CPUs
+//   quiet on|off  idle/background priority with EcoQoS power throttling
+//   stop          end the helper now
+// Closing the pipe ends the helper too: its lifetime follows the launcher.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ControlCommand {
+    Threads(usize),
+    Quiet(bool),
+    Stop,
+}
+
+fn parse_control_line(line: &str) -> Option<ControlCommand> {
+    let mut parts = line.split_whitespace();
+    match parts.next()? {
+        "threads" => {
+            let n: usize = parts.next()?.parse().ok()?;
+            if parts.next().is_some() {
+                return None;
+            }
+            Some(ControlCommand::Threads(n))
+        }
+        "quiet" => {
+            let value = parts.next()?;
+            if parts.next().is_some() {
+                return None;
+            }
+            match value {
+                "on" | "1" | "true" => Some(ControlCommand::Quiet(true)),
+                "off" | "0" | "false" => Some(ControlCommand::Quiet(false)),
+                _ => None,
+            }
+        }
+        "stop" => {
+            if parts.next().is_some() {
+                return None;
+            }
+            Some(ControlCommand::Stop)
+        }
+        _ => None,
+    }
+}
+
+static WORKER_CAP: AtomicUsize = AtomicUsize::new(0);
+static QUIET_MODE: AtomicBool = AtomicBool::new(false);
+static CAP_LOCK: Mutex<()> = Mutex::new(());
+static CAP_CHANGED: Condvar = Condvar::new();
+
+fn worker_allowed(index: usize) -> bool {
+    let cap = WORKER_CAP.load(Ordering::Relaxed);
+    cap == 0 || index < cap
+}
+
+/// Parks a worker whose index is beyond the live thread cap (0 = all CPUs).
+fn wait_for_worker_turn(index: usize) -> bool {
+    if !worker_allowed(index) {
+        let mut guard = lock(&CAP_LOCK);
+        while !worker_allowed(index) {
+            let (next, _) = CAP_CHANGED
+                .wait_timeout(guard, Duration::from_millis(200))
+                .unwrap_or_else(|e| e.into_inner());
+            guard = next;
+        }
+    }
+    true
+}
+
+fn set_worker_cap(n: usize) {
+    let logical = std::thread::available_parallelism().map_or(1, |n| n.get()).max(1);
+    let cap = if n == 0 { 0 } else { n.min(logical) };
+    WORKER_CAP.store(cap, Ordering::Relaxed);
+    CAP_CHANGED.notify_all();
+    let shown = if cap == 0 { logical } else { cap };
+    print_status(format!("control      threads cap={shown}"));
+}
+
+#[cfg(windows)]
+fn apply_quiet_process(quiet: bool) {
+    use std::ffi::c_void;
+    #[repr(C)]
+    struct PowerThrottlingState {
+        version: u32,
+        control_mask: u32,
+        state_mask: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn SetPriorityClass(process: *mut c_void, priority: u32) -> i32;
+        fn SetProcessInformation(process: *mut c_void, class: i32, info: *mut c_void, size: u32) -> i32;
+    }
+    const NORMAL_PRIORITY_CLASS: u32 = 0x0000_0020;
+    const IDLE_PRIORITY_CLASS: u32 = 0x0000_0040;
+    const PROCESS_POWER_THROTTLING: i32 = 4;
+    const PROCESS_POWER_THROTTLING_EXECUTION_SPEED: u32 = 0x1;
+    let mut state = PowerThrottlingState {
+        version: 1,
+        control_mask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        state_mask: if quiet { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+    };
+    // SAFETY: pseudo handle names this process and `state` matches the
+    // PROCESS_POWER_THROTTLING_STATE layout Windows expects.
+    unsafe {
+        let process = GetCurrentProcess();
+        let _ = SetPriorityClass(process, if quiet { IDLE_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS });
+        let _ = SetProcessInformation(
+            process,
+            PROCESS_POWER_THROTTLING,
+            (&mut state as *mut PowerThrottlingState).cast::<c_void>(),
+            std::mem::size_of::<PowerThrottlingState>() as u32,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_quiet_process(_quiet: bool) {}
+
+fn set_quiet_mode(quiet: bool) {
+    QUIET_MODE.store(quiet, Ordering::Relaxed);
+    apply_quiet_process(quiet);
+    print_status(format!("control      quiet {}", if quiet { "on" } else { "off" }));
+}
+
+fn apply_control_command(command: ControlCommand) {
+    match command {
+        ControlCommand::Threads(n) => set_worker_cap(n),
+        ControlCommand::Quiet(quiet) => set_quiet_mode(quiet),
+        ControlCommand::Stop => {
+            let _ = std::io::stdout().flush();
+            std::process::exit(0);
+        }
+    }
+}
+
+fn spawn_control_listener() {
+    let _ = std::thread::Builder::new()
+        .name("bwcompat-prepare-control".into())
+        .spawn(|| {
+            let stdin = std::io::stdin();
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match stdin.read_line(&mut line) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        let trimmed = line.trim();
+                        if trimmed.is_empty() {
+                            continue;
+                        }
+                        match parse_control_line(trimmed) {
+                            Some(command) => apply_control_command(command),
+                            None => print_status(format!("control      ignored {trimmed}")),
+                        }
+                    }
+                }
+            }
+            // The launcher closed the pipe: the helper's lifetime follows it.
+            let _ = std::io::stdout().flush();
+            std::process::exit(0);
+        });
+}
+
+fn format_check_status(ready: usize, waiting: usize, ahead: usize) -> String {
+    format!("check        ready={ready} waiting={waiting} ahead={ahead}")
+}
 
 fn byte_budget(slots: usize) -> usize {
     // Keep the queue small when pressure has throttled workers.
@@ -230,6 +397,11 @@ impl Queue {
                 .unwrap_or_else(|e| e.into_inner())
                 .0;
         }
+    }
+
+    fn waiting_count(&self) -> usize {
+        let q = lock(&self.state);
+        q.waiting.len() + q.active
     }
 
     fn finish(&self, size: usize) {
@@ -534,6 +706,15 @@ fn preparation_device<H>(
 }
 
 pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usize>) -> Result<()> {
+    if std::env::var_os("BWCOMPAT_PREPARE_CONTROL").is_some() {
+        spawn_control_listener();
+    }
+    if std::env::var("BWCOMPAT_PREPARE_QUIET").is_ok_and(|v| v == "1") {
+        set_quiet_mode(true);
+    }
+    if let Some(n) = std::env::var("BWCOMPAT_PREPARE_THREADS").ok().and_then(|v| v.parse().ok()) {
+        set_worker_cap(n);
+    }
     let failures_before = bwcompat_gpu::shader_cache::store_failures();
     let pipelines = mode != PrepareMode::Fast;
     let paths = crate::default_paths(paths)?;
@@ -575,7 +756,11 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     // an excessive --jobs value by the number of containers in advance.
     let amd = emit::host_is_amd();
     let threads = worker_threads(jobs, logical, pipelines, amd, |n| n).min(logical.max(24));
-    let slots = || worker_budget(pipelines, threads, bwcompat_gpu::pipeline::compile_budget);
+    let slots = || {
+        let cap = WORKER_CAP.load(Ordering::Relaxed);
+        let active = if cap == 0 { threads } else { threads.min(cap.max(1)) };
+        worker_budget(pipelines, active, bwcompat_gpu::pipeline::compile_budget)
+    };
     let queue = Queue::default();
     let stats = Mutex::new(Stats::default());
     // A failed stub pair does not identify a failing gameplay pipeline.
@@ -602,6 +787,11 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                     stats.report(print_status);
                     (stats.done, stats.total)
                 };
+                {
+                    let stats = lock(&stats);
+                    let pending = total.map_or(queue.waiting_count(), |t| t.saturating_sub(done));
+                    print_status(format_check_status(done.saturating_sub(stats.skipped), pending, stats.pipelines));
+                }
                 if let (Some(limit), Some(total)) = (limit, total)
                     && clock.stalled(done, Instant::now(), limit)
                 {
@@ -610,21 +800,27 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                 }
             });
         })?;
-        super::spawn_workers(scope, threads, || {
-            let _worker = Close(&queue);
+        for worker_index in 0..threads {
+            let stats_w = &stats;
+            let queue_w = &queue;
+            let device_w = &device;
+            let drawn_w = &drawn;
+            let slots_w = &slots;
+            bwcompat_gpu::pipeline::worker_builder().spawn_scoped(scope, move || {
+            let _worker = Close(queue_w);
             let mut stubs = VertexStubs::default();
-            while let Some((bytes, hash)) = queue.take(&slots) {
+            while wait_for_worker_turn(worker_index) && let Some((bytes, hash)) = queue_w.take(slots_w) {
                 let size = bytes.capacity();
                 let before = Instant::now();
                 let mut shader = d3d12x::warm_container(&bytes);
                 let shader_time = before.elapsed();
                 let mut pipeline_time = Duration::ZERO;
                 let mut check = PipelineCheck::NotRequested;
-                if let Some(device) = &device {
+                if let Some(device) = device_w {
                     let before = Instant::now();
                     let hex = hash.to_hex();
                     let name = &hex[..16];
-                    let used = !drawn.is_empty() && drawn.contains(name);
+                    let used = !drawn_w.is_empty() && drawn_w.contains(name);
                     // An untranslated program can still have a replacement with
                     // its own interface. Only then do we learn its stage here.
                     if (!amd || !bwcompat_gpu::pipeline::left_out_on_amd(name))
@@ -647,14 +843,15 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                     pipeline_time = before.elapsed();
                 }
                 drop(bytes);
-                queue.finish(size);
-                let mut s = lock(&stats);
+                queue_w.finish(size);
+                let mut s = lock(stats_w);
                 s.record(shader.as_ref().err().map(|why| (why.as_str(), hash)), check);
                 s.shader_time += shader_time;
                 s.pipeline_time += pipeline_time;
                 s.report_completion(print_status);
             }
-        })?;
+            })?;
+        }
         let mut reporter = ScanReporter::new(print_status);
         let counts = scan(
             &paths,
@@ -700,6 +897,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
         s.pipeline_time.as_millis(),
         history.as_millis(),
     );
+    println!("{}", format_check_status(s.done.saturating_sub(s.skipped), total.saturating_sub(s.done), s.pipelines));
     println!(
         "prepared     {}/{total} shaders ({hits} cached, {misses} newly translated, {} pipelines, {} skipped)",
         s.done - s.skipped,
@@ -1674,4 +1872,37 @@ mod tests {
         assert_eq!(lock(&reports).len(), before_abort);
         Ok(())
     }
+    #[test]
+    fn control_lines_parse_and_reject() {
+        assert_eq!(parse_control_line("threads 6"), Some(ControlCommand::Threads(6)));
+        assert_eq!(parse_control_line("threads 0"), Some(ControlCommand::Threads(0)));
+        assert_eq!(parse_control_line("  quiet on "), Some(ControlCommand::Quiet(true)));
+        assert_eq!(parse_control_line("quiet off"), Some(ControlCommand::Quiet(false)));
+        assert_eq!(parse_control_line("quiet 1"), Some(ControlCommand::Quiet(true)));
+        assert_eq!(parse_control_line("stop"), Some(ControlCommand::Stop));
+        assert_eq!(parse_control_line("threads"), None);
+        assert_eq!(parse_control_line("threads many"), None);
+        assert_eq!(parse_control_line("threads 2 3"), None);
+        assert_eq!(parse_control_line("quiet maybe"), None);
+        assert_eq!(parse_control_line("stop now"), None);
+        assert_eq!(parse_control_line("bogus"), None);
+        assert_eq!(parse_control_line(""), None);
+    }
+
+    #[test]
+    fn check_status_line_format() {
+        assert_eq!(format_check_status(12, 3, 1), "check        ready=12 waiting=3 ahead=1");
+        assert_eq!(format_check_status(0, 0, 0), "check        ready=0 waiting=0 ahead=0");
+    }
+
+    #[test]
+    fn live_worker_cap_parks_indexed_workers() {
+        set_worker_cap(2);
+        assert!(worker_allowed(0));
+        assert!(worker_allowed(1));
+        assert!(!worker_allowed(2));
+        set_worker_cap(0);
+        assert!(worker_allowed(9));
+    }
+
 }
