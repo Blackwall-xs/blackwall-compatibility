@@ -79,7 +79,16 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Whole-program Fat LTO across crates (`bwcompat-hle` <-> `bwcompat-gpu` hot path).
+# Fast release build for daily work: ThinLTO keeps cross-crate inlining
+# (`bwcompat-hle` <-> `bwcompat-gpu`) and links in parallel.
+lto = "thin"
+codegen-units = 16
+
+# Shipped build: whole-program Fat LTO and one codegen unit.
+# `cargo build --profile dist -p bwcompat --bin bwcompat`.
+# PGO training and use must share the same profile (codegen units matter).
+[profile.dist]
+inherits = "release"
 lto = "fat"
 codegen-units = 1
 
