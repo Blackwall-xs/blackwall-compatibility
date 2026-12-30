@@ -318,6 +318,10 @@ pub fn wait_for_previous() {
 }
 
 fn end() {
+    // Give the card a short chance to finish work, then end without waiting
+    // on library cleanup that can hang (compat #11).
+    let idle = bwcompat_gpu::wait_card_idle_briefly(1500);
+    tracing::info!(idle, "title: card idle wait before exit");
     // Release stiff DualSense triggers and stop pad rumble before ending.
     super::gameinput::shutdown();
     // Compiled host pipelines kept for the next run.

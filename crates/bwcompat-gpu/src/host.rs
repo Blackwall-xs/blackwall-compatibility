@@ -15328,6 +15328,26 @@ impl Host {
         unsafe { self.adapter.as_ref()?.GetDesc1() }.ok()
     }
 
+    /// Wait up to `timeout` for both host queues to reach the last values
+    /// signalled on them. Used briefly when the title ends (compat #11).
+    pub(crate) fn wait_idle(&self, timeout: std::time::Duration) -> bool {
+        let targets = *self.submitted.lock().unwrap_or_else(|e| e.into_inner());
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let done = (0..2).all(|q| {
+                // SAFETY: a live fence of this host.
+                (unsafe { self.fences[q].GetCompletedValue() }) >= targets[q]
+            });
+            if done {
+                return true;
+            }
+            if std::time::Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+
     /// Adapter description text for the periodic speed line.
     pub(crate) fn adapter_name(&self) -> Option<String> {
         let desc = self.nr_adapter()?;

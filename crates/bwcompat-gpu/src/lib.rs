@@ -238,6 +238,13 @@ pub use titleviews::title_memory_view;
 /// For the runtime's changes of mapping (`bwcompat-hle` xmem): `f`, a call
 /// that maps (`unmap` false) or takes away (true) a view of title memory,
 /// timed with our own memory-map calls in diagnostics builds.
+/// Wait briefly for the host queue fences to finish when the title ends.
+/// Returns false when the card did not become idle in time.
+pub fn wait_card_idle_briefly(ms: u32) -> bool {
+    crate::host::host()
+        .is_some_and(|h| h.wait_idle(std::time::Duration::from_millis(u64::from(ms))))
+}
+
 pub fn mapping_call<T>(unmap: bool, f: impl FnOnce() -> T) -> T {
     let _zone = if unmap {
         bwcompat_tracy::zone!("title memory: unmap a view")
