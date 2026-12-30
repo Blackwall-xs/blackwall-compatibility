@@ -1520,6 +1520,14 @@ mod sampler {
 
             let [_, _, making, waiting] = crate::pipeline::host_counts();
             let ready = crate::pipeline::live_host_count();
+            // A shader compile of ours inside the window the figures cover
+            // explains a dip; the F9 footer says so.
+            let measured_ms: f32 = self.minute.iter().copied().filter(|t| t.is_finite() && *t > 0.0).sum();
+            let compile_warning = mode == HudMode::Full
+                && crate::compiled_shaders::last_compile().is_some_and(|at| {
+                    at.elapsed().as_secs_f32() * 1000.0 <= measured_ms.max(1.0)
+                });
+            let fg_setup_ms = (mode == HudMode::Full).then(crate::dlssfg::setup_ms).flatten();
             if mode == HudMode::Full
                 && let Some(info) = limiter.as_mut().filter(|l| l.is_memory)
             {
@@ -1568,6 +1576,8 @@ mod sampler {
                 pipelines_total: ready,
                 pipelines_making: making,
                 pipelines_queued: waiting.saturating_sub(making),
+                fg_setup_ms,
+                compile_warning,
                 framewarp,
             }
         }

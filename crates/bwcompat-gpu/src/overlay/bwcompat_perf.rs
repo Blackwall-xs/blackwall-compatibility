@@ -445,6 +445,10 @@ pub(crate) struct PerfSnapshot {
     pub(crate) pipelines_total: u64,
     pub(crate) pipelines_making: u64,
     pub(crate) pipelines_queued: u64,
+    // Frame generation first-use setup time (ms), once it finished
+    pub(crate) fg_setup_ms: Option<f32>,
+    // A shader compile fell inside the overlay's measured window
+    pub(crate) compile_warning: bool,
     // Optional Reflex 2 Frame Warp
     pub(crate) framewarp: Option<FrameWarpInfo>,
 }
@@ -489,6 +493,8 @@ impl Default for PerfSnapshot {
             pipelines_total: 0,
             pipelines_making: 0,
             pipelines_queued: 0,
+            fg_setup_ms: None,
+            compile_warning: false,
             framewarp: None,
         }
     }
@@ -813,7 +819,8 @@ fn flow(pen: &mut Pen<'_>, snap: &PerfSnapshot, theme: &GlassTheme) {
     }
 
     pen.divider(theme);
-    let footer_h = if snap.framewarp.is_some() { 15.0 + 5.0 + 15.0 } else { 15.0 };
+    let rows = footer_rows(snap) as f32;
+    let footer_h = rows * 15.0 + (rows - 1.0) * 5.0;
     let r = pen.block(Section::Footer, footer_h);
     if let Some(c) = pen.canvas.as_deref_mut() {
         paint_footer(c, r, s, snap, theme);
@@ -1537,22 +1544,39 @@ fn paint_vram(c: &mut Canvas, r: Rect, s: f32, vram: &VramInfo, full: bool, them
     }
 }
 
+fn footer_rows(snap: &PerfSnapshot) -> usize {
+    1 + usize::from(snap.framewarp.is_some())
+        + usize::from(snap.fg_setup_ms.is_some())
+        + usize::from(snap.compile_warning)
+}
+
 fn paint_footer(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &GlassTheme) {
     let p = &theme.palette;
-    let cy = r.y + 7.5 * s;
-    let value = if snap.pipelines_making > 0 || snap.pipelines_queued > 0 {
+    let mut cy = r.y + 7.5 * s;
+    let making = snap.pipelines_making > 0 || snap.pipelines_queued > 0;
+    let value = if making {
         draw_text!("{} making \u{00B7} {} queued", fmt_count(snap.pipelines_making), fmt_count(snap.pipelines_queued))
     } else {
         draw_text!("{} ready", fmt_count(snap.pipelines_total))
     };
-    label_value(c, r.x, r.right(), cy, s, "Pipelines", &value, p.fg_muted, p.fg);
+    label_value(c, r.x, r.right(), cy, s, "Pipelines", &value, p.fg_muted, if making { p.warn } else { p.fg });
     if let Some(fw) = snap.framewarp.as_ref() {
-        let cy = cy + 20.0 * s;
+        cy += 20.0 * s;
         let value = match fw.detail.as_ref() {
             Some(d) => draw_text!("{} \u{00B7} {d}", fw.status_label),
             None => draw_text!("{}", fw.status_label),
         };
         label_value(c, r.x, r.right(), cy, s, "Frame Warp", &value, p.fg_muted, if fw.ok { p.fg } else { p.warn });
+    }
+    if let Some(ms) = snap.fg_setup_ms {
+        cy += 20.0 * s;
+        let value = draw_text!("{ms:.1} ms");
+        label_value(c, r.x, r.right(), cy, s, "FG setup", &value, p.fg_muted, p.fg);
+    }
+    if snap.compile_warning {
+        cy += 20.0 * s;
+        let value = draw_text!("inside window");
+        label_value(c, r.x, r.right(), cy, s, "Shader compile", &value, p.fg_muted, p.warn);
     }
 }
 
@@ -2260,6 +2284,8 @@ pub(crate) mod tests {
             pipelines_total: 4_821,
             pipelines_making: 0,
             pipelines_queued: 0,
+            fg_setup_ms: Some(18.4),
+            compile_warning: false,
             framewarp: Some(FrameWarpInfo::from_stats(FrameWarpStats {
                 state: WarpState::Active,
                 with_fg: true,

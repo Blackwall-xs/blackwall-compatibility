@@ -3325,6 +3325,8 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
         if nvidia {
             if usage.needs_streamline(crate::xefg::on()) {
                 crate::streamline::init(&device);
+                // Set the frame generator up now, not at the first generated frame.
+                crate::dlssfg::early_dlss();
             }
             #[cfg(feature = "aftermath")]
             crate::aftermath::initialize(&device);
@@ -4656,6 +4658,20 @@ pub(crate) fn compile(
 ) -> windows::core::Result<Vec<u8>> {
     use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
     use windows::Win32::Graphics::Direct3D::ID3DBlob;
+    // SAFETY: both names are the caller's terminated strings.
+    let name = |p: windows::core::PCSTR| -> &[u8] {
+        if p.0.is_null() {
+            return &[];
+        }
+        unsafe { std::ffi::CStr::from_ptr(p.0.cast()).to_bytes() }
+    };
+    // A shader of ours compiled in an earlier run under the same adapter
+    // and driver is read back instead of compiled again.
+    let slot = crate::compiled_shaders::slot(source, name(entry), name(target));
+    if let Some(bytes) = slot.as_ref().and_then(crate::compiled_shaders::read) {
+        return Ok(bytes);
+    }
+    let started = std::time::Instant::now();
     let mut code: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
     // SAFETY: the source and names live through the call; out pointers ours.
@@ -4692,7 +4708,12 @@ pub(crate) fn compile(
     let bytes = unsafe {
         std::slice::from_raw_parts(code.GetBufferPointer().cast::<u8>(), code.GetBufferSize())
     };
-    Ok(bytes.to_vec())
+    let bytes = bytes.to_vec();
+    crate::compiled_shaders::note_compile(started.elapsed());
+    if let Some(slot) = slot.as_ref() {
+        crate::compiled_shaders::write(slot, &bytes);
+    }
+    Ok(bytes)
 }
 
 impl PlanePass {

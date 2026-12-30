@@ -511,6 +511,14 @@ impl super::WarpWork {
     }
 }
 
+/// Makes the mirrored edge pipeline now, so the first warp does not compile
+/// it. The pipeline is dropped at once; the driver keeps it warm.
+pub(super) fn warm(device: &ID3D12Device) {
+    if let Err(error) = Pass::new(device) {
+        tracing::warn!(%error, "frame warp: mirrored edge shader unavailable before the first frame");
+    }
+}
+
 impl Margin {
     fn disable(&mut self) {
         // No retry this session. Only in-flight guards need these now.
