@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use bwcompat_pipeline::resident::ResidentCache;
 use crate::object::{self, E_INVALIDARG, HRESULT, Iid, Object, PIPELINE, Table, This, guid};
 use crate::resource::PAGEABLE_IIDS;
 
@@ -124,6 +125,67 @@ pub(crate) fn kept() -> [u64; 4] {
         KEPT[2].load(Relaxed),
         KEPT[3].load(Relaxed),
     ]
+}
+
+/// Identifies each [`Translated`] in the global DXIL LRU.
+static NEXT_TRANSLATED_ID: AtomicU64 = AtomicU64::new(1);
+
+fn next_translated_id() -> u64 {
+    NEXT_TRANSLATED_ID.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Resident translated DXIL blobs by translation id: a bounded O(1) LRU so
+/// boot translations do not keep hundreds of MB of unused DXIL in memory.
+/// Evicted blobs are reloaded from the shader cache on demand
+/// ([`Shader::dxil_bytes`]).
+static DXIL_LRU: Mutex<Option<ResidentCache<u64, [u8]>>> = Mutex::new(None);
+
+/// The DXIL LRU's byte budget: 128 MiB by default, `BWCOMPAT_DXIL_LRU_MB`
+/// overrides (whole megabytes, at least one).
+fn dxil_lru_budget() -> usize {
+    static BUDGET: OnceLock<usize> = OnceLock::new();
+    *BUDGET.get_or_init(|| {
+        let mb = std::env::var("BWCOMPAT_DXIL_LRU_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(128)
+            .max(1);
+        mb.saturating_mul(1024 * 1024)
+    })
+}
+
+/// The LRU's blob for translation `id`, touched to the MRU end.
+fn dxil_lru_get(id: u64) -> Option<Arc<[u8]>> {
+    let mut guard = DXIL_LRU.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_mut()?.get(&id)
+}
+
+/// Takes translation `id`'s blob out of the LRU without touching `KEPT`.
+fn dxil_lru_remove(id: u64) -> Option<Arc<[u8]>> {
+    let mut guard = DXIL_LRU.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_mut()?.remove(&id)
+}
+
+/// Stores `bytes` for translation `id` in the LRU, keeping `KEPT` in step;
+/// returns the blobs evicted for room (already subtracted from `KEPT`).
+fn dxil_lru_put(id: u64, bytes: Arc<[u8]>) -> Vec<Arc<[u8]>> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut guard = DXIL_LRU.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = guard.get_or_insert_with(|| {
+        ResidentCache::<u64, [u8]>::new(usize::MAX, dxil_lru_budget(), |b: &[u8]| b.len())
+    });
+    if let Some(old) = cache.remove(&id) {
+        KEPT[2].fetch_sub(1, Relaxed);
+        KEPT[3].fetch_sub(old.len() as u64, Relaxed);
+    }
+    KEPT[2].fetch_add(1, Relaxed);
+    KEPT[3].fetch_add(bytes.len() as u64, Relaxed);
+    let evicted = cache.put(id, bytes);
+    for old in &evicted {
+        KEPT[2].fetch_sub(1, Relaxed);
+        KEPT[3].fetch_sub(old.len() as u64, Relaxed);
+    }
+    evicted
 }
 
 /// Whether translated DXIL blobs may be shed under memory pressure (default on;
@@ -347,20 +409,48 @@ pub(crate) struct Translated {
     pub(crate) threads: Option<[u32; 3]>,
     /// Its code is a replacement's (`crate::shader_replace`), not the translation's.
     pub(crate) replaced: bool,
-    /// Host DXIL bytecode; shed after warmup ([`shed_dxil`]) and reloaded from the on-disk shader cache on demand.
+    /// Its key in the global DXIL LRU ([`DXIL_LRU`]).
+    id: u64,
+    /// Host DXIL bytecode held by the translation itself (replaced shaders,
+    /// the rr raw sibling and directly stored variants); other translations
+    /// keep theirs in the global LRU, shed after warmup ([`shed_dxil`]) and
+    /// reloaded from the on-disk shader cache on demand.
     dxil: Mutex<Option<Arc<[u8]>>>,
     plan: OnceLock<Arc<host::Plan>>,
 }
 
 impl Translated {
-    /// Moves `host.dxil` into the sheddable slot and records its bytes in `KEPT`.
+    /// Moves `host.dxil` into the sheddable store and records its bytes in `KEPT`.
+    /// Replaced shaders (which cannot be reloaded from the shader cache) keep
+    /// their DXIL in the translation's own slot; every other translation goes
+    /// into the global LRU so unused boot DXIL is evicted for room.
     fn store_dxil(&mut self) {
+        if self.replaced {
+            self.store_dxil_pinned();
+            return;
+        }
+        let bytes: Arc<[u8]> = Arc::from(std::mem::take(&mut self.host.dxil));
+        drop(dxil_lru_put(self.id, bytes));
+        HELD_SINCE_SHED.fetch_add(1, Ordering::Relaxed);
+    }
+    /// Moves `host.dxil` into the translation's own slot, never shed or
+    /// evicted (replaced shaders and the rr raw sibling), and records its
+    /// bytes in `KEPT`.
+    fn store_dxil_pinned(&mut self) {
         let bytes: Arc<[u8]> = Arc::from(std::mem::take(&mut self.host.dxil));
         let len = bytes.len() as u64;
         *self.dxil.lock().unwrap_or_else(|e| e.into_inner()) = Some(bytes);
         KEPT[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         KEPT[3].fetch_add(len, std::sync::atomic::Ordering::Relaxed);
         HELD_SINCE_SHED.fetch_add(1, Ordering::Relaxed);
+    }
+    /// Its held DXIL: the translation's own slot first, else the global LRU
+    /// (a hit moves it to the MRU end).
+    fn held_dxil(&self) -> Option<Arc<[u8]>> {
+        if let Some(bytes) = self.dxil.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            return Some(Arc::clone(bytes));
+        }
+        dxil_lru_get(self.id)
     }
     /// Build a stage from an owned translation in canonical layout fixtures.
     #[cfg(test)]
@@ -407,23 +497,27 @@ impl Shader {
         reload: &dyn Fn(&[u8], bool, bool) -> Option<Arc<[u8]>>,
     ) -> Option<Arc<[u8]>> {
         let t = self.unpromoted_translated(quad)?;
-        if let Some(bytes) = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            return Some(Arc::clone(bytes));
+        if let Some(bytes) = t.held_dxil() {
+            return Some(bytes);
         }
         if t.replaced || self.container.is_empty() {
             return None;
         }
-        reload(&self.container, quad, true)
+        let bytes = reload(&self.container, quad, true)?;
+        drop(dxil_lru_put(t.id, Arc::clone(&bytes)));
+        Some(bytes)
     }
     fn dxil_bytes_with(&self, quad: bool, fallback: bool, reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>) -> Option<Arc<[u8]>> {
         let t = if quad { self.quad_translated()? } else if fallback && self.translated().is_some_and(|t| t.replaced) { self.unreplaced_translated()? } else { self.translated()? };
-        if let Some(bytes) = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            return Some(Arc::clone(bytes));
+        if let Some(bytes) = t.held_dxil() {
+            return Some(bytes);
         }
         if t.replaced || self.container.is_empty() {
             return None;
         }
-        reload(&self.container, quad)
+        let bytes = reload(&self.container, quad)?;
+        drop(dxil_lru_put(t.id, Arc::clone(&bytes)));
+        Some(bytes)
     }
     /// Sheds held DXIL when safely reloadable; returns bytes freed. Never sheds `container`.
     pub(crate) fn shed_dxil_if_safe(&self, quad: bool) -> Option<u64> {
@@ -757,7 +851,7 @@ impl Shader {
         drop(zone);
         match done {
             Ok(mut t) => {
-                t.store_dxil();
+                t.store_dxil_pinned();
                 Some(t)
             }
             Err(e) => {
@@ -851,11 +945,15 @@ fn shed_slot(
     if t.replaced {
         return None;
     }
-    let held = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    let held = t.held_dxil()?;
     if probe(container, quad).as_deref() != Some(&held[..]) {
         return None;
     }
-    let taken = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    let from_slot = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).take();
+    let taken = match from_slot {
+        Some(bytes) => bytes,
+        None => dxil_lru_remove(t.id)?,
+    };
     let len = taken.len() as u64;
     KEPT[2].fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
     KEPT[3].fetch_sub(len, std::sync::atomic::Ordering::Relaxed);
@@ -928,6 +1026,7 @@ pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
         stores_images: false,
         threads: None,
         replaced: false,
+        id: next_translated_id(),
         dxil: Mutex::new(Some(dxil)),
         plan: OnceLock::new(),
     })));
@@ -1174,7 +1273,7 @@ fn native_half(host: bwcompat_shader::emit::HostShader, programs: Vec<bwcompat_s
         })
         .map(|p| p.used)
         .unwrap_or_default();
-    Translated { host, used, stores, stores_by_address, stores_images, threads, replaced: false, dxil: Mutex::new(None), plan: OnceLock::new() }
+    Translated { host, used, stores, stores_by_address, stores_images, threads, replaced: false, id: next_translated_id(), dxil: Mutex::new(None), plan: OnceLock::new() }
 }
 
 /// The console's ray-tracing structure builder (`XboxBvhBuilder.dll`; its programs are the
@@ -1817,6 +1916,13 @@ pub(crate) use make::{
 pub(crate) fn sweep_cold_now() -> usize {
     make::sweep_cold()
 }
+
+/// Drains the fence-retired host pipelines after `Present` (`make::retire_on_present`):
+/// entries whose GPU submissions finished are destroyed and made again only
+/// then. How many were destroyed.
+pub(crate) fn retire_on_present() -> usize {
+    make::retire_on_present()
+}
 pub use make::with_render_phase_preloads;
 
 #[test]
@@ -2062,7 +2168,7 @@ mod shed_tests {
         }
     }
     fn translated(dxil: Vec<u8>, replaced: bool) -> Translated {
-        let mut t = Translated { host: host_shader(dxil), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced, dxil: Mutex::new(None), plan: OnceLock::new() };
+        let mut t = Translated { host: host_shader(dxil), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced, id: next_translated_id(), dxil: Mutex::new(None), plan: OnceLock::new() };
         t.store_dxil();
         t
     }
@@ -2075,6 +2181,9 @@ mod shed_tests {
     }
     fn rebalance(t: &Translated) {
         if let Some(bytes) = t.dxil.lock().unwrap().take() {
+            KEPT[2].fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+            KEPT[3].fetch_sub(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        } else if let Some(bytes) = dxil_lru_remove(t.id) {
             KEPT[2].fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
             KEPT[3].fetch_sub(bytes.len() as u64, std::sync::atomic::Ordering::Relaxed);
         }
@@ -2091,7 +2200,8 @@ mod shed_tests {
         assert!(std::ptr::eq(&*quad, s.quad_translated().unwrap()));
         assert_eq!(s.shed_dxil_if_safe_with(true, true, &|_, _| Some(vec![2])), Some(1));
         assert!(quad.dxil.lock().unwrap().is_none());
-        assert_eq!(base.dxil.lock().unwrap().as_deref(), Some(&[1][..]));
+        assert!(quad.held_dxil().is_none());
+        assert_eq!(base.held_dxil().as_deref(), Some(&[1][..]));
         rebalance(&base);
     }
 
@@ -2107,11 +2217,12 @@ mod shed_tests {
     #[test]
     fn store_dxil_moves_host_dxil_into_sheddable_slot() {
         let _fixture = DXIL_FIXTURES.lock().unwrap_or_else(|e| e.into_inner());
-        let mut t = Translated { host: host_shader(vec![1, 2, 3, 4]), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced: false, dxil: Mutex::new(None), plan: OnceLock::new() };
+        let mut t = Translated { host: host_shader(vec![1, 2, 3, 4]), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced: false, id: next_translated_id(), dxil: Mutex::new(None), plan: OnceLock::new() };
         let before = kept();
         t.store_dxil();
         assert!(t.host.dxil.is_empty());
-        assert_eq!(t.dxil.lock().unwrap().as_deref(), Some(&[1u8, 2, 3, 4][..]));
+        assert!(t.dxil.lock().unwrap().is_none(), "a plain translation lives in the global LRU");
+        assert_eq!(t.held_dxil().as_deref(), Some(&[1u8, 2, 3, 4][..]));
         let after = kept();
         assert!(after[2] > before[2]);
         assert!(after[3] >= before[3] + 4);
@@ -2132,8 +2243,10 @@ mod shed_tests {
         assert_eq!(s.shed_dxil_if_safe_with(false, true, &probe), Some(4));
         assert_eq!(s.container, b"fake-container-normal".to_vec(), "container must never be shed");
         assert!(s.translated().unwrap().dxil.lock().unwrap().is_none());
+        assert!(s.translated().unwrap().held_dxil().is_none());
         assert_eq!(s.dxil_bytes_with(false, false, &reload).as_deref(), Some(&[1u8, 2, 3, 4][..]));
         assert!(s.translated().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
+        rebalance(s.translated().unwrap());
         let q = shader("pixel", b"fake-container-quad", None, Some(translated(vec![5, 6, 7], false)));
         let reload_q = |_: &[u8], quad: bool| {
             assert!(quad);
@@ -2147,6 +2260,7 @@ mod shed_tests {
         assert_eq!(q.container, b"fake-container-quad".to_vec(), "container must never be shed");
         assert_eq!(q.dxil_bytes_with(true, false, &reload_q).as_deref(), Some(&[5u8, 6, 7][..]));
         assert!(q.quad_translated().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
+        rebalance(q.quad_translated().unwrap());
     }
     #[test]
     fn shed_dxil_opt_out_replaced_and_unpersisted_are_not_shed() {
@@ -2154,15 +2268,15 @@ mod shed_tests {
         let probe = |_: &[u8], _: bool| Some(vec![1u8, 2]);
         let s = shader("pixel", b"fake-container-optout", Some(translated(vec![1, 2], false)), None);
         assert_eq!(s.shed_dxil_if_safe_with(false, false, &probe), None);
-        assert!(s.translated().unwrap().dxil.lock().unwrap().is_some());
+        assert!(s.translated().unwrap().held_dxil().is_some());
         rebalance(s.translated().unwrap());
         let r = shader("pixel", b"fake-container-replaced", Some(translated(vec![1, 2], true)), None);
         assert_eq!(r.shed_dxil_if_safe_with(false, true, &probe), None);
-        assert!(r.translated().unwrap().dxil.lock().unwrap().is_some());
+        assert!(r.translated().unwrap().held_dxil().is_some());
         rebalance(r.translated().unwrap());
         let u = shader("pixel", b"fake-container-unpersisted", Some(translated(vec![9, 9], false)), None);
         assert_eq!(u.shed_dxil_if_safe_with(false, true, &probe), None);
-        assert!(u.translated().unwrap().dxil.lock().unwrap().is_some());
+        assert!(u.translated().unwrap().held_dxil().is_some());
         rebalance(u.translated().unwrap());
     }
 
@@ -2228,6 +2342,8 @@ mod shed_tests {
         assert_eq!(s.unpromoted_dxil_bytes_with(true, &reload).as_deref(), Some(&[8u8, 8][..]));
         assert!(s.unpromoted.get().unwrap().as_ref().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
         assert!(s.quad_unpromoted.get().unwrap().as_ref().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
+        rebalance(s.unpromoted.get().unwrap().as_ref().unwrap());
+        rebalance(s.quad_unpromoted.get().unwrap().as_ref().unwrap());
     }
 
     #[test]
@@ -2238,8 +2354,8 @@ mod shed_tests {
         let b = shader("pixel", b"lean-b", None, None);
         assert!(a.unpromoted.set(Some(Arc::new(translated(vec![1], false)))).is_ok());
         assert!(b.unpromoted.set(Some(Arc::new(translated(vec![2], false)))).is_ok());
-        assert_eq!(a.unpromoted_translated(false).unwrap().dxil.lock().unwrap().as_deref(), Some(&[1u8][..]));
-        assert_eq!(b.unpromoted_translated(false).unwrap().dxil.lock().unwrap().as_deref(), Some(&[2u8][..]));
+        assert_eq!(a.unpromoted_translated(false).unwrap().held_dxil().as_deref(), Some(&[1u8][..]));
+        assert_eq!(b.unpromoted_translated(false).unwrap().held_dxil().as_deref(), Some(&[2u8][..]));
         rebalance(a.unpromoted_translated(false).unwrap());
         rebalance(b.unpromoted_translated(false).unwrap());
         // Dropping the shader drops its translations: nothing outlives it.
@@ -2277,6 +2393,49 @@ mod shed_tests {
         let t = translated(vec![1, 2], false);
         assert!(HELD_SINCE_SHED.load(Ordering::Relaxed) > before);
         rebalance(&t);
+    }
+
+    #[test]
+    fn boot_dxil_lru_evicts_the_least_recently_used_and_reloads_on_demand() {
+        let _fixture = DXIL_FIXTURES.lock().unwrap_or_else(|e| e.into_inner());
+        // A tiny 8-byte budget: a third 4-byte translation evicts the LRU.
+        let old = DXIL_LRU
+            .lock()
+            .unwrap()
+            .replace(ResidentCache::<u64, [u8]>::new(usize::MAX, 8, |b: &[u8]| b.len()));
+        let kept_before = kept();
+        let a = translated(vec![1, 2, 3, 4], false);
+        let b = translated(vec![5, 6, 7, 8], false);
+        assert_eq!(a.held_dxil().as_deref(), Some(&[1u8, 2, 3, 4][..]), "touching a makes b the LRU");
+        let c = translated(vec![9, 9, 9, 9], false);
+        assert_eq!(kept()[2], kept_before[2] + 2, "only two entries fit");
+        assert_eq!(kept()[3], kept_before[3] + 8);
+        assert!(b.held_dxil().is_none(), "the least recently used blob left the cache");
+        assert_eq!(a.held_dxil().as_deref(), Some(&[1u8, 2, 3, 4][..]));
+        assert_eq!(c.held_dxil().as_deref(), Some(&[9u8; 4][..]));
+        // Reloading b from the shader cache puts it back in the LRU once; a
+        // second read finds it there without reloading again.
+        let s = shader("pixel", b"lru-reload", Some(b), None);
+        let loads = std::sync::atomic::AtomicU32::new(0);
+        let reload = |_: &[u8], quad: bool| {
+            assert!(!quad);
+            loads.fetch_add(1, Ordering::Relaxed);
+            Some(Arc::from(&[5u8, 6, 7, 8][..]))
+        };
+        assert_eq!(s.dxil_bytes_with(false, false, &reload).as_deref(), Some(&[5u8, 6, 7, 8][..]));
+        assert_eq!(loads.load(Ordering::Relaxed), 1);
+        assert_eq!(s.dxil_bytes_with(false, false, &reload).as_deref(), Some(&[5u8, 6, 7, 8][..]));
+        assert_eq!(loads.load(Ordering::Relaxed), 1, "the reloaded blob is cached in the LRU");
+        assert!(s.translated().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
+        // The reload evicted the next LRU entry (a), keeping the byte budget.
+        assert!(a.held_dxil().is_none());
+        assert_eq!(kept()[2], kept_before[2] + 2);
+        assert_eq!(kept()[3], kept_before[3] + 8);
+        rebalance(&c);
+        rebalance(s.translated().unwrap());
+        *DXIL_LRU.lock().unwrap() = old;
+        let now = kept();
+        assert_eq!((now[2], now[3]), (kept_before[2], kept_before[3]));
     }
 }
 

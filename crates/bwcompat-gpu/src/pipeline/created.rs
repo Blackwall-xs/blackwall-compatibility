@@ -1412,8 +1412,9 @@ fn read_run_lines(mut reader: impl BufRead) -> (HashMap<Key, u32>, usize) {
 /// a draw: default [`cold::COLD_AFTER_S`], [`cold::OVER_COLD_AFTER_S`] past the
 /// budget; at least [`cold::LEAST_AFTER_S`]).
 pub(crate) mod cold {
-    use crate::host::FastMap;
-    use std::sync::OnceLock;
+    use bwcompat_pipeline::resident::ResidentPsoCache;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Arc, OnceLock};
 
     use super::Key;
 
@@ -1505,17 +1506,25 @@ pub(crate) mod cold {
         after_us_from(SETTING.get_or_init(|| std::env::var("BWCOMPAT_COLD_PSO_AFTER_S").ok()).as_deref(), over)
     }
 
+    /// One tracked pipeline in the LRU: its handle and its last draw.
+    struct ColdEntry<H> {
+        handle: H,
+        last_us: AtomicU64,
+    }
+
     /// The tracked pipelines by key (module comment): the handle and its
-    /// last draw.
+    /// last draw, in a pinned-core O(1) LRU ([`ResidentPsoCache`]). The LRU
+    /// end is the pipeline drawn longest ago: a sweep pops from it while the
+    /// entries there are past the cold age. Pinned entries (never let go)
+    /// live in the cache's pinned core.
     pub(crate) struct Cold<H> {
-        entries: FastMap<Key, (H, u64)>,
-        candidates: Vec<(u64, Key)>,
+        entries: ResidentPsoCache<Key, ColdEntry<H>>,
         swept_us: Option<u64>,
     }
 
     impl<H> Default for Cold<H> {
         fn default() -> Self {
-            Self { entries: FastMap::default(), candidates: Vec::new(), swept_us: None }
+            Self { entries: ResidentPsoCache::new(usize::MAX, 0, |_| 0), swept_us: None }
         }
     }
 
@@ -1523,17 +1532,35 @@ pub(crate) mod cold {
         /// The pipeline `key` was made (or bound first) at `now_us`, which
         /// counts as a draw. A make again replaces the old.
         pub(crate) fn made(&mut self, key: &str, handle: H, now_us: u64) -> Option<H> {
-            self.entries.insert(Key::of(key), (handle, now_us)).map(|(h, _)| h)
+            let key = Key::of(key);
+            let old = self.entries.remove(&key);
+            self.entries.put(key, Arc::new(ColdEntry { handle, last_us: AtomicU64::new(now_us) }));
+            old.and_then(|entry| Arc::try_unwrap(entry).ok()).map(|entry| entry.handle)
         }
 
-        /// A draw bound `key` at `now_us`.
+        /// A draw bound `key` at `now_us`: never moves the last draw back,
+        /// and a draw at least as recent as the last one moves it to the
+        /// MRU end (a sweep calls this oldest draw first, so the LRU tail is
+        /// the pipeline that has waited longest).
         pub(crate) fn drawn(&mut self, key: &str, now_us: u64) {
-            if let Some((_, last)) = self.entries.get_mut(&Key::of(key)) {
-                *last = (*last).max(now_us);
+            let key = Key::of(key);
+            let Some(entry) = self.entries.peek(&key) else { return };
+            let last = entry.last_us.load(Ordering::Relaxed);
+            if now_us < last {
+                return;
             }
+            if now_us > last {
+                entry.last_us.store(now_us, Ordering::Relaxed);
+            }
+            self.entries.touch(&key);
         }
 
-        /// How many pipelines are tracked.
+        /// Pins `key` in the pinned core: a sweep never lets it go.
+        pub(crate) fn pin(&mut self, key: &str, handle: H, now_us: u64) {
+            self.entries.put_pinned(Key::of(key), Arc::new(ColdEntry { handle, last_us: AtomicU64::new(now_us) }));
+        }
+
+        /// How many pipelines are tracked (pinned ones included).
         pub(crate) fn len(&self) -> usize {
             self.entries.len()
         }
@@ -1550,30 +1577,24 @@ pub(crate) mod cold {
                 return 0;
             }
             self.swept_us = Some(now_us);
-            // Keep at most two batches of scratch even if an entire scene
-            // goes cold together. Reuse it on subsequent pressure ticks.
-            let cold = &mut self.candidates;
-            cold.clear();
-            for (&key, &(_, last)) in &self.entries {
-                if now_us.saturating_sub(last) > after_us {
-                    cold.push((last, key));
-                    if cold.len() == 2 * SWEEP_MOST {
-                        cold.select_nth_unstable_by_key(SWEEP_MOST, |&(last_us, _)| last_us);
-                        cold.truncate(SWEEP_MOST);
-                    }
+            let mut gone = 0;
+            while gone < most {
+                // Drop the peek's Arc before popping so the popped entry is
+                // the only owner when unwrapped.
+                let stale = match self.entries.peek_lru() {
+                    Some((_, entry)) => now_us.saturating_sub(entry.last_us.load(Ordering::Relaxed)) > after_us,
+                    None => false,
+                };
+                if !stale {
+                    break;
+                }
+                let Some((_, entry)) = self.entries.pop_lru() else { break };
+                if let Ok(entry) = Arc::try_unwrap(entry) {
+                    retire(entry.handle);
+                    gone += 1;
                 }
             }
-            // The oldest first: only their last draws order them.
-            if cold.len() > most {
-                cold.select_nth_unstable_by_key(most, |&(last_us, _)| last_us);
-                cold.truncate(most);
-            }
-            for &(_, key) in cold.iter() {
-                if let Some((handle, _)) = self.entries.remove(&key) {
-                    retire(handle);
-                }
-            }
-            cold.len()
+            gone
         }
     }
 }

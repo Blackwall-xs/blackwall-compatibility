@@ -22340,6 +22340,7 @@ impl Host {
                 );
                 let present_t0 = std::time::Instant::now();
                 presented(p.swap_chain.Present(sync_interval, flags));
+                crate::pipeline::retire_on_present();
                 crate::pace_policy::presented(flown);
                 crate::lag_probe::presented(flown);
                 let present_us = present_t0.elapsed().as_micros() as u64;
