@@ -15328,6 +15328,13 @@ impl Host {
         unsafe { self.adapter.as_ref()?.GetDesc1() }.ok()
     }
 
+    /// Adapter description text for the periodic speed line.
+    pub(crate) fn adapter_name(&self) -> Option<String> {
+        let desc = self.nr_adapter()?;
+        let end = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
+        Some(String::from_utf16_lossy(&desc.Description[..end]))
+    }
+
     /// [`Host::run_own`] for a list of the layer's that reads the picture
     /// the title presents and what the title's lists made for it (on
     /// either host queue), and writes only private textures (`crate::dlss::nr`).
@@ -21321,6 +21328,12 @@ struct Meter {
     /// ([`Meter::intervals_line`]).
     presented: Option<std::time::Instant>,
     intervals: Vec<u32>,
+    /// Start and samples for the 30-second speed log line (compat #9).
+    speed_since: std::time::Instant,
+    speed_intervals: Vec<u32>,
+    speed_cpu_sum: f64,
+    speed_gpu_sum: f64,
+    speed_weight_frames: f64,
     prep_copies: HitchCopies,
     back_copies: HitchCopies,
     /// The caption the window had, once read.
@@ -21379,6 +21392,11 @@ impl Meter {
             logged: now,
             presented: None,
             intervals: Vec::new(),
+            speed_since: now,
+            speed_intervals: Vec::new(),
+            speed_cpu_sum: 0.0,
+            speed_gpu_sum: 0.0,
+            speed_weight_frames: 0.0,
             prep_copies: HitchCopies::default(),
             back_copies: HitchCopies::default(),
             caption: None,
@@ -21444,6 +21462,7 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            self.speed_intervals.push(dt_us);
             crate::bench::frame(dt_us, crate::dlssfg::generated_each());
             crate::abtest::frame(dt_us, frame_draws, h_us[HITCH_PREP]);
             crate::cutlog::frame(dt_us, frame_draws, h_us[HITCH_PSO_WAIT]);
@@ -21521,6 +21540,30 @@ impl Meter {
                 .map(|g| g[0][1]);
             crate::bench::second(cpu, gpu, vram);
         }
+        if self.speed_since.elapsed().as_secs_f64() >= crate::speed_log::LOG_INTERVAL_SECS {
+            let elapsed = self.speed_since.elapsed().as_secs_f64();
+            let intervals = std::mem::take(&mut self.speed_intervals);
+            let stats = crate::speed_log::stats(&intervals, elapsed);
+            let weight = self.speed_weight_frames.max(1.0);
+            let sample = crate::speed_log::SpeedSample {
+                adapter: crate::host::host().and_then(|h| h.adapter_name()),
+                stats,
+                cpu_ms: self.speed_cpu_sum / weight,
+                gpu_ms: self.speed_gpu_sum / weight,
+                vram_used_mb: crate::host::host()
+                    .and_then(|h| h.video_memory_groups())
+                    .map(|g| g[0][1] / (1024 * 1024)),
+                system: crate::speed_log::system_sample(),
+            };
+            tracing::info!("{}", crate::speed_log::format_line(&sample));
+            self.speed_since = std::time::Instant::now();
+            self.speed_cpu_sum = 0.0;
+            self.speed_gpu_sum = 0.0;
+            self.speed_weight_frames = 0.0;
+        }
+        self.speed_cpu_sum += cpu * frames;
+        self.speed_gpu_sum += gpu * frames;
+        self.speed_weight_frames += frames;
         closing::line(frames);
         let prep = PREPARING.each_ref().map(|v| v.swap(0, Ordering::Relaxed));
         let back = COPY_BACK.each_ref().map(|v| v.swap(0, Ordering::Relaxed));

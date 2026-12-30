@@ -55,6 +55,7 @@ pub const RELEASE_VERSION: &str = "0.0.2";
 pub(crate) mod pace_policy;
 pub(crate) mod lag_probe;
 pub mod bench;
+pub mod speed_log;
 #[allow(dead_code)]
 pub(crate) mod pacing;
 #[allow(dead_code)]
