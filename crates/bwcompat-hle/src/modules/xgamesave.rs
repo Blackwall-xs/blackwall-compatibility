@@ -71,6 +71,34 @@ pub const BLOB_NOT_FOUND: HRESULT = 0x8083_0008_u32 as i32;
 /// What one update may write in all, as documented.
 const MAX_UPDATE: usize = 16 << 20;
 static SAVES: LazyLock<Arc<order::Order>> = LazyLock::new(Arc::default);
+/// Cross-process save locks by provider root (compat issue #11).
+static ROOT_LOCKS: LazyLock<std::sync::Mutex<Vec<(PathBuf, bwcompat_core::save_lock::SaveLock)>>> =
+    LazyLock::new(|| std::sync::Mutex::new(Vec::new()));
+
+/// Take the cross-process save lock for `root`, once per process. A stale
+/// lock from an ended process is moved aside by `save_lock::acquire`.
+fn lock_save_root(root: &Path) {
+    let mut held = ROOT_LOCKS.lock().unwrap_or_else(|e| e.into_inner());
+    if held.iter().any(|(p, _)| p == root) {
+        return;
+    }
+    let lock = root.join(".bwcompat-save.lock");
+    match bwcompat_core::save_lock::acquire(&lock) {
+        Ok(guard) => {
+            held.push((root.to_path_buf(), guard));
+            tracing::info!(path = %lock.display(), "game save: cross-process lock acquired");
+        }
+        Err(bwcompat_core::save_lock::LockError::Busy(Some(pid))) => {
+            tracing::warn!(pid, "game save: cross-process lock held by another process; saves stay in-process");
+        }
+        Err(bwcompat_core::save_lock::LockError::Busy(None)) => {
+            tracing::warn!("game save: cross-process lock held by an unknown owner; saves stay in-process");
+        }
+        Err(bwcompat_core::save_lock::LockError::Io(e)) => {
+            tracing::warn!(error = %e, "game save: cross-process lock could not be opened; saves stay in-process");
+        }
+    }
+}
 
 fn saves_lock() -> order::Turn<'static> {
     SAVES.enter()
@@ -448,6 +476,7 @@ impl Provider {
             save_warning!("create_provider", e.kind(), NO_ACCESS);
             NO_ACCESS
         })?;
+        lock_save_root(&root);
         let _saves = saves_lock();
         summaries(&root); // converts old containers now
         Ok(Provider { root })

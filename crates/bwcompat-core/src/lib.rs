@@ -13,6 +13,7 @@ pub mod pgo;
 pub mod phase;
 pub mod policy;
 pub mod ram_hooks;
+pub mod save_lock;
 pub mod switch;
 pub mod thread_policy;
 
