@@ -225,9 +225,14 @@ static MENU_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Sets whether a title menu is open for the menu frame cap and the frame
 /// generation pause guard.
-#[allow(dead_code)]
 pub(crate) fn set_menu_open(open: bool) {
     MENU_OPEN.store(open, Ordering::Relaxed);
+}
+
+/// Whether a title menu is open for the menu frame cap and frame-generation
+/// pause guard.
+pub(crate) fn menu_open() -> bool {
+    MENU_OPEN.load(Ordering::Relaxed) || crate::overlay::menu_shown()
 }
 
 struct State {
@@ -393,6 +398,9 @@ fn report(st: &mut State) {
         held_ms,
         mode
     );
+    if let Some(lag) = crate::lag_probe::summary_line() {
+        tracing::info!("present pacing: {lag}");
+    }
     st.steps.clear();
     st.latencies.clear();
     st.window_count = 0;
@@ -581,6 +589,20 @@ mod tests {
         assert_eq!(refresh_lock(interval, Some(Refresh::hz(60)), false), (interval, 0));
         assert_eq!(refresh_lock(interval, Some(Refresh { num: 60, den: 0 }), true), (interval, 0));
         assert_eq!(refresh_lock(interval, Some(Refresh { num: 0, den: 1 }), true), (interval, 0));
+    }
+
+    #[test]
+    fn menu_cap_applies_only_while_a_menu_is_open() {
+        let gameplay = 1_000_000_000 / 30;
+        let menu = 1_000_000_000 / 60;
+        assert_eq!(cadence_with_menu(gameplay, false, menu), gameplay);
+        assert_eq!(cadence_with_menu(gameplay, true, menu), gameplay);
+        assert_eq!(cadence_with_menu(menu, true, gameplay), gameplay);
+        let faster = 1_000_000_000 / 144;
+        assert_eq!(cadence_with_menu(faster, true, menu), menu);
+        assert_eq!(cadence_with_menu(faster, false, menu), faster);
+        // Zero menu cap (off) leaves the gameplay cadence as it is.
+        assert_eq!(cadence_with_menu(faster, true, 0), faster);
     }
 
     #[test]

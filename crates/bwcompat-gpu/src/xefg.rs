@@ -312,10 +312,12 @@ pub enum Pause {
     Generating,
     /// Frame generation set to off in the menu.
     Off,
+    /// A menu is open: generated frames pause until it closes.
+    Menu,
 }
 
 impl Pause {
-    const ALL: [Pause; 6] = [Pause::None, Pause::NoInputs, Pause::Mismatch, Pause::Tagging, Pause::Generating, Pause::Off];
+    const ALL: [Pause; 7] = [Pause::None, Pause::NoInputs, Pause::Mismatch, Pause::Tagging, Pause::Generating, Pause::Off, Pause::Menu];
 
     fn from_u8(v: u8) -> Pause {
         Pause::ALL.get(usize::from(v)).copied().unwrap_or(Pause::None)
@@ -405,6 +407,7 @@ fn describe(f: &Facts, chosen: bool, generating: u32) -> Option<String> {
                 f.shown
             ),
             Pause::Off => "XeSS FG is paused (frame generation off). Pick 2x to resume at once.".to_owned(),
+            Pause::Menu => "XeSS FG is paused while a menu is open.".to_owned(),
             Pause::Mismatch => "XeSS FG is paused: the game's depth or motion vectors are not the kind its swap chain was made for. The log has the details.".to_owned(),
             Pause::Tagging => "XeSS FG is paused: Intel's library refused this frame's inputs. The log has the details.".to_owned(),
             Pause::Generating => "XeSS FG could not generate the last frame and retries at the next.".to_owned(),
@@ -888,6 +891,12 @@ pub(crate) fn tag(
         // Off from the menu: the inputs taken above are let go, the swap chain presents the title's frames.
         set_enabled(api, r, false);
         pause(Pause::Off);
+        return None;
+    }
+    if crate::dlssfg::menu_fg_pause_active() {
+        // A menu is open: pause generated frames until it closes.
+        set_enabled(api, r, false);
+        pause(Pause::Menu);
         return None;
     }
     retarget(api, r, want);

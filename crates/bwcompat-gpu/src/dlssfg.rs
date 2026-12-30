@@ -2235,7 +2235,12 @@ pub(crate) fn present(
     if crate::xefg::presents() {
         return false;
     }
-    let target = wanted();
+    let mut target = wanted();
+    // Pause FSR frame generation while a menu is open, like DLSS-G above, so
+    // the menu draws clean frames and no menu frame is interpolated.
+    if target.0 == Generator::Fsr && menu_fg_pause_active() {
+        target.1 = 0;
+    }
     let next = selected(target);
     // Resolve the old owner before starting another. Both inactive sides
     // keep draining even on the selected generator's zero-count route.

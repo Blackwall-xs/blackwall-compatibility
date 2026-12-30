@@ -716,6 +716,7 @@ pub(crate) extern "system" fn wait(
         // as the title's submission.
         crate::reflex::frame_origin();
         crate::pace_policy::frame_origin();
+        crate::lag_probe::begin_frame();
         if !token.is_null() {
             // SAFETY: checked non-null; the title passes its token.
             unsafe { token.write(frame) };

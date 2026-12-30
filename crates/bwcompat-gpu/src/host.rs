@@ -14562,6 +14562,7 @@ impl Host {
                     if flight.queue == crate::queues::GRAPHICS {
                         crate::tickhold::landed(flight.number, flight.at, landing);
                         crate::pace_policy::landed(flight.number);
+                        crate::lag_probe::landed(flight.number);
                     }
                     for (run, &i) in flight.order.iter().enumerate() {
                         crate::cardzones::layers_landed(&mut flight.layers, run, flight.sent_at);
@@ -22239,7 +22240,9 @@ impl Host {
                 // Present pacing policy: authorise this present on the fixed
                 // cadence grid (refresh locked), holding an early present to
                 // its deadline. Generated frames and tearing presents keep
-                // their own cadence and are not held.
+                // their own cadence and are not held. The F10 menu sets the
+                // menu frame cap and pauses generated frames.
+                crate::pace_policy::set_menu_open(crate::overlay::menu_shown());
                 crate::pace_policy::authorise_present(
                     xefg || crate::dlssfg::generated_each() != 0,
                     (flags.0 & DXGI_PRESENT_ALLOW_TEARING.0) != 0,
@@ -22247,6 +22250,7 @@ impl Host {
                 let present_t0 = std::time::Instant::now();
                 presented(p.swap_chain.Present(sync_interval, flags));
                 crate::pace_policy::presented(flown);
+                crate::lag_probe::presented(flown);
                 let present_us = present_t0.elapsed().as_micros() as u64;
                 crate::shown::title_presented();
                 note_hitch_us(HITCH_PRESENT, present_us);

@@ -51,6 +51,7 @@ pub(crate) mod nvapi;
 pub mod nvprofile;
 #[allow(dead_code)]
 pub(crate) mod pace_policy;
+pub(crate) mod lag_probe;
 #[allow(dead_code)]
 pub(crate) mod pacing;
 #[allow(dead_code)]
