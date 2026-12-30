@@ -295,6 +295,17 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let mut version_desc = UpscaleVersion { header: Header::new(ffx::CREATE_UPSCALE_VERSION), version: version.unwrap_or(0) };
     let flags = if without_auto_exposure() { title.flags & !AUTO_EXPOSURE } else { title.flags };
     let offered = ffx::versions(ffx::CREATE_UPSCALE);
+    let budget = crate::cardmem::figures().map_or_else(crate::cardmem::last_budget, |f| f.budget);
+    let env = std::env::var("BWCOMPAT_FSR_VERSION").ok();
+    let asked = crate::vram_guard::fsr_version(&offered, budget, env.as_deref());
+    if let Some(id) = asked
+        && let Some((_, name)) = offered.iter().find(|(v, _)| *v == id)
+    {
+        tracing::info!(
+            version = %name,
+            "FSR: provider version chosen for this context (BWCOMPAT_FSR_VERSION or the 8 GB VRAM guard)"
+        );
+    }
     // (What the context takes of the card is in no pool of the account:
     // the system's figures around its making say it.)
     let memory = |when| {
@@ -305,7 +316,7 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     memory("right before the FSR context is made");
     // The runtime's pick first (FSR 4 where the card has it), then each
     // FSR 3.x it offers: a refused FSR 4 still leaves the title upscaled.
-    let (result, mut context, forced) = ffx::create_with_fallback(&offered, None, |over| {
+    let (result, mut context, forced) = ffx::create_with_fallback(&offered, asked, |over| {
         // The chain: upscale -> backend -> [version] -> [override].
         let mut after: *mut Header = over.map_or(std::ptr::null_mut(), |o| &mut o.header);
         if version.is_some() {

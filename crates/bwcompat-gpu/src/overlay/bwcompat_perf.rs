@@ -426,6 +426,8 @@ pub(crate) struct PerfSnapshot {
     pub(crate) build_version: &'static str,
     // Limiter / Performance Advisor
     pub(crate) limiter: Option<LimiterInfo>,
+    // CPU/GPU bottleneck hint for the F9 Full footer
+    pub(crate) bottleneck: Option<String>,
     // GPU telemetry
     pub(crate) gpu_busy_pct: Option<f32>,
     pub(crate) gpu_copied_mb: Option<f32>,
@@ -479,6 +481,7 @@ impl Default for PerfSnapshot {
             console_profile: "XSX",
             build_version: crate::RELEASE_VERSION,
             limiter: None,
+            bottleneck: None,
             gpu_busy_pct: None,
             gpu_copied_mb: None,
             gpu_clock_mhz: None,
@@ -1336,7 +1339,7 @@ fn paint_lows(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &Glas
     let longest = valid(snap.longest_ms).map_or_else(|| draw_text!("--"), |ms| draw_text!("{} ms", fmt_ms(ms)));
     paint_stat(c, r.x, r.y, s, "1% low", &fps_of(snap.low_1pct_ms), theme, true);
     paint_stat(c, r.x + col, r.y, s, "0.1% low", &fps_of(snap.low_01pct_ms), theme, true);
-    paint_stat(c, r.x + 2.0 * col, r.y, s, "Longest frame", &longest, theme, true);
+    paint_stat(c, r.x + 2.0 * col, r.y, s, "Worst hitch (1m)", &longest, theme, true);
 }
 
 fn paint_simple_trio(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &GlassTheme) {
@@ -1545,7 +1548,8 @@ fn paint_vram(c: &mut Canvas, r: Rect, s: f32, vram: &VramInfo, full: bool, them
 }
 
 fn footer_rows(snap: &PerfSnapshot) -> usize {
-    1 + usize::from(snap.framewarp.is_some())
+    1 + usize::from(snap.bottleneck.is_some())
+        + usize::from(snap.framewarp.is_some())
         + usize::from(snap.fg_setup_ms.is_some())
         + usize::from(snap.compile_warning)
 }
@@ -1560,6 +1564,11 @@ fn paint_footer(c: &mut Canvas, r: Rect, s: f32, snap: &PerfSnapshot, theme: &Gl
         draw_text!("{} ready", fmt_count(snap.pipelines_total))
     };
     label_value(c, r.x, r.right(), cy, s, "Pipelines", &value, p.fg_muted, if making { p.warn } else { p.fg });
+    if let Some(hint) = snap.bottleneck.as_deref() {
+        cy += 20.0 * s;
+        let value = draw_text!("{hint}");
+        label_value(c, r.x, r.right(), cy, s, "Bottleneck", &value, p.fg_muted, p.fg);
+    }
     if let Some(fw) = snap.framewarp.as_ref() {
         cy += 20.0 * s;
         let value = match fw.detail.as_ref() {
@@ -2270,6 +2279,7 @@ pub(crate) mod tests {
             console_profile: "XSX",
             build_version: "0.5.0",
             limiter: None,
+            bottleneck: Some("GPU bound (96% busy)".to_owned()),
             gpu_busy_pct: Some(96.0),
             gpu_copied_mb: Some(14.0),
             gpu_clock_mhz: None,

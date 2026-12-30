@@ -332,6 +332,7 @@ pub fn ask(on: Option<bool>) {
     } else {
         EPOCH.store(0, Relaxed);
         ACTIVE_SCALE.store(0, Relaxed);
+        crate::vram_guard::reset_nr();
     }
 }
 
@@ -372,7 +373,8 @@ fn nearest_scale(v: f32) -> f32 {
 }
 
 pub fn scale() -> f32 {
-    f32::from_bits(ASKED_SCALE.load(Relaxed))
+    let requested = f32::from_bits(ASKED_SCALE.load(Relaxed));
+    crate::vram_guard::nr_scale(requested)
 }
 
 /// Keep using the current feature while a sequence of scale edits settles.
@@ -542,6 +544,10 @@ pub fn status() -> String {
     let requested = scale();
     if requested != applied {
         text.push_str(&format!(" Pending {}.", scale_name(requested)));
+    }
+    let step = crate::vram_guard::nr_step();
+    if step > 0 {
+        text.push_str(&format!(" VRAM guard stepped it down {step} notch{} on this small card.", if step == 1 { "" } else { "es" }));
     }
     text
 }

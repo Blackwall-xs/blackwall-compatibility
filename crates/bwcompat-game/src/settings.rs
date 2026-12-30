@@ -34,6 +34,8 @@ pub enum Target {
     /// The driver's low latency mode (`bwcompat_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
     Reflex,
+    /// AMD Anti-Lag 2 (`bwcompat_gpu::antilag`): 0 off, 1 on (default).
+    AntiLag2,
     /// Experimental NVIDIA Reflex 2 Frame Warp: 0 off (default), 1 on.
     FrameWarp,
     /// The most Frame Warp turns a frame, in degrees
@@ -130,6 +132,7 @@ impl Target {
             Target::NrLevel(of) => Some(of.usual()),
             Target::Sharpener => Some("rcas"),
             Target::Reflex => Some("on"),
+            Target::AntiLag2 => Some("on"),
             Target::FrameWarp => Some("off"),
             Target::FrameWarpReach => Some("1.9"),
             Target::FrameGeneration => Some("off"),
@@ -156,6 +159,7 @@ impl Target {
             Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => true,
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag2
             | Target::FrameWarp
             | Target::FrameWarpReach
             | Target::Upscaler
@@ -979,6 +983,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: TitleChoices::Fixed(&[c("off", 0.0), c("on", 1.0), c("boost", 2.0)]),
         when: When::Now,
         env: Some("BWCOMPAT_REFLEX"),
+    },
+    Setting {
+        key: "antilag2",
+        page: Page::Picture,
+        label: "AMD Anti-Lag 2",
+        about: "AMD cards. The driver paces each game tick just before input is read. Pauses while DLSS or XeSS frame generation runs.",
+        target: Target::AntiLag2,
+        choices: TitleChoices::Fixed(&[c("off", 0.0), c("on", 1.0)]),
+        when: When::Now,
+        env: Some("BWCOMPAT_ANTILAG2"),
     },
     Setting {
         key: "frame_warp",

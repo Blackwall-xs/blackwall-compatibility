@@ -63,6 +63,7 @@ pub use bwcompat_gpu::console;
 pub use bwcompat_gpu::copyback;
 pub use bwcompat_gpu::descriptor::translate_as_host;
 pub use bwcompat_gpu::reflex;
+pub use bwcompat_gpu::antilag;
 pub use bwcompat_gpu::nvprofile;
 pub use modules::xmem::{alias_pool_pages, map_alias_target};
 pub use bwcompat_gpu::title_wc_heap;
