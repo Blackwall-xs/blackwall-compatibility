@@ -392,6 +392,56 @@ fn wanted() -> (Generator, u32) {
     }
 }
 
+/// The frame generator's first-use setup time in this run, in milliseconds,
+/// as f64 bits (0: not set up yet).
+static SETUP_MS: AtomicU64 = AtomicU64::new(0);
+
+/// The time the frame generator's first-use setup took, in ms; `None` until
+/// it finished.
+pub(crate) fn setup_ms() -> Option<f32> {
+    let bits = SETUP_MS.load(Relaxed);
+    (bits != 0).then(|| f64::from_bits(bits) as f32)
+}
+
+/// Notes the first frame generator setup of the run and says how long it
+/// took; later calls only return their own time.
+fn record_setup(started: Instant, generator: Generator, message: &'static str) -> f32 {
+    let ms = started.elapsed().as_secs_f64() * 1000.0;
+    let bits = if ms > 0.0 { ms.to_bits() } else { 1 };
+    if SETUP_MS.compare_exchange(0, bits, Relaxed, Relaxed).is_ok() {
+        tracing::info!(generator = generator.name(), setup_ms = ms, "{message}");
+    }
+    ms as f32
+}
+
+/// Sets DLSS frame generation up as soon as the title's device exists, when
+/// the run starts with it asked for. The first present with inputs then finds
+/// the generator ready. Does nothing when frame generation is off, another
+/// generator is chosen, or Streamline is not set up.
+pub(crate) fn early_dlss() {
+    if !crate::streamline::active() || crate::xefg::on() {
+        return;
+    }
+    let (generator, count) = wanted();
+    if generator != Generator::Dlss || count == 0 {
+        return;
+    }
+    let started = Instant::now();
+    match crate::streamline::dlssg(true, count) {
+        Some(_) => {
+            EARLY_DLSS.store(true, Relaxed);
+            record_setup(started, Generator::Dlss, "DLSS frame generation: set up at start-up, before its first generated frame");
+        }
+        None => tracing::debug!(
+            "DLSS frame generation: not set up at start-up; the first present with inputs tries again"
+        ),
+    }
+}
+
+/// DLSS-G options were turned on at start-up and no present has taken them
+/// over yet: an off request before then must still turn them off.
+static EARLY_DLSS: AtomicBool = AtomicBool::new(false);
+
 /// Whether DLSS Frame Generation through Streamline is currently requested.
 pub(crate) fn dlss_wanted() -> bool {
     dlss_wanted_count() != 0
@@ -2270,11 +2320,17 @@ pub(crate) fn present(
         slfg::release_if_idle(false, idle);
     }
     if next.is_none() {
+        if EARLY_DLSS.swap(false, Relaxed) {
+            crate::streamline::dlssg(false, 1);
+        }
         clean_idle_inputs();
         return false;
     }
     trim_running_copies();
     if target.0 == Generator::Dlss {
+        if crate::framewarp::with_fg_active() {
+            crate::framewarp::warm(host, window);
+        }
         return streamline_frame(host, swap_chain, shown, over, size, window, format, plain, target.1);
     }
     let mut presenting = held(&PRESENTING);
@@ -2301,8 +2357,30 @@ pub(crate) fn present(
     }
     p.window = (window, format);
     TITLE_FRAMES.fetch_add(1, Relaxed);
-    let step = p.cadence.arrive(arrival, focused_window(swap_chain));
     let inputs = take_submitted();
+    // Make the context as soon as a frame brings its inputs, before the
+    // first generated frame: the present path below then finds it ready.
+    let early_wanted = inputs.as_ref().map(|inputs| Made {
+        picture: (size[0], size[1], format.0),
+        render: inputs.render,
+        flags: crate::fsrfg::flags(inputs.depth_inverted, inputs.vectors_jittered, inputs.vectors_at_output, format),
+    });
+    if let Some(wanted_now) = early_wanted {
+        let ready = p.feature.as_ref().is_some_and(|f| f.made_for == wanted_now);
+        if !ready && p.refused != Some(wanted_now) {
+            let started = Instant::now();
+            match make_feature(wanted_now).map(Arc::new) {
+                Some(new) => {
+                    if let Some(old) = p.feature.replace(new) {
+                        p.retire(Box::new(old));
+                    }
+                    record_setup(started, Generator::Fsr, "FSR frame generation: set up before its first generated frame");
+                }
+                None => p.refused = Some(wanted_now),
+            }
+        }
+    }
+    let step = p.cadence.arrive(arrival, focused_window(swap_chain));
     // Why this frame is presented as it is, if it is.
     let aside = |p: &mut Presenting, counter: &AtomicU64| {
         counter.fetch_add(1, Relaxed);
@@ -2375,7 +2453,12 @@ pub(crate) fn present(
     let frame_ms = step.as_secs_f32() * 1000.0;
     let ran = p.run_if(host, finished, |list| {
         if feature.is_none() {
-            made = Some(make_feature(wanted).map(Arc::new));
+            let started = Instant::now();
+            let new = make_feature(wanted).map(Arc::new);
+            if new.is_some() {
+                record_setup(started, Generator::Fsr, "FSR frame generation: set up for its first generated frame");
+            }
+            made = Some(new);
             feature = made.clone().flatten();
         }
         // SAFETY: an open list of ours; the title's textures, read where
@@ -2842,6 +2925,7 @@ fn streamline_frame(
     count: u32,
 ) -> bool {
     let _zone = bwcompat_tracy::zone!("frame generation: Streamline's inputs");
+    EARLY_DLSS.store(false, Relaxed);
     if running() != Some(Generator::Dlss) {
         invalidate_inputs(true);
     }

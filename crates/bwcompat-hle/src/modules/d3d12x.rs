@@ -41,6 +41,7 @@ fn host_gpu_failed(what: &str) -> ! {
 pub fn use_shader_cache(dir: std::path::PathBuf) {
     bwcompat_gpu::pipeline::use_pipeline_cache(dir.with_file_name("pipelines"));
     bwcompat_gpu::shader_links::use_link_cache(dir.clone());
+    bwcompat_gpu::compiled_shaders::use_cache(dir.join("compiled"));
     bwcompat_gpu::shader_cache::use_shader_cache(dir);
 }
 

@@ -171,6 +171,7 @@ mod renderopt;
 mod rt;
 mod rtmiss;
 mod sampler;
+pub mod compiled_shaders;
 pub mod shader_cache;
 pub mod shader_links;
 pub mod shader_replace;

@@ -139,6 +139,15 @@ impl Field {
         Ok(())
     }
 
+    /// Makes one now for a window of `window`, so the first frame does not
+    /// compile the distortion field shader. Dropped at once.
+    pub(crate) fn try_warm(device: &ID3D12Device, window: [u32; 2]) {
+        let Some(size) = field_size(window) else { return };
+        if let Err(error) = Self::new(device, size) {
+            tracing::warn!(%error, "frame warp: distortion field shader unavailable before the first frame");
+        }
+    }
+
     fn new(device: &ID3D12Device, size: [u32; 2]) -> Result<Self, String> {
         let mut support = D3D12_FEATURE_DATA_FORMAT_SUPPORT {
             Format: FORMAT,

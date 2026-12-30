@@ -448,6 +448,29 @@ pub(crate) fn generation_path(has_ui_plane: bool, refused: bool) -> Option<WarpP
     WarpPath::for_generation(has_ui_plane, fg_field(), refused)
 }
 
+/// Loads the frame warp shaders and makes their pipelines ahead of the
+/// first frame that needs them, when frame generation starts with frame warp
+/// on. Called once per run; nothing happens when frame warp is off.
+pub(crate) fn warm(host: &Host, window: [u32; 2]) {
+    static WARM: OnceLock<()> = OnceLock::new();
+    if !active() || WARM.get().is_some() {
+        return;
+    }
+    let started = Instant::now();
+    if let Err(error) = native::warm(&host.device) {
+        tracing::warn!(%error, "frame warp: native shaders unavailable before the first frame");
+    }
+    margin::warm(&host.device);
+    if fg_field() {
+        field::Field::try_warm(&host.device, window);
+    }
+    tracing::info!(
+        shaders_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "frame warp: shaders loaded from the cache before the first frame"
+    );
+    let _ = WARM.set(());
+}
+
 /// DLSS-G bidirectional distortion field (`BWCOMPAT_FRAME_WARP_FG_FIELD`, on unless
 /// `0|off|false|no`). Without it DLSS-G pairs a warped picture with unwarped
 /// depth and motion vectors.
@@ -2275,6 +2298,11 @@ mod native {
             .get_or_init(|| Pipelines::new(device))
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    /// Makes the native pipelines now, so the first warp does not.
+    pub(super) fn warm(device: &ID3D12Device) -> Result<(), String> {
+        pipelines(device).map(|_| ())
     }
 
     impl Pipelines {

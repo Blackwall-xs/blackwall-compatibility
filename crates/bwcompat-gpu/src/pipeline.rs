@@ -1727,7 +1727,7 @@ static FUNCTIONS: Table<24> = {
     Table(f)
 };
 
-mod blobs;
+pub(crate) mod blobs;
 pub(crate) mod blobs_pack;
 pub(crate) mod catalog;
 mod created;
