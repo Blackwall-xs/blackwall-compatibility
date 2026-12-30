@@ -1475,7 +1475,9 @@ mod sampler {
                 Console::SeriesS => "XSS",
             };
 
-            let mut limiter = super::super::advisor::panel_diagnosis().and_then(|d| LimiterInfo::from_diagnosis(&d));
+            let diagnosis = super::super::advisor::panel_diagnosis();
+            let mut limiter = diagnosis.and_then(|d| LimiterInfo::from_diagnosis(&d));
+            let bottleneck = (mode == HudMode::Full).then(|| super::bottleneck_hint(diagnosis)).flatten();
 
             // GPU busy & copy bus MB/frame.
             let [busy, copied] = [&BUSY, &COPIED].map(|v| f32::from_bits(v.load(Ordering::Relaxed)));
@@ -1562,6 +1564,7 @@ mod sampler {
                 console_profile,
                 build_version: crate::RELEASE_VERSION,
                 limiter,
+                bottleneck,
                 gpu_busy_pct,
                 gpu_copied_mb,
                 gpu_clock_mhz: None,
@@ -1921,4 +1924,17 @@ mod sampler {
             assert!(simple.framewarp.is_none());
         }
     }
+}
+
+/// The F9 Full footer's CPU/GPU bottleneck hint, from the advisor's latest
+/// diagnosis. `None` while measuring or when a limiter card already says it.
+fn bottleneck_hint(d: Option<super::advisor::Diagnosis>) -> Option<String> {
+    use super::advisor::Diagnosis;
+    Some(match d? {
+        Diagnosis::GpuBound { busy, .. } => format!("GPU bound ({busy:.0}% busy)"),
+        Diagnosis::CpuBound { busy, .. } => format!("CPU bound (GPU {busy:.0}% busy)"),
+        Diagnosis::Fine { busy } => format!("Balanced (GPU {busy:.0}% busy)"),
+        Diagnosis::FrameCap { cap } => format!("Frame cap {cap} FPS"),
+        Diagnosis::Measuring | Diagnosis::VramFull { .. } | Diagnosis::LowMemory { .. } | Diagnosis::CompilingShaders { .. } => return None,
+    })
 }

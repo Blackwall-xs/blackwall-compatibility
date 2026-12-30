@@ -1677,6 +1677,7 @@ extern "system" fn ingame_ticking<const PLACE: bool>(state: usize) -> usize {
     if PLACE {
         bwcompat_core::thread_policy::enter_critical_tick_thread();
     }
+    bwcompat_hle::antilag::tick_start();
     bwcompat_hle::reflex::tick_begin();
     #[cfg(feature = "diagnostics")]
     bwcompat_gpu::ticks::calling();

@@ -369,6 +369,12 @@ fn asked() -> u32 {
     ASKED.load(Relaxed)
 }
 
+/// DLSS-G is asked for and can run: Anti-Lag 2 yields to it.
+pub(crate) fn dlss_asked() -> bool {
+    let (generator, count) = wanted();
+    generator == Generator::Dlss && count != 0
+}
+
 /// Whether something asked for makes another picture of the one the title
 /// presents, and an interface drawn into that would go along with it: frame
 /// generation, frame warp or neural rendering. In a plane of its own the
