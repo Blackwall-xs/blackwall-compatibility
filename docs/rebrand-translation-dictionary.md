@@ -35,7 +35,8 @@ Inside any remaining path segment, replace tokens as follows:
 2. `larp` -> `bwcompat`
 3. `Tequila` -> `Bwcompat` (only inside an identifier; never in a credited
    project name)
-4. `Larp` -> `BwCompat` / `Bwcompat` (file names use lowercase)
+4. `Larp` -> `BwCompat` (identifiers and prose; lowercase `larp` in file names
+   is covered by rule 2)
 5. `LARP` -> `BWCOMPAT`
 6. `TEQUILA` -> `BWCOMPAT`
 
@@ -73,13 +74,25 @@ Do not bring these upstream paths into `blackwall-compatibility`:
 
 Local files `CREDITS.md`, `README.md` and `docs/` are authoritative and must
 not be replaced by upstream versions. Upstream v1.0.0 adds `TRANSLATING.md`
-and `shaders/reno4/`; `shaders/reno4/` is in scope and must be imported
-under its mapped name (the shader payload itself has no rename). Treat
+and `shaders/reno4/`; `shaders/reno4/` is in scope and keeps its path. Treat
 `TRANSLATING.md` as upstream documentation and adapt any useful content into
 local docs rather than copying its upstream name.
 
-Binary and asset directories with no rename in the baseline: `shaders/*`
-(including new `shaders/reno4`), `linux/`, `third-party/`, `.cargo/`.
+Text files under `shaders/` (`.hlsl`, `.hlsli`, `.rs`, `.py`, `.md`, `.txt`),
+`.cargo/` and `.gitattributes` follow the text rules like any other text
+file: the baseline renamed 90 files under `shaders/` (for example
+`LARP_SUN_BLOCK` -> `BWCOMPAT_SUN_BLOCK` and `LARP_SHADER_SAVE` ->
+`BWCOMPAT_SHADER_SAVE`). Compiled shader containers and other binary files
+(`.tsrvs`, `.cbvs`, `.srvs`, `.views`, `.tuavs`, `.interface`, etc.) are
+copied unchanged. `third-party/` licence files keep third-party project names
+verbatim. `linux/` is locally adapted (section 6); upstream v1.0.0 `linux/`
+is identical to v0.8.2, so do not re-import it.
+
+`shaders/reno4/` in v1.0.0 has three files (all new): `control.rs`,
+`shared.hlsli`, `NOTICE.txt`. Apply the text rules to `control.rs` and
+`shared.hlsli`; in `NOTICE.txt` keep the third-party project name
+`mqhaji/larp-more-better` (section 4) and translate the upstream `Tequila
+adapter` reference to `Blackwall Compatibility adapter`.
 
 ### 1.4 Baseline sizes
 
@@ -103,9 +116,9 @@ this order:
 
 1. `larp` -> `bwcompat` (lowercase; module names, env prefixes, file names)
 2. `LARP` -> `BWCOMPAT` (uppercase constants and env variables)
-3. `Larp` -> `BwCompat` in prose/Rust type or display names where the
-   standalone word is used, `Bwcompat` when attached to a following
-   identifier (`LarpCity` is not renamed: see exceptions)
+3. `Larp` -> `BwCompat` everywhere: prose, Rust type/display names and
+   attached identifiers (`LarpCity` and `LarpSandwich` are not renamed: see
+   the exceptions in 2.1)
 
 Examples:
 
@@ -115,11 +128,15 @@ Examples:
 | `LARP_CACHE_DIR`, `LARP_DATA_DIR`, `LARP_MNK`, `LARP_FSR_PATH` | `BWCOMPAT_CACHE_DIR`, `BWCOMPAT_DATA_DIR`, `BWCOMPAT_MNK`, `BWCOMPAT_FSR_PATH` |
 | `LARP_SUN_BLOCK`, `LARP_SHADER_REPLACE` | `BWCOMPAT_SUN_BLOCK`, `BWCOMPAT_SHADER_REPLACE` |
 | `larp` in prose | `bwcompat` (runtime name) or "Blackwall Compatibility" where the user reads it |
-| `Larp` standalone prose/type | `BwCompat` (Rust) / `Bwcompat` (attached identifier) |
+| `Larp` in prose/type or attached identifier | `BwCompat` (`LarpCompilerFault` -> `BwCompatCompilerFault`, `LarpHdrConfig` -> `BwCompatHdrConfig`) |
 
-Do not globally replace `Larp` inside credited third-party project names,
-and do not rename `LarpCity` in source: upstream's local commit replaced it
-with the word `upstream` (see below).
+Handle `LarpCity`, `larpcity`, `LarpSandwich` and `larpsandwich` before
+rule 3: upstream's local commit replaced them with the word `upstream` (see
+2.1). In source comments the baseline applied the cascade even to a
+third-party project name (`Larp Universal Rain Fix` -> `BwCompat Universal
+Rain Fix`) and replaced its URL with `<upstream>` (only in
+`apps/bwcompat/src/rain.rs` and `native/crates/bwcompat-pc/src/engine/rain.rs`);
+in `CREDITS.md` and licence files, project names stay verbatim (section 4).
 
 ### 2.1 Exceptions found in the baseline token diff
 
@@ -133,12 +150,31 @@ those, 6 are not the simple lowercase/uppercase cascade:
 | `larpcity` | `upstream` | 11 | same, lowercase in comments/identifiers |
 | `larpcity_achievements_txt_auto_imports_quietly` | `upstream_achievements_txt_auto_imports_quietly` | 1 | test function following the rule above |
 | `LarpSandwich` | `upstream` | 10 | upstream Native project attribution in comments |
-| `larp` | `BW` | 7 | literal DStorage magic, `b"BW dstorage\0\0\0\0\0"` |
-| `larp` | `BWCP` | 1 | four-byte id, `b"BWCP"` |
+| `larp` | `BW` | 7 | 16-byte magic padded with NULs: 3 in `crates/larp-pipeline/src/packfile.rs` (`larp packdata`/`larp packidx`/`larp packshd` -> `b"BW packdata\0\0\0\0\0"`, `b"BW packidx\0\0\0\0\0\0"`, `b"BW packshd\0\0\0\0\0\0"`) and 4 in `b"larp dstorage\0\0\0"` -> `b"BW dstorage\0\0\0\0\0"` (`crates/larp-hle/src/modules/dstorage/store.rs` x3, `native/crates/tequila-pc/src/system/store.rs` x1) |
+| `larp` | `BWCP` | 1 | four-byte gameinput id in `crates/larp-hle/src/modules/gameinput.rs:2286`: `b"larp"` -> `b"BWCP"`; the same literal in `native/crates/tequila-input/src/gameinput_shim.rs` (lines 109 and 765 in v1.0.0) takes the plain cascade: `b"bwcompat"` |
 
-For any *new* upstream comment that says `LarpCity` or `LarpSandwich` and
-refers to work already imported, use `upstream` (as above). In GPL credit
-lists these names stay unchanged (see [Credits and licences](#credits-and-licences)).
+Other literal strings in v1.0.0:
+
+- `LPKR` and `LPKT` record magic stay unchanged.
+- `b"larp translation settings\0"` (`crates/larp-shader/src/emit/mod.rs`) ->
+  `b"bwcompat translation settings\0"` (plain cascade; already local).
+- `larp-image-` -> `bwcompat-image-` everywhere, including the v1.0.0
+  `title_watch` code (`apps/larp/src/mods/title_watch.rs`,
+  `native/crates/tequila-pc/src/mods/title_watch.rs`): needle
+  `b"larp-ima"` -> `b"bwcompat-ima"`, wide `"larp-image-"` ->
+  `"bwcompat-image-"`, test bytes `b"H\xb8larp-imaH3"` ->
+  `b"H\xb8bwcompat-imaH3"`. The local loader already builds
+  `bwcompat-image-<hash>.dll` (`crates/bwcompat-loader/src/prepare.rs`).
+- `LarpHdrConfig` in 8 dxc comment headers under
+  `crates/larp-shader/src/emit/join/*.ll` -> `BwCompatHdrConfig`; the
+  HLSL/LLVM names `larp_hdr_*`, `larp_bloom`, `larp_scotopic_shift`,
+  `larp_lens_flares` in `emit/join.rs` and `emit/lower/hdr.rs` ->
+  `bwcompat_hdr_*`, `bwcompat_bloom`, ... (plain cascade).
+
+For any *new* upstream comment that says `LarpCity` or `LarpSandwich` (or
+lowercase `larpcity`/`larpsandwich`) and refers to work already imported, use
+`upstream` (as above). In GPL credit lists these names stay unchanged (see
+[Credits and licences](#credits-and-licences)).
 
 ### 2.2 What is not renamed
 
@@ -174,10 +210,29 @@ new or updated upstream source.
    `BwcompatQuake`, `Tequila_` -> `Bwcompat_`
 8. standalone Rust item/struct `Tequila` -> `BwCompat` (22 occurrences in
    the baseline, e.g. `BwCompat { size: output, ..BwCompat::default() }`)
-9. script/temp path `vodka` -> `bwcompat`, e.g.
-   `.bwcompat-compiler.XXXXXXXX`; `VODKA_BUILD_ID` -> `BWCOMPAT_BUILD_ID`
-   (and the doc reference to `CARGO_PKG_VERSION`) is the baseline exception
+9. `vodka` / `VODKA` (the baseline keeps the older name except for three
+   exceptions):
+   - Keep all other upstream `vodka`/`VODKA` tokens: provenance comments
+     (`adapted from aqu1nex (VODKA #533)`, `VODKA v0.8.0`), `VODKA_*` names
+     in comments and tests, `VodkaPlayers.asi`, `vodkaplayers.asi`,
+     `VODKAPLAYERS_SESSION_1_0`, `VodkaRawMouseInput`, `.vodka-build`,
+     stale `vodka.exe` mentions and test names. v1.0.0 has 24 distinct
+     `vodka` tokens and all 24 already exist in v0.8.2.
+   - Exception A, script/temp path: `.vodka-compiler.XXXXXXXX` ->
+     `.bwcompat-compiler.XXXXXXXX` in `linux/setup.sh` and
+     `linux/tests/launcher.sh`; the local `linux/` scripts are already
+     cleaned (section 6).
+   - Exception B, build id: `apps/larp/build.rs` maps to local
+     `apps/bwcompat/build.rs:115-123`: read only `BWCOMPAT_BUILD_ID` and
+     drop the legacy `VODKA_BUILD_ID` fallback (and its
+     `cargo:rerun-if-env-changed=VODKA_BUILD_ID` line). The doc line
+     `Embeds TEQUILA_BUILD_ID (fallback VODKA_BUILD_ID, else
+     <CARGO_PKG_VERSION>-dev)` becomes `Embeds BWCOMPAT_BUILD_ID (else
+     <CARGO_PKG_VERSION>-dev)`.
+   - Exception C, runner: local `linux/common.sh` has only `BWCOMPAT_RUNNER`;
+     do not restore the upstream `VODKA_RUNNER` fallback.
 10. `tequila.exe` -> `bwcompat.exe` in user-visible text and docs
+    (`vodka.exe` inside source comments is kept, per rule 9)
 
 Baseline `teqmap.py` counted 191 distinct changed `tequila*` token pairs
 between upstream v0.8.2 and `1babf36`; 29 odd pairs are the standalone
@@ -248,6 +303,44 @@ In upstream v1.0.0 the in-scope text contains 214 distinct `tequila*` tokens
 - CLI about text: `Blackwall Compatibility - Windows D3D12 compatibility
   runtime`.
 
+v1.0.0 tokens that needed a decision (verified against the local baseline):
+
+- New `tequila*` tokens in v1.0.0 (15) all take the plain cascade:
+  `tequila_al_create/input/rendered/present/destroy` -> `bwcompat_al_*`,
+  `TEQUILA_MENU_PREVIEW_DIR`/`_OUT` -> `BWCOMPAT_MENU_PREVIEW_*`,
+  `TEQUILA_RENO4_TEST_PACK`, `TEQUILA_LIGHT_COST`, `TEQUILA_HAIR_TEST_GAME`
+  -> `BWCOMPAT_*`, `tequila_handset_geometry_v1`/`tequila_handset_texture_v1`
+  -> `bwcompat_handset_*`, `tequila_antilag` -> `bwcompat_antilag`. The new
+  test names also cascade:
+  `f10_style_is_live_and_tequilas_glass_unless_asked` ->
+  `..._bwcompats_glass_...` and
+  `from_native_and_from_tequilas_folder_it_is_the_same` ->
+  `..._bwcompats_folder_...`.
+- `native/crates/larp-game/src/settings.rs:909,2513`: `TEQUILAS` ->
+  `BWCOMPAT_SETTINGS`; `tequila::SETTINGS` -> `bwcompat::SETTINGS` (already
+  local at `native/crates/bwcompat-game/src/settings.rs:840,2355`).
+- Keybind preset generator (`native/crates/tequila-pc/src/panels/f1/keybinds.rs`
+  -> `native/crates/bwcompat-pc/src/panels/f1/keybinds.rs`): `FORMAT`
+  `"tequila-keybinds"` -> `"bwcompat-keybinds"`, ini field
+  `tequila = {darner}` -> `bwcompat = {darner}`, `; tequila: {darner}` ->
+  `; bwcompat: {darner}`, `head("tequila")` -> `head("bwcompat")`; header
+  text `; Tequila keybind preset (mouse & keyboard)` -> `; Blackwall
+  Compatibility keybind preset (mouse & keyboard)` and `your Tequila folder`
+  -> `your Blackwall Compatibility folder`.
+- `tequila_hide` (`native/crates/tequila-pc/src/trainer/more.rs:232,279`,
+  both `joaat` keys) -> `bwcompat_hide`; the local baseline already has
+  `joaat("bwcompat_hide")` in both places (not a keep).
+- `tequila_pause_exit_power`
+  (`native/crates/tequila-pc/src/achievements/pause/trophy.rs:298`, comment
+  only) -> `bwcompat_pause_exit_power`. `POWER_BANK = 0xBEAB_B567_0F94_B2FC`
+  is FNV-1a 64 of the upstream dictionary name (the mod's own registered
+  dictionary); it is a numeric hash, so leave the constant unchanged and
+  rename only the comment. If you choose to rename the dictionary instead,
+  FNV-1a 64 of `bwcompat_pause_exit_power` is `0x5357_6442_8F5C_0654`.
+- `larp` literal strings: see 2.1 (`BW packdata`/`BW packidx`/`BW packshd`,
+  `BW dstorage`, `BWCP` vs `bwcompat`, `LPKR`/`LPKT`, `bwcompat-image-`,
+  `BwCompatHdrConfig`, `bwcompat translation settings`).
+
 The source word counts in v1.0.0 in-scope text (2700 text files) are:
 `LARP` 10162, `Larp` 34, `larp` 7250, `LarpCity` 102, `larpcity` 130,
 `LarpSandwich` 38, `larpsandwich` 8, `TEQUILA` 648, `Tequila` 1391,
@@ -302,6 +395,8 @@ workspace `E:\Workspace\Projects\Blackwall\scratch\ren-derive\`:
 | `teqmap.py` | derive `tequila` substitutions from `up082` vs `old` |
 | `pathmap.py`, `pathmap2.py` | derive path rename/swap tables from `namestatus.txt` |
 | `v100paths.py`, `v100segs.py`, `v100segcheck.py`, `v100teq.py`, `v100tokens.py` | inventory v1.0.0 paths and tequila/larp tokens |
+| `analyze_v100.py`, `v100_newtoks.py`, `vodkacmp.py` | v1.0.0 token audit, new-vs-v0.8.2 tokens, `vodka` token comparison |
+| `oldnew_larp.py`, `larppairs.py`, `shaderdiff.py`, `fnvcheck.py` | `old`->`new` `larp` pair check, shader text-change check, FNV-1a 64 check |
 | `leftovers.py` | scan a tree for remaining `larp`/`teq` lines (ignores false positives) |
 | `localediff.py` | compare locale files between upstream and local baseline |
 | `excheck.py`, `treemap.py`, `rootmap.py`, `nativemap.py`, `crates.py`, `files01.py`, `scan.py`, `scan2.py` | supporting checks |
@@ -312,6 +407,12 @@ Derived facts to reuse rather than recompute:
   section 4).
 - `tokenmap3.out.txt`: full `larp` token pair list and the 6 exceptions.
 - `teqmap.out.txt`: full `tequila` token pair list and odd pairs.
+- `analyze_v100.out.txt`: full v1.0.0 `Larp`/`larp`/`Tequila`/`tequila`
+  token inventory.
+- `v100_newtoks.out.txt`: tokens new in v1.0.0 vs v0.8.2 (`tequila` 15,
+  `larp` 100, `vodka` 0) and notable count changes.
+- `vodkacmp.out.txt`: all 31 `vodka`/`VODKA` tokens in v1.0.0 with v0.8.2
+  and baseline counts (all present in v0.8.2).
 
 Typical port procedure:
 
@@ -349,3 +450,14 @@ keep the local behavior and re-apply the upstream feature around it:
   controls and launcher (Lilith) paths are not in upstream; keep them.
 - Launcher-facing changes from upstream `launcher/` are ported by hand into
   `blackwall-lilith` (C++), not by copying the Tauri app.
+- `linux/` is already locally cleaned: `find_exe` accepts only
+  `bwcompat.exe`, the runner is `BWCOMPAT_RUNNER` only (no `VODKA_RUNNER`
+  fallback), paths use `bwcompat` directories and temp dirs use
+  `.bwcompat-compiler.*`. Upstream v1.0.0 `linux/` is unchanged from v0.8.2.
+- Gameinput shim ids differ by crate:
+  `crates/bwcompat-hle/src/modules/gameinput.rs` uses the 4-byte `b"BWCP"`,
+  while `native/crates/bwcompat-input/src/gameinput_shim.rs` uses the 8-byte
+  `b"bwcompat"` (production line 109 and test line 750).
+- `native/crates/bwcompat-pc/src/achievements/pause/trophy.rs` does not have
+  `POWER_BANK` yet (v1.0.0 feature); port it with the comment name
+  `bwcompat_pause_exit_power` and keep the numeric constant unchanged.
