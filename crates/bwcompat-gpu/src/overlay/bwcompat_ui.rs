@@ -520,7 +520,6 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
     if lower.contains("down reset") {
         return vec![
             HintItem { key: "Left/Right".into(), action: tr("menu.f10.hint.adjust", "Adjust").into() },
-            HintItem { key: "Wheel".into(), action: tr("menu.f10.hint.adjust", "Adjust").into() },
             HintItem { key: "Down".into(), action: tr("menu.f10.hint.reset", "Reset").into() },
             HintItem { key: "Enter / A".into(), action: tr("menu.f10.hint.save", "Save").into() },
             HintItem { key: "Esc / B".into(), action: tr("menu.f10.hint.cancel", "Cancel").into() },        ];
@@ -530,10 +529,6 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
             HintItem {
                 key: "Left/Right".into(),
                 action: tr("menu.f10.hint.preview", "Preview").into(),
-            },
-            HintItem {
-                key: "Wheel".into(),
-                action: "Preview".into(),
             },
             HintItem {
                 key: "Enter / A".into(),
@@ -548,7 +543,6 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
     if lower.contains("choose") && lower.contains("cancel") {
         return vec![
             HintItem { key: "Left/Right".into(), action: tr("menu.f10.hint.choose", "Choose").into() },
-            HintItem { key: "Wheel".into(), action: tr("menu.f10.hint.choose", "Choose").into() },
             HintItem { key: "Enter / A".into(), action: tr("menu.f10.hint.apply", "Apply").into() },
             HintItem { key: "Esc / B".into(), action: tr("menu.f10.hint.cancel", "Cancel").into() },
         ];
@@ -564,8 +558,6 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
         ];
     }
     vec![
-        HintItem { key: "Click".into(), action: "Select / Toggle".into() },
-        HintItem { key: "Wheel".into(), action: "Scroll".into() },
         HintItem { key: "Arrows".into(), action: "Move".into() },
         HintItem { key: "L/R".into(), action: tr("menu.f10.hint.tab", "Tab").into() },
         HintItem { key: "Enter / A".into(), action: tr("menu.f10.hint.change", "Change").into() },

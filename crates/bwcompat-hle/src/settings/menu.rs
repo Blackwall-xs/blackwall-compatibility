@@ -6,7 +6,6 @@
 //! while open and through release of the closing press. Other held inputs
 //! can delay handoff only briefly. Drawn by `bwcompat_gpu::overlay`.
 
-mod click;
 mod fov;
 
 use std::time::{Duration, Instant};
@@ -250,10 +249,6 @@ pub(super) struct Menu {
     /// The advisor's generation the `Limiter:` row was drawn at
     /// (`bwcompat_gpu::overlay::advisor::generation`).
     limiter_seen: u64,
-    /// Left and right mouse buttons at the last poll (clicks on rows and tabs).
-    mouse_held: [bool; 2],
-    /// The tab and visible row the mouse is over (for the hover highlight).
-    hover: (Option<usize>, Option<usize>),
     /// F3 was down at the last poll.
     neural_held: bool,
 }
@@ -282,8 +277,6 @@ impl Default for Menu {
             swallow: None,
             note: None,
             limiter_seen: 0,
-            mouse_held: [false; 2],
-            hover: (None, None),
             neural_held: false,
         }
     }
@@ -296,7 +289,7 @@ fn category_of_key(key: &str) -> Option<usize> {
         "resolution" | "display_mode" | "frame_rate" | "sync_interval" | "scaling_mode" => DISPLAY_PAGE,
         // Upscaling
         "upscaler" | "upscaler_mode" | "upscaler_sharpener" | "upscaler_sharpening"
-        | "frame_generation" | "frame_generator" | "reflex" | "frame_warp" | "frame_warp_reach"
+        | "frame_generation" | "frame_generator" | "reflex" | "antilag2" | "frame_warp" | "frame_warp_reach"
         | "neural_rendering" | "neural_rendering_scale" | "nr_intensity" | "nr_structure"
         | "nr_tone" | "nr_skin" | "nr_preset" | "nr_style" => UPSCALING_PAGE,
         // Ray Tracing
@@ -944,9 +937,6 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         } else {
             s.menu.open = true;
             s.menu.swallow = None;
-            s.menu.hover = (None, None);
-            overlay::set_menu_hover(None, None);
-            mnk::clear_menu_wheel();
             show(s);
         }
         return true;
@@ -956,7 +946,6 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
     if s.menu.open
         && let Some(rb) = &mut s.menu.rebind
     {
-        mnk::clear_menu_wheel();
         // A fresh Escape cancels even on the exact poll that releases
         // Enter/A. Otherwise it becomes an ignored key and a later click
         // or keystroke can silently save a binding.
@@ -1042,38 +1031,15 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         }
         _ => {}
     }
-    let hovered = click::hover(s);
     if act != 0 {
         act_on(s, act);
         if s.menu.open {
             show(s);
         }
-    } else if click::click(s) || fov::mouse(s) || hovered || s.menu.limiter_seen != advisor::generation() {
+    } else if s.menu.limiter_seen != advisor::generation() {
         // The `Limiter:` row follows the advisor's samples (twice a
         // second at most, only when its text changed).
         show(s);
-    }
-    // The wheel scrolls the rows; while a value is being chosen it steps it.
-    let wheel = mnk::take_menu_wheel();
-    if wheel != 0 {
-        let notches = ((wheel.abs() / 120).max(1) as u32).min(8);
-        let up = wheel > 0;
-        let step = if s.menu.edit.is_some() {
-            if up { RIGHT } else { LEFT }
-        } else if up {
-            UP
-        } else {
-            DOWN
-        };
-        for _ in 0..notches {
-            act_on(s, step);
-            if !s.menu.open {
-                break;
-            }
-        }
-        if s.menu.open {
-            show(s);
-        }
     }
     true
 }
@@ -1092,9 +1058,6 @@ fn close_with(s: &mut State, sources: u32) {
     s.menu.rebind = None;
     s.menu.repeat = None;
     s.menu.note = None;
-    s.menu.hover = (None, None);
-    overlay::set_menu_hover(None, None);
-    mnk::clear_menu_wheel();
     s.menu.swallow = Some(CloseHold {
         sources: s.menu.held & sources,
         deadline: Instant::now() + SWALLOW_MAX,
@@ -2040,7 +2003,7 @@ fn show(s: &mut State) {
             let edit = s.menu.edit.filter(|_| selected);
             rows.push(fov::row(opt, selected, edit));
             if selected || s.menu.edit.is_none() {
-                s.menu.slider = Some(previous.take().unwrap_or_else(|| fov::Slider::new(top + slot, o)));
+                s.menu.slider = Some(previous.take().unwrap_or_else(|| fov::Slider::new(o)));
             }
             continue;
         }
@@ -3187,7 +3150,8 @@ mod tests {
         s.menu.cursor[HDR_FX_PAGE] = reset - 1;
         s.menu.top[HDR_FX_PAGE] = reset - 1;
         assert_eq!(bwcompat_gpu::hdr::ui_nits(), 178.0);
-        assert!(click::apply(&mut s, overlay::MenuHit::Row(1), click::Press::Left));
+        s.menu.cursor[HDR_FX_PAGE] = reset;
+        act_on(&mut s, CONFIRM);
         assert!(s.menu.edit.is_none());
         assert_eq!(bwcompat_gpu::hdr::ui_nits(), 203.0);
         let words = bwcompat_gpu::reno4::constants(true, 997.0, 150.0, bwcompat_gpu::hdr::ui_nits()).map(f32::from_bits);

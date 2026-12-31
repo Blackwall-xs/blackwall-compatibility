@@ -12,7 +12,7 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -32,8 +32,6 @@ use crate::vehicle::{AutoCenterMode, Seat};
 /// The settings menu (F10) takes the input: the mouse rests and the cursor
 /// is left free. Set by the poll (`menu_input`).
 pub(super) static MENU_OPEN: AtomicBool = AtomicBool::new(false);
-/// Wheel deltas (`WM_MOUSEWHEEL`) waiting for the open F10 menu, in notches.
-static MENU_WHEEL: AtomicI32 = AtomicI32::new(0);
 // Native actions poll virtual keys separately from GameInput's filtered list.
 pub(crate) static CLOSING_INPUTS: AtomicU32 = AtomicU32::new(0);
 
@@ -293,35 +291,20 @@ fn wheel() -> MutexGuard<'static, Wheel> {
 
 fn clear_wheel_inputs() {
     *wheel() = Wheel::default();
-    MENU_WHEEL.store(0, Relaxed);
     crate::native_actions::clear_wheel();
 }
 
 /// A `WM_MOUSEWHEEL` delta from the window procedure: counted while mouse
-/// and keyboard is on, the window has the focus and F10 is closed. While F10
-/// is open the wheel goes to the menu (its rows or value).
+/// and keyboard is on and the window has the focus. The open F10 menu takes
+/// no mouse input, so the wheel does nothing while it is open.
 pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
-    if unsafe { wm::GetForegroundWindow() } != hwnd {
-        return;
-    }
-    if MENU_OPEN.load(Relaxed) {
-        MENU_WHEEL.fetch_add(delta, Relaxed);
+    if unsafe { wm::GetForegroundWindow() } != hwnd || MENU_OPEN.load(Relaxed) {
         return;
     }
     if enabled() {
         wheel().scroll(delta);
         crate::native_actions::note_wheel(delta);
     }
-}
-
-/// Wheel deltas (`WM_MOUSEWHEEL` units, 120 a notch) seen while F10 was open.
-pub(crate) fn take_menu_wheel() -> i32 {
-    MENU_WHEEL.swap(0, Relaxed)
-}
-
-/// Forgets wheel notches the menu did not use before it closed.
-pub(crate) fn clear_menu_wheel() {
-    MENU_WHEEL.store(0, Relaxed);
 }
 
 /// True while mouse button `vk` (`1..=6`) is held in-world (combining `WM_*BUTTONDOWN`

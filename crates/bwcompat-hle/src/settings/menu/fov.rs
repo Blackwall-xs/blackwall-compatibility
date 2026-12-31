@@ -1,16 +1,11 @@
 //! The HDR & FX page's first-person slider. Preview changes through the
-//! camera's live value, saving only on confirmation or mouse release.
-
-use windows_sys::Win32::Foundation::{POINT, RECT};
-use windows_sys::Win32::Graphics::Gdi::ScreenToClient;
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-use windows_sys::Win32::UI::WindowsAndMessaging as wm;
+//! camera's live value, saving only on confirmation.
 
 use super::{
     BACK, Band, CONFIRM, DOWN, LABEL_AT, LEFT, RIGHT, Row, State, Tone, UP, VALUE_AT, WHEN_AT,
 };
-use super::{change, mnk, overlay, pick, span};
-use crate::settings::{Opt, RUN_OUTPUT, ours};
+use super::{change, pick, span};
+use crate::settings::{Opt, ours};
 
 const START: u16 = VALUE_AT;
 const END: u16 = WHEN_AT - 3;
@@ -49,21 +44,12 @@ pub(super) fn row(opt: &Opt, selected: bool, edit: Option<usize>) -> Row {
 }
 
 pub(super) struct Slider {
-    pub(super) row: usize,
     option: usize,
-    held: bool,
-    pub(super) dragging: bool,
 }
 
 impl Slider {
-    pub(super) fn new(row: usize, option: usize) -> Self {
-        // A press that predates the row becoming visible cannot start a drag.
-        Self {
-            row,
-            option,
-            held: true,
-            dragging: false,
-        }
+    pub(super) fn new(option: usize) -> Self {
+        Self { option }
     }
 }
 
@@ -74,10 +60,9 @@ fn preview(s: &mut State, o: usize, index: usize) {
 }
 
 pub(super) fn cancel(s: &mut State) {
-    if let Some(slider) = &mut s.menu.slider
+    if let Some(slider) = &s.menu.slider
         && s.menu.edit.take().is_some()
     {
-        slider.dragging = false;
         let opt = &s.opts[slider.option];
         ours(opt.def.target, opt.written());
     }
@@ -88,9 +73,6 @@ pub(super) fn adjust(s: &mut State, o: usize, index: usize, act: u32) {
         cancel(s);
     } else if act & CONFIRM != 0 {
         s.menu.edit = None;
-        if let Some(slider) = &mut s.menu.slider {
-            slider.dragging = false;
-        }
         change(s, o, pick(index));
     } else if act & DOWN != 0 {
         preview(s, o, 0);
@@ -99,91 +81,6 @@ pub(super) fn adjust(s: &mut State, o: usize, index: usize, act: u32) {
     } else if act & (RIGHT | UP) != 0 {
         preview(s, o, (index + 1).min(s.opts[o].def.choices.len()));
     }
-}
-
-pub(super) fn cursor() -> Option<[f32; 2]> {
-    let mut pid = 0;
-    let mut point = POINT::default();
-    let mut rect = RECT::default();
-    // SAFETY: query only the foreground client of this process. All output
-    // pointers refer to stack storage valid for the duration of each call.
-    unsafe {
-        let hwnd = wm::GetForegroundWindow();
-        if hwnd.is_null()
-            || wm::GetWindowThreadProcessId(hwnd, &mut pid) == 0
-            || pid != std::process::id()
-            || wm::GetClientRect(hwnd, &mut rect) == 0
-            || rect.right <= 0
-            || rect.bottom <= 0
-            || wm::GetCursorPos(&mut point) == 0
-            || ScreenToClient(hwnd, &mut point) == 0
-        {
-            return None;
-        }
-    }
-    Some([
-        point.x as f32 / rect.right as f32,
-        point.y as f32 / rect.bottom as f32,
-    ])
-}
-
-/// No wheel, capture or cursor changes. Only poll the button while the
-/// slider is visible and no other setting is being edited.
-pub(super) fn mouse(s: &mut State) -> bool {
-    let Some(slider) = &mut s.menu.slider else {
-        return false;
-    };
-    if !mnk::enabled() {
-        return false;
-    }
-    // SAFETY: read the held bit of the left button, never the press latch.
-    let down = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } < 0;
-    let held = std::mem::replace(&mut slider.held, down);
-    if !slider.dragging && (!down || held) {
-        return false;
-    }
-    let output = RUN_OUTPUT.lock().unwrap_or_else(|e| e.into_inner()).size;
-    let Some(column) =
-        cursor().and_then(|p| overlay::menu_slider_column(output, p, slider.dragging))
-    else {
-        let cancel_drag = slider.dragging;
-        if cancel_drag {
-            cancel(s);
-        }
-        return cancel_drag;
-    };
-    drag(s, column, down)
-}
-
-fn drag(s: &mut State, column: f32, down: bool) -> bool {
-    let Some(slider) = &mut s.menu.slider else {
-        return false;
-    };
-    let o = slider.option;
-    let (start, end) = (f32::from(START), f32::from(END));
-    let reset = (f32::from(WHEN_AT)..f32::from(WHEN_AT) + RESET.len() as f32).contains(&column);
-    if !slider.dragging && !reset && !(start..=end).contains(&column) {
-        return false;
-    }
-    s.menu.cursor[s.menu.page] = slider.row;
-    s.menu.note = None;
-    if !slider.dragging && reset {
-        preview(s, o, 0);
-        adjust(s, o, 0, CONFIRM);
-        return true;
-    }
-    let last = s.opts[o].def.choices.len();
-    let fraction = ((column - start) / (end - start)).clamp(0.0, 1.0);
-    let index = (fraction * last as f32).round() as usize;
-    let changed = s.menu.edit != Some(index) || !slider.dragging;
-    slider.dragging = down;
-    if changed {
-        preview(s, o, index);
-    }
-    if !down {
-        adjust(s, o, index, CONFIRM);
-    }
-    changed || !down
 }
 
 #[cfg(test)]
@@ -262,35 +159,11 @@ mod tests {
         assert_eq!(first_person_fov(), None);
         close(&mut s);
         assert_eq!(first_person_fov(), Some(91.0));
-        assert!(!mouse(&mut s));
-        assert!(!drag(&mut s, 50.0, true));
-        assert_eq!(s.file.text(), text);
-
-        s.menu.open = true;
-        show(&mut s);
-        assert!(!drag(&mut s, 3.0, true));
-        assert!(drag(&mut s, f32::from(START), true));
-        assert_eq!(first_person_fov(), None);
-        for (i, choice) in def.choices.iter().enumerate() {
-            let fraction = (i + 1) as f32 / def.choices.len() as f32;
-            let column = f32::from(START) + f32::from(END - START) * fraction;
-            assert!(drag(&mut s, column, true));
-            assert_eq!(first_person_fov(), Some(choice.value as f32));
-        }
-        assert_eq!(s.file.text(), text);
-        assert!(drag(&mut s, 80.0, false));
-        assert_eq!(first_person_fov(), Some(120.0));
-        assert_eq!(
-            std::fs::read_to_string(&path).unwrap(),
-            text.replace("91", "120")
-        );
-
         act_on(&mut s, CONFIRM);
-        act_on(&mut s, RIGHT);
-        assert_eq!(first_person_fov(), Some(120.0));
         act_on(&mut s, DOWN);
         act_on(&mut s, CONFIRM);
         assert_eq!(first_person_fov(), None);
+        assert_eq!(s.opts[0].running, None);
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             text.replace("91", "default")
@@ -299,13 +172,11 @@ mod tests {
         act_on(&mut s, RIGHT);
         act_on(&mut s, CONFIRM);
         assert_eq!(first_person_fov(), Some(70.0));
-        assert!(drag(&mut s, f32::from(WHEN_AT) + 1.0, true));
+        act_on(&mut s, CONFIRM);
+        act_on(&mut s, DOWN);
+        act_on(&mut s, CONFIRM);
         assert_eq!(first_person_fov(), None);
         assert_eq!(s.opts[0].running, None);
-        assert_eq!(
-            std::fs::read_to_string(&path).unwrap(),
-            text.replace("91", "default")
-        );
         close(&mut s);
         std::fs::remove_file(path).unwrap();
     }
