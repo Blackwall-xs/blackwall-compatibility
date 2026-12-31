@@ -55,7 +55,7 @@ try {
         $env:RUSTFLAGS = (($flags + @($oldRustFlags)) -join ' ').Trim()
     }
     Write-Host "Building profile=$profile RUSTFLAGS='$($env:RUSTFLAGS)'"
-    & cargo build "--profile" $profile -p bwcompat --bin bwcompat @ExtraArgs
+    & cargo build "--profile" $profile -p bwcompat --bin bwcompat --features native-pack @ExtraArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     $env:RUSTFLAGS = $oldRustFlags
