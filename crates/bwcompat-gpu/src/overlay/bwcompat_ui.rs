@@ -511,6 +511,7 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
     if lower.contains("down reset") {
         return vec![
             HintItem { key: "Left/Right".into(), action: "Adjust".into() },
+            HintItem { key: "Wheel".into(), action: "Adjust".into() },
             HintItem { key: "Down".into(), action: "Reset".into() },
             HintItem { key: "Enter / A".into(), action: "Save".into() },
             HintItem { key: "Esc / B".into(), action: "Cancel".into() },
@@ -520,6 +521,10 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
         return vec![
             HintItem {
                 key: "Left/Right".into(),
+                action: "Preview".into(),
+            },
+            HintItem {
+                key: "Wheel".into(),
                 action: "Preview".into(),
             },
             HintItem {
@@ -535,14 +540,17 @@ fn parse_hints(raw: &str) -> Vec<HintItem> {
     if lower.contains("choose") && lower.contains("cancel") {
         return vec![
             HintItem { key: "Left/Right".into(), action: "Choose".into() },
+            HintItem { key: "Wheel".into(), action: "Choose".into() },
             HintItem { key: "Enter / A".into(), action: "Apply".into() },
             HintItem { key: "Esc / B".into(), action: "Cancel".into() },
         ];
     }
     vec![
-        HintItem { key: "Arrows / D-Pad".into(), action: "Navigate".into() },
-        HintItem { key: "L/R / LB·RB".into(), action: "Tab".into() },
-        HintItem { key: "Enter / A".into(), action: "Toggle / Edit".into() },
+        HintItem { key: "Click".into(), action: "Select / Toggle".into() },
+        HintItem { key: "Wheel".into(), action: "Scroll".into() },
+        HintItem { key: "Arrows".into(), action: "Move".into() },
+        HintItem { key: "L/R".into(), action: "Tab".into() },
+        HintItem { key: "Enter / A".into(), action: "Change".into() },
         HintItem { key: "Esc / B".into(), action: "Close".into() },
         HintItem { key: "F10".into(), action: "Hide".into() },
     ]
@@ -979,7 +987,12 @@ fn render_live_menu(
             let layout = MenuLayout::compute(&model, w, h)?;
             *slot = Some(LiveMenu { source: panel.clone(), size: (w, h), model, layout });
         }
-        let last = slot.as_ref()?;
+        let (hover_tab, hover_row) = super::menu_hover();
+        let last = slot.as_mut()?;
+        last.model.hovered_tab = hover_tab.filter(|&i| i < last.model.tabs.len());
+        for (i, row) in last.model.rows.iter_mut().enumerate() {
+            row.hovered = hover_row == Some(i);
+        }
         Some((paint_menu(&last.model, &last.layout, theme), last.layout.clone()))
     })
 }
@@ -1026,6 +1039,9 @@ fn paint_header(canvas: &mut Canvas, model: &MenuModel, layout: &MenuLayout, the
         let hovered = model.hovered_tab == Some(i) && !active;
         let style = FontStyle::UiBold;
         let fg = if active || hovered { p.fg } else { p.fg_muted };
+        if hovered {
+            canvas.fill_rounded_rect(rect, metrics::RADIUS_INNER * s, theme.row_hover);
+        }
         let (tw, th) = Canvas::measure_text(style, tab_font, name);
         canvas.draw_text(
             rect.x + rect.w * 0.5,
@@ -3510,7 +3526,7 @@ mod tests {
         let hints = parse_hints("Left/Right preview   A/Enter keep   B/Esc cancel");
         assert_eq!(
             hints.iter().map(|h| h.action.as_str()).collect::<Vec<_>>(),
-            ["Preview", "Keep", "Cancel"]
+            ["Preview", "Preview", "Keep", "Cancel"]
         );
     }
 

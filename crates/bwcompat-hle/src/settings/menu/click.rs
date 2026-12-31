@@ -14,6 +14,32 @@ pub(super) enum Press {
     Right,
 }
 
+/// Tracks what the cursor is over in the open menu (for the hover highlight).
+/// Returns whether the hover changed and needs drawing again.
+pub(super) fn hover(s: &mut State) -> bool {
+    if !mnk::enabled() || s.menu.rebind.is_some() || s.menu.slider.as_ref().is_some_and(|sl| sl.dragging) {
+        return set_hover(s, (None, None));
+    }
+    let output = RUN_OUTPUT.lock().unwrap_or_else(|e| e.into_inner()).size;
+    let next = match fov::cursor().and_then(|p| overlay::menu_hit(output, p)) {
+        Some(overlay::MenuHit::Tab(i)) => (Some(i), None),
+        Some(overlay::MenuHit::Row(v) | overlay::MenuHit::Toggle(v) | overlay::MenuHit::Slider(v)) => {
+            (None, Some(v))
+        }
+        None => (None, None),
+    };
+    set_hover(s, next)
+}
+
+fn set_hover(s: &mut State, next: (Option<usize>, Option<usize>)) -> bool {
+    if s.menu.hover == next {
+        return false;
+    }
+    s.menu.hover = next;
+    overlay::set_menu_hover(next.0, next.1);
+    true
+}
+
 /// Polls the mouse buttons; on a fresh press over the menu, acts on it.
 /// Returns whether the menu changed and needs drawing again.
 pub(super) fn click(s: &mut State) -> bool {
@@ -39,7 +65,18 @@ pub(super) fn click(s: &mut State) -> bool {
 
 pub(super) fn apply(s: &mut State, hit: overlay::MenuHit, press: Press) -> bool {
     match hit {
-        overlay::MenuHit::Slider => false,
+        overlay::MenuHit::Slider(_) => false,
+        overlay::MenuHit::Toggle(v) => {
+            let page = s.menu.page;
+            let target = s.menu.top[page] + v;
+            if s.menu.edit.is_some() {
+                act_on(s, BACK);
+            }
+            s.menu.note = None;
+            s.menu.cursor[page] = target;
+            act_on(s, CONFIRM);
+            true
+        }
         overlay::MenuHit::Tab(i) => {
             if i >= PAGE_COUNT || i == s.menu.page {
                 return false;
@@ -124,7 +161,7 @@ mod tests {
         // A right click steps back.
         assert!(apply(&mut s, overlay::MenuHit::Row(row), Press::Right));
         assert_eq!(s.opts[0].wanted, saved);
-        assert!(!apply(&mut s, overlay::MenuHit::Slider, Press::Left));
+        assert!(!apply(&mut s, overlay::MenuHit::Slider(row), Press::Left));
         let _ = std::fs::remove_file(path);
     }
 }

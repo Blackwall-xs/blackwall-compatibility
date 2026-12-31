@@ -231,6 +231,8 @@ pub(super) struct Menu {
     limiter_seen: u64,
     /// Left and right mouse buttons at the last poll (clicks on rows and tabs).
     mouse_held: [bool; 2],
+    /// The tab and visible row the mouse is over (for the hover highlight).
+    hover: (Option<usize>, Option<usize>),
     /// F3 was down at the last poll.
     neural_held: bool,
 }
@@ -259,6 +261,7 @@ impl Default for Menu {
             note: None,
             limiter_seen: 0,
             mouse_held: [false; 2],
+            hover: (None, None),
             neural_held: false,
         }
     }
@@ -862,6 +865,9 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         } else {
             s.menu.open = true;
             s.menu.swallow = None;
+            s.menu.hover = (None, None);
+            overlay::set_menu_hover(None, None);
+            mnk::clear_menu_wheel();
             show(s);
         }
         return true;
@@ -871,6 +877,7 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
     if s.menu.open
         && let Some(rb) = &mut s.menu.rebind
     {
+        mnk::clear_menu_wheel();
         // A fresh Escape cancels even on the exact poll that releases
         // Enter/A. Otherwise it becomes an ignored key and a later click
         // or keystroke can silently save a binding.
@@ -956,15 +963,38 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         }
         _ => {}
     }
+    let hovered = click::hover(s);
     if act != 0 {
         act_on(s, act);
         if s.menu.open {
             show(s);
         }
-    } else if click::click(s) || fov::mouse(s) || s.menu.limiter_seen != advisor::generation() {
+    } else if click::click(s) || fov::mouse(s) || hovered || s.menu.limiter_seen != advisor::generation() {
         // The `Limiter:` row follows the advisor's samples (twice a
         // second at most, only when its text changed).
         show(s);
+    }
+    // The wheel scrolls the rows; while a value is being chosen it steps it.
+    let wheel = mnk::take_menu_wheel();
+    if wheel != 0 {
+        let notches = ((wheel.abs() / 120).max(1) as u32).min(8);
+        let up = wheel > 0;
+        let step = if s.menu.edit.is_some() {
+            if up { RIGHT } else { LEFT }
+        } else if up {
+            UP
+        } else {
+            DOWN
+        };
+        for _ in 0..notches {
+            act_on(s, step);
+            if !s.menu.open {
+                break;
+            }
+        }
+        if s.menu.open {
+            show(s);
+        }
     }
     true
 }
@@ -983,6 +1013,9 @@ fn close_with(s: &mut State, sources: u32) {
     s.menu.rebind = None;
     s.menu.repeat = None;
     s.menu.note = None;
+    s.menu.hover = (None, None);
+    overlay::set_menu_hover(None, None);
+    mnk::clear_menu_wheel();
     s.menu.swallow = Some(CloseHold {
         sources: s.menu.held & sources,
         deadline: Instant::now() + SWALLOW_MAX,

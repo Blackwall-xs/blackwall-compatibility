@@ -29,7 +29,7 @@ mod theme;
 pub mod trophy;
 
 use std::sync::{Mutex, OnceLock};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 
 use theme::palette;
 #[cfg(test)]
@@ -235,6 +235,7 @@ pub fn show(panel: Panel) {
 /// Shows no panel in the middle from the next present on.
 pub fn hide() {
     *LAST_MENU_LAYOUT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_menu_hover(None, None);
     HIDES.fetch_add(1, Ordering::Release);
     take_away(Place::Middle);
 }
@@ -254,6 +255,29 @@ fn menu_paint_off_present() -> bool {
 
 /// Cached Blackwall Compatibility F10 layout for exact pointer / FOV slider hit-testing.
 static LAST_MENU_LAYOUT: Mutex<Option<((u32, u32), bwcompat_ui::MenuLayout)>> = Mutex::new(None);
+
+/// Which tab and visible row the mouse is over in the shown F10 menu (-1: none).
+static MENU_HOVER_TAB: AtomicI32 = AtomicI32::new(-1);
+static MENU_HOVER_ROW: AtomicI32 = AtomicI32::new(-1);
+
+/// Tells the F10 painter which tab and visible row the mouse is over, so the
+/// next picture highlights them. `None` clears the highlight.
+pub fn set_menu_hover(tab: Option<usize>, row: Option<usize>) {
+    let store = |slot: &AtomicI32, value: Option<usize>| {
+        slot.store(value.map_or(-1, |v| v.min(i32::MAX as usize) as i32), Ordering::Relaxed);
+    };
+    store(&MENU_HOVER_TAB, tab);
+    store(&MENU_HOVER_ROW, row);
+}
+
+/// The hover last set by [`set_menu_hover`]: tab and row, if any.
+pub(crate) fn menu_hover() -> (Option<usize>, Option<usize>) {
+    let read = |slot: &AtomicI32| {
+        let value = slot.load(Ordering::Relaxed);
+        (value >= 0).then_some(value as usize)
+    };
+    (read(&MENU_HOVER_TAB), read(&MENU_HOVER_ROW))
+}
 
 /// Opt-out switch (`BWCOMPAT_OVERLAY_LEGACY=1`) to fall back to the classic grid F10 menu.
 fn legacy_menu_forced() -> bool {
@@ -480,8 +504,11 @@ pub enum MenuHit {
     Tab(usize),
     /// A visible setting row, counted from the first one shown.
     Row(usize),
-    /// The FOV slider's track or reset button (its own drag code handles it).
-    Slider,
+    /// The switch of a toggle row (a click flips it at once).
+    Toggle(usize),
+    /// The FOV slider's track or reset button (its own drag code handles it),
+    /// with its visible row.
+    Slider(usize),
 }
 
 /// Hit-tests a normalized client cursor against the shown settings menu.
@@ -507,8 +534,11 @@ pub fn menu_hit(output: (u32, u32), cursor: [f32; 2]) -> Option<MenuHit> {
     }?;
     Some(match hit {
         bwcompat_ui::HitTarget::Tab(i) => MenuHit::Tab(i),
-        bwcompat_ui::HitTarget::Row(i) | bwcompat_ui::HitTarget::Toggle(i) => MenuHit::Row(i),
-        bwcompat_ui::HitTarget::SliderTrack(_) | bwcompat_ui::HitTarget::SliderReset(_) => MenuHit::Slider,
+        bwcompat_ui::HitTarget::Row(i) => MenuHit::Row(i),
+        bwcompat_ui::HitTarget::Toggle(i) => MenuHit::Toggle(i),
+        bwcompat_ui::HitTarget::SliderTrack(i) | bwcompat_ui::HitTarget::SliderReset(i) => {
+            MenuHit::Slider(i)
+        }
     })
 }
 
