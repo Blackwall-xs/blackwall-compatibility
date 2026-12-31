@@ -152,6 +152,7 @@ pub fn run(
     // The image takes its place first: the libraries that come with the
     // device would take addresses and TLS indices before it.
     let mapped = bwcompat_loader::map(&prepared, &images)?;
+    let image_file = images.join(prepared.file_name());
     // A missing manifest leaves id 0 and no storage quota.
     let manifest =
         std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();
@@ -185,7 +186,13 @@ pub fn run(
         // SAFETY: load finished TLS redirection and clzero patching. This
         // thread exclusively owns the mapped image until the hooks below.
         unsafe { bwcompat_ultrawide::apply_now(image.base()) }.context("applying ultrawide patches")?;
-        bwcompat_ultrawide::settle();
+        if bwcompat_ultrawide::settle()
+            && hash.as_str() == bwcompat_wide::PROGRAM
+            && let Some(target) = crate::mods::ultrawide_target()
+        {
+            // SAFETY: as above, and the patches for this picture are in.
+            unsafe { crate::wide_interface::install(image.base(), target.output, target.ui) };
+        }
     }
     // The title's watchdog is fed while a draw or dispatch waits for its
     // pipeline (`bwcompat_gpu::pipeline`, "wait for every pipeline").
@@ -475,6 +482,7 @@ pub fn run(
     crate::mips::install(&hash, image.base()).map_err(anyhow::Error::msg)?;
     crate::hooks::streamed_final(&hash, image.base());
     bwcompat_hle::mouselook::install_for(&hash, image.base());
+    bwcompat_hle::mapmark::install_for(&hash, image.base());
     bwcompat_hle::vehicle::install_for(&hash, image.base());
     bwcompat_hle::native_actions::install_for(&hash, image.base());
     bwcompat_hle::modules::achievements::install_for(&hash, image.base());
@@ -557,7 +565,7 @@ pub fn run(
     // Title image mapping, TLS rewrites, import binding, and all Blackwall Compatibility hooks
     // are complete while no title thread runs yet. Load deferred native mods
     // and plugin hosts now so they see the final image without racing hooks.
-    deferred_mods.load();
+    deferred_mods.load(&image_file, image.base(), image.info().size_of_image);
     // SAFETY: imports are bound; from here on we run title code.
     let main = unsafe { Arc::new(image).spawn_main(dlls, bwcompat_hle::modules::placement::title_thread)? };
     let code = main

@@ -401,6 +401,7 @@ pub(super) const STARTS: &[Start] = &[
         first: Some("BWCOMPAT_DLSS_PRESET"),
     },
     Start { key: "hdr", store: Store::Menu, values: &[("0", "menu.choice.off"), ("1", "HDR10"), ("2", "RenoDX HDR")], first: Some("BWCOMPAT_HDR") },
+    Start { key: "dolby_vision", store: Store::Menu, values: &[("off", "menu.choice.off"), ("auto", "menu.choice.auto"), ("on", "menu.choice.on")], first: Some("BWCOMPAT_DOLBY_VISION") },
     // F1 > Display and info > Output: HDR's paper white (menus and HUD) and peak brightness,
     // `BWCOMPAT_HDR_PAPER_WHITE` (at once, a setting of settings.ini) / `BWCOMPAT_HDR_MAX_NITS` (from the next start).
     Start {

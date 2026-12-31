@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -110,6 +110,7 @@ dependencies = [
  "bwcompat-shader",
  "bwcompat-tracy",
  "bwcompat-ultrawide",
+ "bwcompat-wide",
  "clap",
  "flate2",
  "memchr",
@@ -122,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-archive"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bwcompat-shader",
@@ -132,7 +133,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-core"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "thiserror",
@@ -143,21 +144,21 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-deflate"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "bwcompat-formats"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "fast-bcpack",
 ]
 
 [[package]]
 name = "bwcompat-game"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "bwcompat-core",
  "bwcompat-formats",
@@ -171,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-gpu"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -189,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-hle"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bwcompat-core",
@@ -210,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-loader"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -225,18 +226,18 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-modman"
-version = "0.8.2"
+version = "1.0.0"
 
 [[package]]
 name = "bwcompat-opus"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "bwcompat-pack"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bwcompat-archive",
@@ -245,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-pe"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "object",
  "thiserror",
@@ -253,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-pipeline"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -265,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-recomp"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "tracing",
@@ -274,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-shader"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bwcompat-tracy",
@@ -286,7 +287,7 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-tracy"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "tracy-client",
  "tracy-client-sys",
@@ -295,9 +296,16 @@ dependencies = [
 
 [[package]]
 name = "bwcompat-ultrawide"
-version = "0.8.2"
+version = "1.0.0"
 dependencies = [
  "miniz_oxide",
+]
+
+[[package]]
+name = "bwcompat-wide"
+version = "1.0.0"
+dependencies = [
+ "windows-sys",
 ]
 
 [[package]]
@@ -379,9 +387,9 @@ dependencies = [
 
 [[package]]
 name = "fast-bcpack"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36114b8e8d6cb7ce2321b4374279e3d2f4160b83ddd597f693a46bfa581bd75f"
+checksum = "6bca70bd40f7db5dd90e453e818b72e205197a19196cd83b0bb9f5bbc29d89d0"
 
 [[package]]
 name = "find-msvc-tools"

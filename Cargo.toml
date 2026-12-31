@@ -5,7 +5,7 @@ members = ["crates/*", "apps/*"]
 exclude = ["native"]
 
 [workspace.package]
-version = "0.8.2"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-or-later"
@@ -27,13 +27,15 @@ bwcompat-ultrawide = { path = "crates/bwcompat-ultrawide" }
 bwcompat-deflate = { path = "crates/bwcompat-deflate" }
 bwcompat-opus = { path = "crates/bwcompat-opus" }
 bwcompat-modman = { path = "crates/bwcompat-modman" }
+# What stands in the place it has at 16:9 on a wider picture; the native version has it too.
+bwcompat-wide = { path = "crates/bwcompat-wide" }
 bwcompat-recomp = { path = "crates/bwcompat-recomp" }
 bwcompat-archive = { path = "crates/bwcompat-archive" }
 bwcompat-pack = { path = "crates/bwcompat-pack" }
 
 # External crates
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
-fast-bcpack = "=0.2.0"
+fast-bcpack = "=0.2.1"
 anyhow = "1.0.104"
 thiserror = "2.0.21"
 clap = { version = "4.6.9", features = ["derive"] }

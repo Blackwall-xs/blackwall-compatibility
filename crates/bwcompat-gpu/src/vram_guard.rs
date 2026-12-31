@@ -76,18 +76,27 @@ static NR: Mutex<Stepper> = Mutex::new(Stepper { step: 0, tight: 0, calm: 0 });
 /// The frame last observed, so one frame steps at most once.
 static NR_FRAME: AtomicU64 = AtomicU64::new(u64::MAX);
 
-/// The Neural Rendering scale after the guard: `requested` is one of
-/// [`crate::dlss::nr::SCALES`].
+/// The lowest neural rendering scale the guard steps down to.
+const NR_FLOOR: f32 = 0.25;
+/// How far one guard notch lowers the requested scale.
+const NR_NOTCH: f32 = 0.25;
+
+/// How many notches the guard can lower `requested` before it reaches
+/// [`NR_FLOOR`].
+fn notches(requested: f32) -> u8 {
+    if requested <= NR_FLOOR {
+        0
+    } else {
+        (((requested - NR_FLOOR) / NR_NOTCH).ceil() as u8).max(1)
+    }
+}
+
+/// The Neural Rendering scale after the guard.
 pub(crate) fn nr_scale(requested: f32) -> f32 {
     let Some(fig) = crate::cardmem::figures() else {
         return requested;
     };
-    let scales = crate::dlss::nr::SCALES;
-    let idx = scales
-        .iter()
-        .position(|s| (*s - requested).abs() < 1e-6)
-        .unwrap_or(0);
-    let most = (scales.len() - 1 - idx) as u8;
+    let most = notches(requested);
     let small = small_card(fig.budget);
     let tight = fig.budget != 0 && fig.used > fig.target();
     let frame = crate::frame::current();
@@ -122,15 +131,11 @@ pub(crate) fn nr_scale(requested: f32) -> f32 {
     stepped(requested, step)
 }
 
-/// The scale `step` notches below `requested`, using
-/// [`crate::dlss::nr::SCALES`].
+/// The scale `step` notches below `requested`, on the 5% grid Neural
+/// Rendering offers, never below [`NR_FLOOR`].
 fn stepped(requested: f32, step: u8) -> f32 {
-    let scales = crate::dlss::nr::SCALES;
-    let idx = scales
-        .iter()
-        .position(|s| (*s - requested).abs() < 1e-6)
-        .unwrap_or(0);
-    scales[(idx + usize::from(step)).min(scales.len() - 1)]
+    let target = (requested - NR_NOTCH * f32::from(step)).max(NR_FLOOR);
+    ((target * 20.0).round() / 20.0).clamp(NR_FLOOR, requested)
 }
 
 /// Clears the Neural Rendering guard when NR is turned off.

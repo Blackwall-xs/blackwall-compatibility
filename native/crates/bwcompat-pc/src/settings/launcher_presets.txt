@@ -1,0 +1,89 @@
+const PS5_PRO_PRESET: &[(&str, &str)] = &[
+    ("upscaler", "dlss"),
+    ("upscaler_mode", "quality"),
+    ("ray_reconstruction", "on"),
+    ("path_tracing", "off"),
+    ("standalone_rtao", "off"),
+    ("sharper_textures", "off"),
+    // Max Ray Tracing goes with Ray Reconstruction (`ps5_pro_values_for`): without it the
+    // edges of car windows fray and reflections smear while the camera turns.
+    ("beer_rr", "on"),
+    ("frame_generation", "off"),
+    ("frame_generator", "dlss"),
+    ("frame_rate", "60"),
+    ("first_person", "off"),
+    ("motion_blur", "off"),
+    ("reflex", "on"),
+    ("draw_scale", "100%"),
+    // 0.5.1: as VK and LMB ship it (ultra structures, ray-traced shadows of distant
+    // lights, long shadows below); the guarded options stay off (screen-space sun
+    // shadows 0, VRS, tree tessellation, unclamped volumetrics: bwcompat-hle clamps them).
+    ("bvh_quality", "ultra"),
+    ("rt_directional_shadows", "low"),
+    ("rt_lod_light_shadows", "on"),
+    ("rt_dynamic_shadows", "on"),
+    // Ultra GI produces white outdoor fog (see bwcompat-hle's clamp_gi_ultra).
+    ("global_illumination_quality", "high"),
+    ("reflection_quality", "high"),
+    ("mirror_quality", "high"),
+    ("directional_shadow_quality", "high"),
+    ("local_shadow_quality", "high"),
+    ("shadow_soft_shadows", "high"),
+    ("directional_screen_space_shadow_quality", "0"),
+    ("desired_fps", "60"),
+    // Leave the aggregate graphics_quality_preset at the title default, as
+    // in PS5 Pro.ini. Select the individual quality levels explicitly.
+    ("lighting_quality", "high"),
+    ("particle_quality", "high"),
+    ("subsurface_scatter_quality", "high"),
+    ("tessellation", "high"),
+    ("texture_quality", "high"),
+    ("volumetrics_quality", "medium"),
+    ("water_quality", "high"),
+    ("async_compute_enabled", "off"),
+    ("damage_models_enabled", "on"),
+    ("decal_quality", "high"),
+    ("decoration_resolution_shift", "0"),
+    ("deepsurface_quality", "high"),
+    ("fur_display_quality", "high"),
+    ("hair_gpu_memory_budget", "high"),
+    ("hair_simulation_quality", "high"),
+    ("texture_streaming_quality", "high"),
+    // The console's own value for both. "high", as before, was a step below it.
+    ("ped_max_texture_quality", "ultra"),
+    ("ped_prop_max_texture_quality", "ultra"),
+    ("pom_quality", "high"),
+    ("shadow_alpha_shadow_quality", "high"),
+    ("shadow_alpha_tinted_shadows", "on"),
+    ("shadow_grass_shadows", "high"),
+    ("shadow_long_shadows", "on"),
+    ("shadow_particle_shadows", "on"),
+    ("tree_tessellation_enabled", "off"),
+    ("vehicle_max_texture_quality", "ultra"),
+    ("vehicle_hd_count", "2"),
+    ("volumetrics_lighting_quality", "medium"),
+    // Keep the raymarch grid aligned with interior occlusion under DLSS.
+    ("volumetrics_raymarch_resolution_unclamped", "off"),
+    ("water_lighting_quality", "high"),
+    ("water_simulation_quality", "high"),
+    ("water_surface_wave_sim_quality", "high"),
+    ("weapon_max_texture_quality", "high"),
+    ("map_msaa", "on"),
+    ("vrs_enabled", "off"),
+    ("timecycle_quality", "medium"),
+];
+
+const PS5_PRO_RT: &[(&str, &str)] = &[
+    ("rt_directional_shadows", "high"),
+    ("rt_local_shadows", "high"),
+    ("directional_shadow_quality", "low"),
+    ("local_shadow_quality", "low"),
+];
+
+const SERIES_X_TEXTURES: &[(&str, &str)] = &[
+    ("texture_quality", "high"),
+    ("vehicle_max_texture_quality", "ultra"),
+    ("ped_max_texture_quality", "ultra"),
+    ("ped_prop_max_texture_quality", "ultra"),
+    ("decal_quality", "high"),
+];

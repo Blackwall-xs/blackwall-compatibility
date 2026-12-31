@@ -4361,10 +4361,17 @@ pub fn spin_fixes(blake3_hex: &str, base: usize) {
         tracing::warn!("hook: BWCOMPAT_TTAS_SPINFIX already placed");
         return;
     }
+    let truekeys = bwcompat_hle::modules::gameinput::truekeys();
     // SAFETY: the retail image mapped at `base`, before any title thread
     // runs; the state is published above.
-    let [lock, mpmc, heap] = unsafe { install_spin_sites(base, &fixes, &FRAMEHEAP_ALLOC_ORIG) };
+    let [lock, mpmc, heap] = unsafe { install_spin_sites(base, &fixes, &FRAMEHEAP_ALLOC_ORIG, truekeys) };
     match (&lock, &mpmc, &heap) {
+        (Ok(()), Ok(()), Ok(())) if truekeys => tracing::info!(
+            "hook: BWCOMPAT_TTAS_SPINFIX active ({:#x} MPMC pause, {:#x} DIV-free frame heap); the title keeps its lock, \
+             which TrueKeys' trigger pressure bar needs as it is",
+            fixes.mpmc_pop.rva,
+            fixes.frameheap_alloc.rva
+        ),
         (Ok(()), Ok(()), Ok(())) => tracing::info!(
             "hook: BWCOMPAT_TTAS_SPINFIX active ({:#x} TTAS lock, {:#x} MPMC pause, {:#x} DIV-free frame heap)",
             fixes.critical_lock.rva,
@@ -4379,6 +4386,11 @@ pub fn spin_fixes(blake3_hex: &str, base: usize) {
 /// mismatch leaves that site the title's (`OtherCode`) and the other two
 /// are placed on their own.
 ///
+/// `leave_lock`: the lock stays the title's. TrueKeys draws its trigger
+/// pressure bar with functions of the title's, this one among them, and only
+/// when each begins as it does in the title (`PROLOGUES` in its
+/// `crates/controls/src/ui.rs`); with ours in place the bar never shows.
+///
 /// # Safety
 /// The three sites are mapped and no thread runs them; the hook state and
 /// the frame heap's trampoline slot are published before title code runs.
@@ -4386,11 +4398,16 @@ unsafe fn install_spin_sites(
     base: usize,
     fixes: &bwcompat_game::hooks::SpinFixes,
     original: &AtomicUsize,
+    leave_lock: bool,
 ) -> [Result<(), bwcompat_loader::DetourError>; 3] {
     // SAFETY: as this function's contract; the hooks have the sites' signatures.
     unsafe {
         [
-            bwcompat_loader::replace(base + fixes.critical_lock.rva, fixes.critical_lock.entry, critical_lock_hook as *const () as usize),
+            if leave_lock {
+                Ok(())
+            } else {
+                bwcompat_loader::replace(base + fixes.critical_lock.rva, fixes.critical_lock.entry, critical_lock_hook as *const () as usize)
+            },
             bwcompat_loader::replace(base + fixes.mpmc_pop.rva, fixes.mpmc_pop.entry, mpmc_pop_hook as *const () as usize),
             bwcompat_loader::detour(
                 base + fixes.frameheap_alloc.rva,
@@ -4747,7 +4764,7 @@ mod wave6i_tests {
             page[bad.rva + bad.entry.len() - 1] ^= 1;
             let original = AtomicUsize::new(0);
             // SAFETY: synthetic sites in our own buffer; nothing runs them.
-            let results = unsafe { install_spin_sites(base, &fixes, &original) };
+            let results = unsafe { install_spin_sites(base, &fixes, &original, false) };
             // SAFETY: re-borrow the buffer the loader wrote through `base`.
             let page = unsafe { std::slice::from_raw_parts(base as *const u8, 0x2000) };
             for (site, result) in sites.into_iter().zip(results) {
@@ -4760,6 +4777,33 @@ mod wave6i_tests {
                 }
             }
             assert_eq!(original.load(Ordering::Acquire) != 0, bad.rva != fixes.frameheap_alloc.rva);
+        }
+    }
+
+    /// TrueKeys draws its trigger pressure bar with the title's own functions, once the
+    /// first ten bytes of each are the title's.
+    #[test]
+    fn with_truekeys_the_lock_stays_the_titles() {
+        let mut fixes = bwcompat_game::hooks::hooks(RETAIL_BUILD).unwrap().spin_fixes.unwrap();
+        fixes.critical_lock.rva = 0x100;
+        fixes.mpmc_pop.rva = 0x200;
+        fixes.frameheap_alloc.rva = 0x300;
+        // Never executed and never freed.
+        let page: &'static mut [u8] = vec![0u8; 0x2000].leak();
+        let base = page.as_mut_ptr() as usize;
+        for site in [fixes.critical_lock, fixes.mpmc_pop, fixes.frameheap_alloc] {
+            page[site.rva..site.rva + site.entry.len()].copy_from_slice(site.entry);
+        }
+        let original = AtomicUsize::new(0);
+        // SAFETY: synthetic sites in our own buffer; nothing runs them.
+        let results = unsafe { install_spin_sites(base, &fixes, &original, true) };
+        assert!(results.iter().all(Result::is_ok), "{results:?}");
+        // SAFETY: re-borrow the buffer the loader wrote through `base`.
+        let page = unsafe { std::slice::from_raw_parts(base as *const u8, 0x2000) };
+        let lock = fixes.critical_lock;
+        assert_eq!(page[lock.rva..lock.rva + lock.entry.len()], *lock.entry, "as TrueKeys knows it");
+        for site in [fixes.mpmc_pop, fixes.frameheap_alloc] {
+            assert_eq!(page[site.rva], 0xE9, "a jump to the host version");
         }
     }
 

@@ -28,6 +28,7 @@ clap.workspace = true
 walkdir.workspace = true
 bwcompat-tracy.workspace = true
 bwcompat-ultrawide.workspace = true
+bwcompat-wide.workspace = true
 bwcompat-modman.workspace = true
 bwcompat-recomp.workspace = true
 # What converts the game's programs for the native version (feature `native-pack`).

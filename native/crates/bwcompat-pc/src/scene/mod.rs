@@ -2,7 +2,7 @@
 //! the clock and the weather, wait, take a named shot), for a view that is the
 //! same before and after a change: a visual bug becomes a file anyone reruns.
 //! `BWCOMPAT_SCENE=<file>` runs it; the grammar is at the top of
-//! `docs/scenes/test-spot.txt`. It is a test harness, off unless asked for.
+//! `src/scene/test-spot.txt`. It is a test harness, off unless asked for.
 //!
 //! Ported from PengVIn, GPL-3, crates/pengvin-loader/src/route/scene.rs (and
 //! its scene/tests.rs), and from tour.rs for the number and height readers.
@@ -1176,7 +1176,7 @@ mod tests {
 
     #[test]
     fn the_test_spot_scene_parses_and_does_what_the_owner_asked() {
-        let steps = parse(include_str!("../../../../docs/scenes/test-spot.txt")).unwrap();
+        let steps = parse(include_str!("test-spot.txt")).unwrap();
         assert!(matches!(steps[0], Step::Go(_)), "go first: {steps:?}");
         for want in [
             Step::Clock(12, 0),

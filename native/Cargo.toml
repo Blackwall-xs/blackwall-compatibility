@@ -35,10 +35,12 @@ bwcompat-game = { path = "crates/bwcompat-game" }
 bwcompat-tracy = { path = "crates/bwcompat-tracy" }
 bwcompat-deflate = { path = "crates/bwcompat-deflate" }
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
-fast-bcpack = "=0.2.0"
+fast-bcpack = "=0.2.1"
 bwcompat-opus = { path = "crates/bwcompat-opus" }
 # Blackwall Compatibility's rules for the mods folder, the one the launcher uses too.
 bwcompat-modman = { path = "../crates/bwcompat-modman" }
+# What stands in the place it has at 16:9 on a wider picture; the classic version has it too.
+bwcompat-wide = { path = "../crates/bwcompat-wide" }
 
 
 # External crates

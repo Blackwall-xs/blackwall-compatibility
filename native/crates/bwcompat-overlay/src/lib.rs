@@ -189,6 +189,18 @@ mod dlssfg {
     pub fn running() -> Option<Generator> {
         crate::of(|n| n.generator.filter(|_| n.generated_each > 0).map(Generator))
     }
+
+    /// The frame generator's first-use setup time is not known here.
+    pub(crate) fn setup_ms() -> Option<f32> {
+        None
+    }
+}
+
+mod compiled_shaders {
+    /// A shader compile of this process is not known here.
+    pub(crate) fn last_compile() -> Option<std::time::Instant> {
+        None
+    }
 }
 
 mod hdr {
